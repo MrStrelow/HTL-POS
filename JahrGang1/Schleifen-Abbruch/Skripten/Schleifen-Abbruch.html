@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<script>
+/* LANGSAMES-SCROLLEN: Springt die Animation zu einer anderen Code-Stelle, wird langsam
+   dorthin gescrollt (sanft an- und abbremsen), damit man mit den Augen folgen kann. */
+(function () {
+  function langsam(box, ziel, ms) {
+    const start = box.scrollTop, max = box.scrollHeight - box.clientHeight;
+    ziel = Math.max(0, Math.min(max, ziel));
+    const weg = ziel - start;
+    if (Math.abs(weg) < 2) { return; }
+    const dauer = Math.min(1400, ms + Math.abs(weg) * 0.6);
+    const t0 = performance.now(), id = (box._scrollId || 0) + 1;
+    box._scrollId = id;
+    const schritt = (t) => {
+      if (box._scrollId !== id) { return; }
+      const x = Math.min(1, (t - t0) / dauer);
+      const e = x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
+      box.scrollTop = start + weg * e;
+      if (x < 1) { requestAnimationFrame(schritt); }
+    };
+    requestAnimationFrame(schritt);
+  }
+  function scrollBox(e) {
+    let p = e.parentElement;
+    while (p && p !== document.body && p !== document.documentElement) {
+      const oy = getComputedStyle(p).overflowY;
+      if ((oy === 'auto' || oy === 'scroll') && p.scrollHeight > p.clientHeight) { return p; }
+      p = p.parentElement;
+    }
+    return document.scrollingElement || document.documentElement;
+  }
+  window.slowScroll = langsam;
+  Element.prototype.scrollIntoView = function (opt) {
+    const block = (opt && typeof opt === 'object' && opt.block) || (opt === false ? 'end' : 'start');
+    const box = scrollBox(this);
+    const r = this.getBoundingClientRect();
+    const seite = box === document.scrollingElement || box === document.documentElement;
+    const b = seite ? { top: 0, bottom: window.innerHeight, height: window.innerHeight } : box.getBoundingClientRect();
+    let d;
+    if (block === 'center') { d = r.top + r.height / 2 - (b.top + b.height / 2); }
+    else if (block === 'nearest') {
+      if (r.top < b.top) { d = r.top - b.top - 8; }
+      else if (r.bottom > b.bottom) { d = r.bottom - b.bottom + 8; }
+      else { return; }
+    }
+    else if (block === 'end') { d = r.bottom - b.bottom; }
+    else { d = r.top - b.top; }
+    langsam(box, box.scrollTop + d, 700);
+  };
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Schleifen: Stoppwert und vorzeitiger Abbruch</title>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Keine Ligaturen: == und != sollen als zwei Zeichen erkennbar sein, nicht zusammengestaucht */
+  * { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+
+  :root {
+    --bg: #020617; --panel: #0f172a; --panel2: #1e293b; --line: #334155;
+    --text: #f8fafc; --muted: #94a3b8; --accent: #38bdf8; --x: #f59e0b; --y: #a855f7;
+    --ok: #10b981; --bad: #ef4444; --kw: #c084fc; --str: #fbbf24; --num: #34d399; --com: #64748b;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); display: flex; flex-direction: column; overflow: hidden; }
+  .mono { font-family: 'Fira Code', monospace; }
+  header { background: var(--panel); border-bottom: 1px solid var(--line); padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+  header h1 { margin: 0; font-size: 19px; color: var(--accent); }
+  header p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+  #tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+  #tabs button { background: var(--panel2); color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 700; cursor: pointer; }
+  #tabs button.active { background: #0284c7; color: #fff; border-color: var(--accent); }
+  main { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 12px 16px; overflow: hidden; min-height: 0; }
+  #titlebar { display: flex; align-items: baseline; gap: 12px; }
+  #title { font-size: 22px; font-weight: 700; margin: 0; }
+  #counter { color: var(--muted); font-size: 13px; }
+  #content { flex: 1; min-height: 0; display: flex; gap: 12px; }
+  .pane { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; min-height: 0; }
+  .panehead { background: #020617; border-bottom: 1px solid var(--line); padding: 6px 14px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  #left { width: 40%; }
+  #right { width: 60%; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+  #codebox { flex: 1; overflow: auto; padding: 10px 0; font-size: 14px; line-height: 1.65; }
+  #stage { flex: 1.9; min-height: 0; background: radial-gradient(circle at center, #0b1430 0%, #020617 75%); display: flex; position: relative; overflow: auto; padding: 16px; }
+  #stage > * { margin: auto; }
+  #text { flex: 1; min-height: 0; overflow: auto; padding: 10px 16px; font-size: 15px; line-height: 1.55; }
+  #text p { margin: 6px 0; }
+  #text code { font-family: 'Fira Code', monospace; background: var(--panel2); padding: 1px 5px; border-radius: 4px; font-size: 13px; }
+  .cl { padding: 0 14px; border-left: 4px solid transparent; white-space: pre; }
+  .cl.hl { background: rgba(56,189,248,.18); border-left-color: var(--accent); }
+  .tk-kw { color: var(--kw); } .tk-str { color: var(--str); } .tk-num { color: var(--num); } .tk-com { color: var(--com); font-style: italic; } .tk-ty { color: #38bdf8; } .tk-tp { color: var(--x); font-weight: 600; }
+  nav { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; }
+  nav button { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 7px 18px; font-size: 15px; cursor: pointer; }
+  nav button:hover { border-color: var(--accent); }
+  nav button:disabled { opacity: .35; cursor: default; }
+  nav button#autoBtn:not(:disabled) { border-color: var(--ok); color: var(--ok); }
+  nav button.on { border-color: var(--accent); color: var(--accent); background: rgba(56,189,248,.15); }
+  nav span { color: var(--muted); font-size: 12px; }
+  .split-v { flex: none; width: 8px; margin: 0 -6px; cursor: col-resize; border-radius: 4px; position: relative; z-index: 2; }
+  .split-h { flex: none; height: 8px; margin: -6px 0; cursor: row-resize; border-radius: 4px; position: relative; z-index: 2; }
+  .split-v:hover, .split-h:hover, .split-v.drag, .split-h.drag { background: var(--accent); }
+  body.dragging { user-select: none; }
+
+  /* ---- Bausteine ---- */
+  .col { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  .row { display: flex; align-items: center; justify-content: center; gap: 18px; flex-wrap: wrap; }
+  .row.top { align-items: flex-start; }
+  .lbl { color: var(--muted); font-size: 13px; }
+  .scene { position: relative; }
+  .ov { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 5; }
+  .vb { display: flex; flex-direction: column; align-items: center; gap: 2px; background: var(--panel); border: 2px solid var(--y); border-radius: 8px; padding: 6px 12px; min-width: 84px; }
+  .vb .vn { color: var(--y); font-size: 13px; } .vb .vv { font-size: 20px; border-radius: 4px; padding: 0 4px; }
+  .vb.ref { border-style: dashed; }
+  .flash { animation: flash 1s ease; } @keyframes flash { 0% { background: rgba(245,158,11,.8); } 100% { background: transparent; } }
+  .obj { background: var(--panel2); border: 2px solid var(--ok); border-radius: 10px; min-width: 200px; overflow: hidden; }
+  .objhead { background: rgba(16,185,129,.18); padding: 6px 12px; font-weight: 600; text-align: center; }
+  .frow { display: flex; gap: 8px; padding: 3px 12px; font-size: 14px; }
+  .frow .fn { color: var(--x); min-width: 70px; } .frow .eq { color: var(--muted); }
+  .fv { border-radius: 4px; padding: 0 4px; }
+  .msec { border-top: 1px solid var(--line); padding: 3px 0; }
+  .mrow { padding: 2px 10px; font-size: 13px; color: var(--ok); border-radius: 4px; }
+  .mrow.mblink { animation: mblink .9s ease; } @keyframes mblink { 0%, 60% { background: rgba(16,185,129,.55); color: #fff; } 100% { background: transparent; } }
+  .tpc { font-family: 'Fira Code', monospace; background: rgba(245,158,11,.12); border: 2px solid var(--x); color: var(--x); border-radius: 8px; padding: 4px 12px; font-size: 16px; font-weight: 600; }
+  .tpc.b { border-color: var(--y); color: var(--y); background: rgba(168,85,247,.12); }
+  .badge { padding: 6px 14px; border-radius: 999px; font-weight: 700; font-size: 14px; }
+  .badge.rt { background: rgba(239,68,68,.15); color: #fca5a5; border: 1px solid var(--bad); }
+  .badge.ct { background: rgba(16,185,129,.15); color: #6ee7b7; border: 1px solid var(--ok); }
+  .errbox { border: 2px solid var(--bad); background: rgba(239,68,68,.12); color: #fca5a5; border-radius: 8px; padding: 8px 12px; font-family: 'Fira Code', monospace; font-size: 14px; max-width: 520px; }
+  .okbox { border: 2px solid var(--ok); background: rgba(16,185,129,.12); color: #a7f3d0; border-radius: 8px; padding: 8px 12px; font-family: 'Fira Code', monospace; font-size: 14px; max-width: 520px; }
+  .card { background: var(--panel2); border: 2px solid var(--accent); border-radius: 10px; padding: 8px 14px; font-family: 'Fira Code', monospace; font-size: 14px; }
+  .card.gen { border-color: var(--x); }
+  .card.ghost { border-style: dashed; opacity: .55; }
+  .arr { display: flex; gap: 4px; }
+  .cell { min-width: 54px; height: 50px; padding: 0 6px; border: 2px solid var(--line); border-radius: 8px; background: var(--panel); display: flex; align-items: center; justify-content: center; font-size: 22px; font-family: 'Fira Code', monospace; transition: all .4s; }
+  .cell.hot { border-color: var(--ok); background: rgba(16,185,129,.25); }
+  .cell.dim { opacity: .35; }
+  .cell.bad { border-color: var(--bad); background: rgba(239,68,68,.25); }
+  .cell.a { border-color: var(--x); } .cell.b { border-color: var(--y); }
+  .idx { font-family: 'Fira Code', monospace; font-size: 11px; color: var(--muted); text-align: center; }
+  .console { background: #000; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; min-height: 54px; min-width: 200px; font-size: 14px; color: #d1fae5; font-family: 'Fira Code', monospace; }
+  .frame { border: 2px dashed var(--accent); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .frame .fh { font-family: 'Fira Code', monospace; font-size: 13px; color: var(--accent); }
+  .chip { font-family: 'Fira Code', monospace; font-size: 15px; padding: 4px 10px; border-radius: 6px; background: var(--panel2); border: 1px solid var(--line); transition: all .5s; }
+  .chip.no { opacity: .35; text-decoration: line-through; border-color: var(--bad); color: #fca5a5; }
+  .chip.yes { border-color: var(--ok); color: #6ee7b7; }
+  .hier { display: grid; grid-template-columns: auto 80px auto; align-items: center; gap: 10px 6px; }
+  .hier .ar { text-align: center; font-size: 26px; font-weight: 700; }
+  .ar.ok { color: var(--ok); } .ar.bad { color: var(--bad); } .ar.k { color: var(--accent); }
+  table.t { border-collapse: collapse; font-size: 14px; max-width: 100%; }
+  table.t th, table.t td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+  table.t th { color: var(--muted); font-weight: 600; font-size: 12px; background: #020617; }
+  table.t td code { font-family: 'Fira Code', monospace; font-size: 13px; color: var(--accent); }
+  .pop { animation: pop .45s cubic-bezier(.2,.8,.3,1.3) both; }
+  @keyframes pop { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: scale(1); } }
+  .shake { animation: shake .5s ease; } @keyframes shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+  .hidden { visibility: hidden; }
+  .tree { font-family: 'Fira Code', monospace; font-size: 13px; line-height: 1.75; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; }
+  .tree .tl { white-space: pre; border-radius: 4px; padding: 0 6px; transition: all .4s; }
+  .tree .tl.i { color: var(--accent); } .tree .tl.c { color: #6ee7b7; } .tree .tl.h { color: var(--muted); font-size: 11px; letter-spacing: .08em; }
+  .tree .tl.hot { background: rgba(245,158,11,.3); color: #fff; }
+  /* ---- Schleifen-Abbruch ---- */
+  .story { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; font-size: 16px; line-height: 1.5; max-width: 640px; }
+  .flow { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: center; position: relative; padding-bottom: 22px; }
+  .fnode { border: 2px solid var(--line); border-radius: 10px; padding: 6px 12px; font-size: 14px; font-weight: 600; color: var(--muted); background: var(--panel); transition: all .35s; }
+  .fnode.on { border-color: var(--x); color: #fff; background: rgba(245,158,11,.3); transform: scale(1.08); }
+  .farr { color: var(--muted); font-size: 18px; }
+  .loopback { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); font-size: 12px; color: var(--accent); white-space: nowrap; }
+  .cond { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 8px 14px; }
+  .ckw { color: var(--kw); font-size: 18px; } .cop { color: var(--x); font-size: 20px; font-weight: 700; }
+  .cpart { border: 2px solid var(--line); border-radius: 8px; padding: 4px 10px; text-align: center; transition: all .35s; min-width: 120px; }
+  .cpart .ctxt { font-size: 17px; } .cpart .cval { font-size: 12px; color: var(--muted); }
+  .cpart.t { border-color: var(--ok); background: rgba(16,185,129,.15); } .cpart.t .cval { color: #6ee7b7; }
+  .cpart.f { border-color: var(--bad); background: rgba(239,68,68,.18); } .cpart.f .cval { color: #fca5a5; }
+  .cpart.skip { opacity: .4; border-style: dashed; }
+  .cres { font-size: 15px; font-weight: 700; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+  .cres.t { border-color: var(--ok); color: #6ee7b7; } .cres.f { border-color: var(--bad); color: #fca5a5; background: rgba(239,68,68,.15); }
+  .cell.tape { font-family: 'Fira Code', monospace; font-size: 18px; }
+  .cell.tape.used { opacity: .35; }
+  .cell.tape.hot { border-color: var(--x); background: rgba(245,158,11,.25); }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>🔁 Schleifen: Stoppwert und vorzeitiger Abbruch</h1>
+    <p>Weiter: Pfeiltasten ← → oder Leertaste · Ablauf einer Schleife, Stoppwert, Flag, zwei Abbruchgründe, ohne break</p>
+  </div>
+  <div id="tabs"></div>
+</header>
+<main>
+  <div id="titlebar"><h2 id="title"></h2><span id="counter"></span></div>
+  <div id="content">
+    <section id="left" class="pane"><div class="panehead">📄 Code</div><div id="codebox" class="mono"></div></section>
+    <div class="split-v" id="sv" title="ziehen: Breite von Code / Animation"></div>
+    <div id="right">
+      <section class="pane" style="flex:1.9"><div class="panehead">🎬 Animation</div><div id="stage"></div></section>
+      <div class="split-h" id="sh" title="ziehen: Höhe von Animation / Erklärung"></div>
+      <section class="pane" style="flex:1"><div class="panehead">💡 Erklärung</div><div id="text"></div></section>
+    </div>
+  </div>
+  <nav>
+    <button onclick="go(-1)">◀ zurück</button>
+    <button onclick="replay()">↻ nochmal</button>
+    <button onclick="go(1)">weiter ▶</button>
+    <button id="autoBtn" onclick="runAuto()" disabled>⏩ automatisch</button>
+    <button id="presBtn" onclick="togglePresenter()" title="Taste P">🎤 Presenter</button>
+    <button class="vbtn" id="vb0" onclick="setView(0)" title="Taste 1">📄🎬 Code + Animation</button>
+    <button class="vbtn" id="vb1" onclick="setView(1)" title="Taste 2">🎬 nur Animation</button>
+    <button class="vbtn" id="vb2" onclick="setView(2)" title="Taste 3">📄 nur Code</button>
+    <span>R = nochmal · P = Presenter · 1/2/3 = Ansicht</span>
+  </nav>
+</main>
+
+<script>
+// ===================== kleine Helfer =====================
+const $ = (id) => document.getElementById(id);
+const SVGNS = 'http://www.w3.org/2000/svg';
+let timers = [];
+function clearTimers() { timers.forEach(t => { clearTimeout(t); clearInterval(t); }); timers = []; }
+function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; }
+const C = s => s.replace(/^\n/, '').replace(/\n$/, '').split('\n');
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+function highlight(line) {
+  const re = /(\/\/.*$)|("(?:[^"\\]|\\.)*"|'.')|(\b(?:new|foreach|for|in|out|ref|while|if|else|return|int|string|double|bool|char|void|object|class|interface|abstract|override|public|private|where|struct|var|null|true|false)\b)|(\b(?:T|TA|TB|TName|TPunkte)\b)|(\b(?:Console|Form|Kreis|Quadrat|Stapel|ObjektStapel|Rangliste|Tier|Hund|Katze|List|IEnumerable|IEnumerator|IComparer|IComparable|NachAlter|IQuelle|IAblage|IFalsch|HundeZucht|TierHeim|Hamster|IHatName|Roboter|IList|ICollection|Array|Dictionary|IDictionary|IReadOnlyDictionary|IReadOnlyCollection|KeyValuePair|LinkedList|Queue|Stack|HashSet|ISet|SortedSet|SortedDictionary|Seedling|Wiese|Feld|Pos|Math|FeldK|FeldE|FeldR|FeldM|MacAdresse|Geraet|HashCode|PunktK|PunktR|PunktS)\b)|(\b\d+(?:\.\d+)?\b)/g;
+  let out = '', last = 0, m;
+  while ((m = re.exec(line)) !== null) {
+    out += esc(line.slice(last, m.index));
+    const cls = m[1] ? 'tk-com' : m[2] ? 'tk-str' : m[3] ? 'tk-kw' : m[4] ? 'tk-tp' : m[5] ? 'tk-ty' : 'tk-num';
+    out += `<span class="${cls}">${esc(m[0])}</span>`;
+    last = re.lastIndex;
+  }
+  return out + esc(line.slice(last));
+}
+function renderCode(lines, hl) {
+  const box = $('codebox'); box.innerHTML = '';
+  (lines || []).forEach((l, i) => {
+    const d = el('div', 'cl' + ((hl || []).includes(i) ? ' hl' : ''), highlight(l) || ' ');
+    d.id = 'code-' + i; box.appendChild(d);
+  });
+}
+function setHl(hl) {
+  document.querySelectorAll('.cl').forEach((d, i) => d.classList.toggle('hl', hl.includes(i)));
+  const f = $('code-' + hl[0]); if (f) f.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+function vbox(id, name, val, cls) {
+  const v = el('div', 'vb mono ' + (cls || '')); v.id = id;
+  v.innerHTML = `<span class="vn">${name}</span><span class="vv" id="${id}-v">${val}</span>`;
+  return v;
+}
+function setV(id, val) { const e = $(id + '-v') || $(id); if (!e) return; e.innerHTML = val; e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); }
+function objCard(id, head, fields, methods) {
+  const c = el('div', 'obj'); c.id = id;
+  c.appendChild(el('div', 'objhead mono', head));
+  fields.forEach(([f, v]) => c.appendChild(el('div', 'frow mono', `<span class="fn">${f}</span><span class="eq">=</span><span class="fv" id="${id}-${f}">${v}</span>`)));
+  if (methods) {
+    const sec = el('div', 'msec');
+    methods.forEach(m => { const r = el('div', 'mrow mono', '+ ' + m); r.id = id + '-m-' + m.split('(')[0]; sec.appendChild(r); });
+    c.appendChild(sec);
+  }
+  return c;
+}
+function setF(id, f, v) { setV(id + '-' + f, v); }
+function blinkM(id, m) { const e = $(id + '-m-' + m); if (!e) return; e.classList.remove('mblink'); void e.offsetWidth; e.classList.add('mblink'); }
+function cells(id, vals, labels) {
+  const w = el('div', 'col'); w.style.gap = '2px';
+  const a = el('div', 'arr');
+  vals.forEach((v, i) => { const c = el('div', 'cell', v); c.id = id + '-' + i; a.appendChild(c); });
+  w.appendChild(a);
+  if (labels !== false) { const ix = el('div', 'arr'); vals.forEach((_, i) => { const d = el('div', 'idx', '[' + i + ']'); d.style.minWidth = '54px'; ix.appendChild(d); }); w.appendChild(ix); }
+  return w;
+}
+function setCell(id, v, cls) { const c = $(id); if (!c) return; c.innerHTML = v; c.className = 'cell pop' + (cls ? ' ' + cls : ''); }
+function konsole(id) { const k = el('div', 'console'); k.id = id; return k; }
+function print(id, t) { const k = $(id); if (k) k.innerHTML += esc(t) + '<br>'; }
+function show_(id) { const e = $(id); if (e) { e.classList.remove('hidden'); e.classList.add('pop'); } }
+function shake(id) { const e = $(id); if (!e) return; e.classList.remove('shake'); void e.offsetWidth; e.classList.add('shake'); }
+function lab(t) { return el('div', 'lbl', t); }
+function wrap(cls, kids) { const d = el('div', cls); kids.forEach(k => d.appendChild(k)); return d; }
+function hid(e) { e.classList.add('hidden'); return e; }
+function hide_(id) { const e = $(id); if (e) e.classList.add('hidden'); }
+function grid(n, kids, gap) { const g = wrap('', kids); g.style.cssText = `display:grid;grid-template-columns:repeat(${n},auto);gap:${gap || '22px 60px'};align-items:center;justify-items:center`; return g; }
+function arrBox(id, label, v) { const w = wrap('col', [lab(label), cells(id, [v], false)]); w.style.gap = '2px'; w.id = id + 'box'; return w; }
+function say(t) { const c = $('info'); if (!c) return; c.classList.remove('hidden'); c.innerHTML = t; c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); }
+function infoBox() { const i = hid(el('div', 'okbox', '')); i.id = 'info'; i.style.fontFamily = 'Inter, sans-serif'; i.style.maxWidth = '640px'; return i; }
+function relink(sc, from, to, opts) { unlink(sc, from); link(sc, from, to, opts); }
+
+// Szene für Tausche ohne ref: Hauptprogramm, Methode, Arrays im Speicher
+function swapScene(st, head, withInt, isRef) {
+  const pa = isRef ? 'ref a' : 'a  (Kopie)', pb = isRef ? 'ref b' : 'b  (Kopie)';
+  const sc = scene();
+  const tp = el('div', 'tpc', 'T = ?'); tp.id = 'tp';
+  const main = el('div', 'frame'); main.appendChild(el('div', 'fh', 'Hauptprogramm'));
+  main.appendChild(withInt
+    ? grid(2, [vbox('x', 'int x', '?'), vbox('s1', 'string[] s1', '?', 'ref'), vbox('y', 'int y', '?'), vbox('s2', 'string[] s2', '?', 'ref')], '14px 30px')
+    : grid(1, [vbox('s1', 'string[] s1', '?', 'ref'), vbox('s2', 'string[] s2', '?', 'ref')], '14px 30px'));
+  const fr = el('div', 'frame'); fr.appendChild(el('div', 'fh', head));
+  fr.appendChild(grid(2, [vbox('a', pa, '–', 'ref'), vbox('tmp', 'T temp', '–'), vbox('b', pb, '–', 'ref'), el('div')], '14px 30px'));
+  const arrs = wrap('col', [hid(arrBox('A', 'Array', '🐶')), hid(arrBox('B', 'Array', '🐱'))]); arrs.style.gap = '20px';
+  const row = wrap('row', [main, arrs, fr]); row.style.gap = '70px'; row.style.flexWrap = 'nowrap';
+  if (isRef) { row.style.margin = '40px 0'; }
+  sc.appendChild(wrap('col', [tp, row, infoBox(), konsole('k')])); st.appendChild(sc);
+  return sc;
+}
+function setT(t) { const e = $('tp'); if (!e) return; e.textContent = 'T = ' + t; e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); }
+
+// Schritte innerhalb einer Folie
+function seq(acts, delay) {
+  let i = 0;
+  return {
+    next() { if (i >= acts.length) return false; acts[i++](); return true; },
+    auto() { const t = () => { if (this.next()) timers.push(setTimeout(t, delay || 1300)); }; t(); }
+  };
+}
+
+// ---------- Szene mit SVG-Pfeilen ----------
+function scene() {
+  const s = el('div', 'scene');
+  const svg = document.createElementNS(SVGNS, 'svg'); svg.setAttribute('class', 'ov');
+  svg.innerHTML = '<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>';
+  s.appendChild(svg); s._svg = svg; s._links = [];
+  return s;
+}
+function link(sc, fromId, toId, opts = {}) { sc._links.push({ fromId, toId, opts }); redraw(sc); setTimeout(() => redraw(sc), 450); }
+function unlink(sc, fromId) { sc._links = sc._links.filter(l => l.fromId !== fromId); redraw(sc); }
+function anchor(r, side, base) {
+  const cx = r.left - base.left + r.width / 2, cy = r.top - base.top + r.height / 2;
+  if (side === 'bottom') return [cx, r.bottom - base.top];
+  if (side === 'top') return [cx, r.top - base.top];
+  if (side === 'left') return [r.left - base.left, cy];
+  if (side === 'right') return [r.right - base.left, cy];
+  return [cx, cy];
+}
+function redraw(sc) {
+  if (!sc || !sc._svg) return;
+  const base = sc.getBoundingClientRect();
+  sc._svg.querySelectorAll('.ln').forEach(e => e.remove());
+  sc._links.forEach(({ fromId, toId, opts }) => {
+    const a = $(fromId), b = $(toId); if (!a || !b) return;
+    const [x1, y1] = anchor(a.getBoundingClientRect(), opts.from || 'right', base);
+    let [x2, y2] = anchor(b.getBoundingClientRect(), opts.to || 'left', base);
+    const cx = (x1 + x2) / 2, cy = opts.down ? Math.max(y1, y2) + opts.curve : Math.min(y1, y2) - (opts.curve || 0);
+    { const [px, py] = opts.curve ? [cx, cy] : [x1, y1]; const d = Math.hypot(x2 - px, y2 - py) || 1; x2 -= (x2 - px) / d * 16; y2 -= (y2 - py) / d * 16; }
+    const g = document.createElementNS(SVGNS, 'g'); g.setAttribute('class', 'ln'); g.style.color = opts.color || 'var(--accent)';
+    let l;
+    if (opts.curve) { l = document.createElementNS(SVGNS, 'path'); l.setAttribute('d', `M${x1},${y1} Q${cx},${cy} ${x2},${y2}`); l.setAttribute('fill', 'none'); }
+    else { l = document.createElementNS(SVGNS, 'line'); l.setAttribute('x1', x1); l.setAttribute('y1', y1); l.setAttribute('x2', x2); l.setAttribute('y2', y2); }
+    l.setAttribute('stroke', 'currentColor'); l.setAttribute('stroke-width', opts.width || '2.5'); l.setAttribute('marker-end', 'url(#ah)');
+    if (opts.dash) l.setAttribute('stroke-dasharray', '6 5');
+    g.appendChild(l);
+    if (opts.label) { const t = document.createElementNS(SVGNS, 'text'); t.setAttribute('x', x1 + (x2 - x1) * 0.3); t.setAttribute('y', y1 + (y2 - y1) * 0.3 + (y2 < y1 ? -10 : 20)); t.setAttribute('text-anchor', 'middle'); t.setAttribute('stroke', 'var(--bg, #0b1020)'); t.setAttribute('stroke-width', '5'); t.setAttribute('paint-order', 'stroke'); t.setAttribute('font-weight', '600'); t.setAttribute('fill', 'currentColor'); t.setAttribute('font-size', '13'); t.setAttribute('font-family', 'Fira Code, monospace'); t.textContent = opts.label; g.appendChild(t); }
+    sc._svg.appendChild(g);
+  });
+}
+
+// ===================== Helfer für diese Folien =====================
+const at = (code, s) => code.findIndex(l => l.includes(s));
+const H = (code, ...subs) => setHl(subs.map(s => at(code, s)));
+// ===================== Bausteine für Schleifen-Traces =====================
+// Ablauf-Leiste: wo ist das Programm gerade?
+function flowView() {
+  const r = el('div', 'flow');
+  [['init', '① Vorbereiten'], ['check', '② Bedingung prüfen'], ['body', '③ Schleifenkörper'], ['after', '④ nach der Schleife']]
+    .forEach(([k, t]) => { const d = el('div', 'fnode', t); d.id = 'fl-' + k; r.appendChild(d); if (k !== 'after') { r.appendChild(el('div', 'farr', '→')); } });
+  r.appendChild(el('div', 'loopback', '↺ nach ③ immer zurück zu ②'));
+  return r;
+}
+function setFlow(k) { document.querySelectorAll('.fnode').forEach(n => n.classList.toggle('on', n.id === 'fl-' + k)); }
+
+// Bedingung: jeder Teil einzeln ausgewertet
+function condView(parts, op) {
+  const r = el('div', 'cond'); r.id = 'cond';
+  r.appendChild(el('span', 'ckw mono', 'while ('));
+  parts.forEach((p, i) => {
+    if (i > 0) { r.appendChild(el('span', 'cop mono', op || '&&')); }
+    const c = el('div', 'cpart'); c.id = 'cp-' + i;
+    c.innerHTML = `<div class="ctxt mono">${esc(p)}</div><div class="cval mono" id="cv-${i}">?</div>`;
+    r.appendChild(c);
+  });
+  r.appendChild(el('span', 'ckw mono', ')'));
+  const res = el('div', 'cres mono', '?'); res.id = 'cres'; r.appendChild(res);
+  return r;
+}
+function setCond(c) {
+  document.querySelectorAll('.cpart').forEach((p, i) => {
+    const v = c ? c.p[i] : null;
+    p.classList.remove('t', 'f', 'skip');
+    const cv = $('cv-' + i);
+    if (!v) { cv.textContent = '?'; return; }
+    if (v[1] === null) { p.classList.add('skip'); cv.textContent = 'nicht mehr geprüft'; return; }
+    p.classList.add(v[1] ? 't' : 'f'); cv.textContent = v[0];
+  });
+  const r = $('cres'); r.classList.remove('t', 'f', 'pop');
+  if (!c) { r.textContent = '?'; return; }
+  void r.offsetWidth; r.classList.add(c.r ? 't' : 'f', 'pop');
+  r.textContent = c.r ? '→ true: Körper ausführen' : '→ false: Schleife ENDET';
+}
+
+// Eingabe-Band: was der Benutzer tippt
+function tapeView(vals) {
+  const w = el('div', 'col'); w.style.gap = '2px';
+  w.appendChild(lab('⌨️ Eingaben des Benutzers'));
+  const a = el('div', 'arr');
+  vals.forEach((v, i) => { const c = el('div', 'cell tape', v); c.id = 'tp-' + i; a.appendChild(c); });
+  w.appendChild(a); return w;
+}
+function setTape(i) {
+  document.querySelectorAll('.cell.tape').forEach((c, k) => {
+    c.classList.toggle('used', k < i); c.classList.toggle('hot', k === i);
+  });
+}
+
+// Szene für einen Trace bauen
+// cfg: { vars: [[name, label]], cond: [teile], op, tape: [...], extra: Element }
+function traceScene(st, cfg) {
+  const sc = el('div', 'col'); sc.style.gap = '14px';
+  sc.appendChild(flowView());
+  if (cfg.cond) { sc.appendChild(condView(cfg.cond, cfg.op)); }
+  const vr = el('div', 'row');
+  cfg.vars.forEach(([n, l]) => vr.appendChild(vbox('v-' + n, l, '–')));
+  sc.appendChild(vr);
+  const low = el('div', 'row top');
+  if (cfg.tape) { low.appendChild(tapeView(cfg.tape)); }
+  const k = wrap('col', [lab('🖥️ Konsole'), konsole('k')]); k.style.gap = '2px';
+  low.appendChild(k);
+  sc.appendChild(low);
+  if (cfg.extra) { sc.appendChild(cfg.extra); }
+  sc.appendChild(infoBox());
+  st.appendChild(sc);
+}
+
+// Ein Trace-Schritt: { l: Codezeile (Teilstring), f: init|check|body|after, v: {var: wert}, c: Bedingung, t: Band-Index, o: Ausgabe, s: Text }
+function traceSteps(code, steps) {
+  let last = {};
+  return seq(steps.map(s => () => {
+    if (s.l) { H(code, ...[].concat(s.l)); }
+    if (s.f) { setFlow(s.f); }
+    if (s.c !== undefined && $('cond')) { setCond(s.c); } else if (s.f && s.f !== 'check' && $('cond')) { setCond(null); }
+    if (s.v) { Object.entries(s.v).forEach(([n, v]) => { if (last[n] !== v) { setV('v-' + n, v); last[n] = v; } }); }
+    if (s.t !== undefined) { setTape(s.t); }
+    if (s.o !== undefined) { print('k', s.o); }
+    if (s.s) { say(s.s); }
+  }), 1500);
+}
+const T = (a, b) => [a, b];
+const Y = (...p) => ({ p, r: p.every(x => x[1] !== false) });
+const N = (...p) => ({ p, r: false });
+
+// ===================== Code der Folien =====================
+const cGrund = C(`
+// Deklarationen
+int i;
+
+// Initialisierungen
+i = 1;
+
+// Wiederhole, solange i <= 3 ist
+while (i <= 3)
+{
+    Console.WriteLine(i);
+    i = i + 1;
+}
+Console.WriteLine("fertig");`);
+
+const cStopp = C(`
+// Deklarationen
+int anzahl, summe, max, p;
+
+// Initialisierungen
+anzahl = 0;
+summe = 0;
+max = int.MinValue;
+
+// Lies
+Console.Write("Bitte geben Sie die Punkte ein: ");
+p = int.Parse(Console.ReadLine());
+
+// Wiederhole, bis eine negative Zahl eingegeben wird
+while (p >= 0)
+{
+    anzahl = anzahl + 1;
+    summe = summe + p;
+    if (p > max)
+    {
+        max = p;
+    }
+    Console.Write("Bitte geben Sie die Punkte ein: ");
+    p = int.Parse(Console.ReadLine());
+}
+
+if (anzahl > 0)
+{
+    Console.WriteLine($"{anzahl} Werte, Summe {summe}, Max {max}");
+    Console.WriteLine($"Schnitt {(double)summe / anzahl}");
+}`);
+
+const cFalsch = C(`
+// Deklarationen
+int anzahl, summe, p;
+
+// Initialisierungen
+anzahl = 0;
+summe = 0;
+p = 0;
+
+// Wiederhole, bis eine negative Zahl eingegeben wird
+while (p >= 0)
+{
+    p = int.Parse(Console.ReadLine());
+    anzahl = anzahl + 1;
+    summe = summe + p;
+}
+Console.WriteLine($"anzahl = {anzahl}, summe = {summe}");`);
+
+const cFlag = C(`
+// Deklarationen
+int n, t;
+bool gefunden;
+
+// Initialisierungen
+n = 91;
+t = 2;
+gefunden = false;
+
+// Wiederhole, bis ein Teiler gefunden ist
+while (t < n && !gefunden)
+{
+    if (n % t == 0)
+    {
+        gefunden = true;
+    }
+    else
+    {
+        t = t + 1;
+    }
+}
+
+if (gefunden)
+{
+    Console.WriteLine($"kleinster Teiler: {t}");
+}
+else
+{
+    Console.WriteLine($"{n} ist eine Primzahl");
+}`);
+
+const cPin = C(`
+// Deklarationen
+int versuche, eingabe;
+bool richtig;
+
+// Initialisierungen
+versuche = 0;
+richtig = false;
+
+// Wiederhole, bis die PIN richtig ist oder 3 Versuche verbraucht sind
+while (versuche < 3 && !richtig)
+{
+    eingabe = int.Parse(Console.ReadLine());
+    versuche = versuche + 1;
+    if (eingabe == 4711)
+    {
+        richtig = true;
+    }
+}
+
+if (richtig)
+{
+    Console.WriteLine("Zugang");
+}
+else
+{
+    Console.WriteLine("Karte gesperrt");
+}`);
+
+const cFor = C(`
+// Deklarationen
+int t;
+bool gefunden;
+
+// Initialisierungen
+gefunden = false;
+
+// Wiederhole, bis ein Teiler gefunden ist
+for (t = 2; t < 15 && !gefunden; t = t + 1)
+{
+    if (15 % t == 0)
+    {
+        gefunden = true;
+    }
+}
+Console.WriteLine($"t = {t}, gefunden = {gefunden}");`);
+
+const cBreak = C(`
+// ❌ so NICHT: Ausgang mitten im Körper versteckt
+t = 2;
+while (t < n)
+{
+    if (n % t == 0)
+    {
+        break;
+    }
+    t = t + 1;
+}
+
+// ✅ so: alle Ausgänge stehen in der Bedingung
+t = 2;
+gefunden = false;
+while (t < n && !gefunden)
+{
+    if (n % t == 0)
+    {
+        gefunden = true;
+    }
+    else
+    {
+        t = t + 1;
+    }
+}`);
+
+// ===================== Folien =====================
+const chapters = ['Grundidee while', 'Stoppwert', 'Falle: falsch einlesen', 'Abbruch mit Flag', 'Zwei Abbruchgründe', 'Falle: for mit Flag', 'Warum kein break?', 'Zusammenfassung'];
+
+// Trace für die Teiler-Suche bei 91 erzeugen (t = 2 … 7)
+function flagTrace() {
+  const s = [
+    { l: ['int n, t;', 'bool gefunden;'], f: 'init', s: '<b>Deklarationen:</b> zwei Zahlen und ein <code>bool</code>.' },
+    { l: 'n = 91;', v: { n: 91 }, s: 'Wir suchen den kleinsten Teiler von <b>91</b>.' },
+    { l: 't = 2;', v: { t: 2 }, s: 'Die Suche beginnt bei <code>t = 2</code>. 1 ist immer Teiler, das ist uninteressant.' },
+    { l: 'gefunden = false;', v: { gefunden: 'false' }, s: 'Das <b>Flag</b> <code>gefunden</code> ist am Anfang <code>false</code>: Noch haben wir nichts gefunden.' },
+  ];
+  for (let t = 2; t <= 7; t++) {
+    s.push({ l: 'while (t < n', f: 'check', c: Y(T(`${t} < 91 → true`, true), T('!false → true', true)),
+      s: t === 2 ? 'Beide Teile sind <code>true</code>. Bei <code>&&</code> müssen <b>beide</b> true sein → Körper ausführen.' : `Prüfen: ${t} < 91 und noch nichts gefunden → weiter.` });
+    const ok = 91 % t === 0;
+    s.push({ l: 'if (n % t == 0)', f: 'body', s: `91 % ${t} = <b>${91 % t}</b> → ${ok ? '0! <b>' + t + ' ist ein Teiler.</b>' : 'kein Teiler.'}` });
+    if (ok) {
+      s.push({ l: 'gefunden = true', v: { gefunden: 'true' }, s: 'Wir setzen das Flag. <b>Die Schleife bricht hier noch nicht ab!</b> Sie läuft bis zur schließenden Klammer weiter.' });
+    } else {
+      s.push({ l: 't = t + 1', v: { t: t + 1 }, s: `Nächster Kandidat: <code>t = ${t + 1}</code>. Zurück zur Bedingung.` });
+    }
+  }
+  s.push({ l: 'while (t < n', f: 'check', c: N(T('7 < 91 → true', true), T('!true → false', false)),
+    s: '<code>!gefunden</code> ist jetzt <b>false</b> → die ganze Bedingung ist false → <b>Schleife endet</b>. Das ist unser „vorzeitiger Ausgang“.' });
+  s.push({ l: 'if (gefunden)', f: 'after', s: 'Nach der Schleife: <b>Warum</b> hat sie geendet? Das Flag sagt es uns.' });
+  s.push({ l: 'kleinster Teiler', o: 'kleinster Teiler: 7', s: '<code>t</code> blieb auf 7 stehen, weil wir im <code>else</code> nur weiterzählen, wenn nichts gefunden wurde. ✅' });
+  return s;
+}
+
+const steps = [
+// ---------- 0: Grundidee ----------
+{ ch: 0, title: 'Eine Schleife hat immer 4 Teile', code: cGrund, hl: [],
+  text: `<p>Jede Schleife folgt demselben Ablauf:</p>
+<p>① <b>Vorbereiten</b> – Variablen bekommen einen Startwert.<br>
+② <b>Bedingung prüfen</b> – <code>true</code> → weiter zu ③, <code>false</code> → weiter zu ④.<br>
+③ <b>Schleifenkörper</b> – danach geht es <b>immer</b> zurück zu ②.<br>
+④ <b>Nach der Schleife</b> – hier geht das Programm weiter.</p>
+<p>Die Schleife kann <b>nur bei ②</b> verlassen werden. Das ist die wichtigste Regel für dieses Kapitel.</p>`,
+  render(st) {
+    st.appendChild(wrap('col', [flowView(), el('div', 'story pop', '💡 Die Bedingung ist die <b>einzige Tür</b> aus der Schleife. Alles, was die Schleife beenden soll, muss in der Bedingung stehen.')]));
+  } },
+
+{ ch: 0, title: 'while Schritt für Schritt', code: cGrund, hl: [],
+  text: `<p>Klick dich Zeile für Zeile durch. Achte auf die Ablauf-Leiste oben: Nach dem Körper geht es <b>immer</b> zurück zur Bedingung.</p>
+<p>Die Bedingung wird <b>4-mal</b> geprüft, der Körper läuft aber nur <b>3-mal</b>. Die letzte Prüfung ist die, die die Schleife beendet.</p>`,
+  render(st) {
+    traceScene(st, { vars: [['i', 'int i']], cond: ['i <= 3'] });
+    const s = [{ l: 'int i;', f: 'init', s: '① <b>Deklaration:</b> Die Variable <code>i</code> wird angelegt. Sie hat noch keinen Wert.' },
+      { l: 'i = 1;', v: { i: 1 }, s: '① <b>Initialisierung:</b> <code>i</code> bekommt den Startwert 1.' }];
+    for (let i = 1; i <= 3; i++) {
+      s.push({ l: 'while', f: 'check', c: Y(T(`${i} <= 3 → true`, true)), s: `② ${i} <= 3 ist true → in den Körper.` });
+      s.push({ l: 'Console.WriteLine(i)', f: 'body', o: String(i), s: `③ Ausgabe <code>${i}</code>.` });
+      s.push({ l: 'i = i + 1', v: { i: i + 1 }, s: `③ <code>i</code> wird ${i + 1}. Jetzt <b>zurück</b> zur Bedingung.` });
+    }
+    s.push({ l: 'while', f: 'check', c: N(T('4 <= 3 → false', false)), s: '② 4 <= 3 ist <b>false</b> → die Schleife endet.' });
+    s.push({ l: '"fertig"', f: 'after', o: 'fertig', s: '④ Weiter nach der <code>}</code>. <code>i</code> ist jetzt 4 – nicht 3!' });
+    return traceSteps(cGrund, s);
+  } },
+
+// ---------- 1: Stoppwert ----------
+{ ch: 1, title: 'Stoppwert: Eingabe bis zu einer negativen Zahl', code: cStopp, hl: [],
+  text: `<p>Wir wissen <b>nicht</b>, wie viele Werte kommen. Der Benutzer sagt es uns mit einem <b>Stoppwert</b> (hier: eine negative Zahl).</p>
+<p>Der Stoppwert ist <b>kein</b> echter Wert. Er darf nicht gezählt und nicht summiert werden.</p>
+<p>Das Muster heißt <b>Vorlesen</b>: einmal <b>vor</b> der Schleife lesen, dann als <b>letzte</b> Zeile im Körper erneut lesen.</p>`,
+  render(st) {
+    traceScene(st, { vars: [['anzahl', 'int anzahl'], ['summe', 'int summe'], ['max', 'int max'], ['p', 'int p']], cond: ['p >= 0'], tape: ['7', '12', '4', '-1'] });
+    const s = [
+      { l: 'int anzahl, summe, max, p;', f: 'init', s: '<b>Deklarationen:</b> Alle Variablen werden oben angelegt. Sie haben noch keinen Wert.' },
+      { l: ['anzahl = 0;', 'summe = 0;'], v: { anzahl: 0, summe: 0 }, s: '<b>Initialisierungen:</b> Zähler und Summe starten bei 0.' },
+      { l: 'max = int.MinValue;', v: { max: 'int.MinValue' }, s: '<code>max</code> startet mit der <b>kleinsten</b> möglichen Zahl (-2147483648). Dann ist der erste echte Wert sicher größer.' },
+      { l: 'Console.Write("Bitte', o: 'Bitte geben Sie die Punkte ein: 7', s: '<b>Lies:</b> Wir fragen nach dem <b>ersten</b> Wert …' },
+      { l: 'p = int.Parse', v: { p: 7 }, t: 0, s: '… und lesen ihn <b>vor</b> der Schleife. Sonst hätte die Bedingung nichts zum Prüfen.' },
+    ];
+    const vals = [7, 12, 4];
+    let summe = 0, max = 0;
+    vals.forEach((p, i) => {
+      s.push({ l: 'while (p >= 0)', f: 'check', c: Y(T(`${p} >= 0 → true`, true)), s: `${p} ist kein Stoppwert → verarbeiten.` });
+      summe += p;
+      s.push({ l: 'anzahl = anzahl + 1', f: 'body', v: { anzahl: i + 1 }, s: `Ein Wert mehr: <code>anzahl = ${i + 1}</code>.` });
+      s.push({ l: 'summe = summe + p', v: { summe }, s: `<code>summe = ${summe - p} + ${p} = ${summe}</code>.` });
+      const neu = i === 0 || p > max;
+      s.push({ l: 'if (p > max)', s: i === 0 ? `${p} > int.MinValue? <b>Ja</b> – der erste Wert ist immer größer als die kleinste mögliche Zahl.` : `${p} > ${max}? ${neu ? '<b>Ja</b> → neues Maximum.' : 'Nein → Maximum bleibt.'}` });
+      if (neu) { max = p; s.push({ l: 'max = p', v: { max }, s: `<code>max = ${max}</code>.` }); }
+      s.push({ l: '    Console.Write("Bitte', o: 'Bitte geben Sie die Punkte ein: ' + ['12', '4', '-1'][i], s: 'Als <b>letztes</b> im Körper: nach dem nächsten Wert fragen …' });
+      s.push({ l: '    p = int.Parse', v: { p: [12, 4, -1][i] }, t: i + 1, s: `… und lesen: <code>p = ${[12, 4, -1][i]}</code>. Jetzt zurück zur Bedingung – <b>bevor</b> der Wert verarbeitet wird.` });
+    });
+    s.push({ l: 'while (p >= 0)', f: 'check', c: N(T('-1 >= 0 → false', false)), s: '-1 ist der Stoppwert → Schleife endet. Die -1 wurde <b>nie</b> gezählt. ✅' });
+    s.push({ l: 'if (anzahl > 0)', f: 'after', s: 'Gibt der Benutzer sofort -1 ein, ist <code>anzahl = 0</code>. Ohne diese Prüfung würden wir durch 0 dividieren.' });
+    s.push({ l: ' Werte, Summe ', o: '3 Werte, Summe 23, Max 12', s: 'Ergebnis der echten Werte 7, 12, 4.' });
+    s.push({ l: '"Schnitt ', o: 'Schnitt 7,666666666666667', s: '<code>(double)</code> sorgt dafür, dass mit Komma dividiert wird. ✅' });
+    return traceSteps(cStopp, s);
+  } },
+
+// ---------- 2: Falle ----------
+{ ch: 2, title: 'Falle: nur in der Schleife einlesen', code: cFalsch, hl: [],
+  text: `<p>Das sieht kürzer aus – ist aber falsch.</p>
+<p>Hier wird <b>zuerst</b> verarbeitet und <b>erst danach</b> geprüft. Der Stoppwert rutscht durch.</p>
+<p>Merke: <b>Zwischen Einlesen und Verarbeiten muss die Bedingung stehen.</b></p>`,
+  render(st) {
+    traceScene(st, { vars: [['anzahl', 'int anzahl'], ['summe', 'int summe'], ['p', 'int p']], cond: ['p >= 0'], tape: ['7', '12', '-1'] });
+    const s = [
+      { l: ['anzahl = 0;', 'summe = 0;'], f: 'init', v: { anzahl: 0, summe: 0 }, s: 'Deklarationen und Initialisierungen wie vorher.' },
+      { l: 'p = 0;', v: { p: 0 }, s: '<code>p = 0</code> ist ein <b>erfundener</b> Wert, nur damit die Bedingung beim ersten Mal true ist.' },
+    ];
+    let summe = 0;
+    [7, 12, -1].forEach((p, i) => {
+      const prev = i === 0 ? 0 : [7, 12][i - 1];
+      s.push({ l: 'while (p >= 0)', f: 'check', c: Y(T(`${prev} >= 0 → true`, true)), s: `Geprüft wird der <b>alte</b> Wert ${prev}.` });
+      s.push({ l: 'p = int.Parse', f: 'body', v: { p }, t: i, s: `Jetzt erst lesen: <code>p = ${p}</code>.` + (p < 0 ? ' ⚠️ Der Stoppwert!' : '') });
+      summe += p;
+      s.push({ l: 'anzahl = anzahl + 1', v: { anzahl: i + 1 }, s: p < 0 ? '💥 Die -1 wird gezählt, weil seit dem Lesen <b>nicht geprüft</b> wurde.' : 'Gezählt.' });
+      s.push({ l: 'summe = summe + p', v: { summe }, s: p < 0 ? '💥 … und summiert.' : `<code>summe = ${summe}</code>.` });
+    });
+    s.push({ l: 'while (p >= 0)', f: 'check', c: N(T('-1 >= 0 → false', false)), s: 'Die Bedingung merkt es erst jetzt – zu spät.' });
+    s.push({ l: 'Console.WriteLine', f: 'after', o: 'anzahl = 3, summe = 18', s: 'Richtig wäre <code>anzahl = 2, summe = 19</code>. ❌ Lösung: das Vorlesen-Muster von der Folie davor.' });
+    return traceSteps(cFalsch, s);
+  } },
+
+// ---------- 3: Flag ----------
+{ ch: 3, title: 'Vorzeitiger Abbruch mit einem Flag', code: cFlag, hl: [],
+  text: `<p>Wir suchen etwas und wollen <b>sofort aufhören</b>, wenn wir es gefunden haben.</p>
+<p>Weil die Schleife nur bei der Bedingung verlassen werden kann, merken wir uns den Fund in einer <code>bool</code>-Variable: dem <b>Flag</b> (Fahne).</p>
+<p>Die Bedingung bekommt einen zweiten Teil: <code>&& !gefunden</code> – „und noch nichts gefunden“.</p>`,
+  render(st) {
+    traceScene(st, { vars: [['n', 'int n'], ['t', 'int t'], ['gefunden', 'bool gefunden']], cond: ['t < n', '!gefunden'] });
+    return traceSteps(cFlag, flagTrace());
+  } },
+
+{ ch: 3, title: 'Wann wird ein Teil der Bedingung geprüft?', code: C(`
+// && : sobald ein Teil false ist,
+//      ist das Ergebnis false
+true  && true   // → true
+true  && false  // → false
+false && ...    // → false, rechts wird nicht mehr geprüft
+
+// || : sobald ein Teil true ist,
+//      ist das Ergebnis true
+false || true   // → true
+true  || ...    // → true, rechts wird nicht mehr geprüft`), hl: [],
+  text: `<p>Eine Schleife mit mehreren Abbruchgründen verbindet die Teile mit <code>&&</code>: Die Schleife läuft nur, wenn <b>alle</b> „Weiter-Gründe“ gelten.</p>
+<p>Ist ein Teil <code>false</code>, endet die Schleife. C# prüft den Rest dann gar nicht mehr.</p>
+<p>Tipp zum Formulieren: Schreib die <b>Abbruch</b>gründe auf und dreh sie um. „Stopp bei gefunden <b>oder</b> t ≥ n“ wird zu „Weiter, solange <b>nicht</b> gefunden <b>und</b> t &lt; n“.</p>`,
+  render(st) {
+    const r = condView(['t < n', '!gefunden'], '&&');
+    st.appendChild(wrap('col', [r, infoBox()]));
+    return seq([
+      () => { setCond(Y(T('5 < 91 → true', true), T('!false → true', true))); say('Beide true → Körper ausführen.'); },
+      () => { setCond(N(T('7 < 91 → true', true), T('!true → false', false))); say('Gefunden → rechter Teil false → Ende.'); },
+      () => { setCond(N(T('91 < 91 → false', false), T('', null))); say('Links schon false → rechts wird <b>nicht mehr geprüft</b> → Ende.'); },
+    ]);
+  } },
+
+// ---------- 4: Zwei Gründe ----------
+{ ch: 4, title: 'Zwei Abbruchgründe: PIN mit 3 Versuchen', code: cPin, hl: [],
+  text: `<p>Die Schleife kann aus <b>zwei Gründen</b> enden:</p>
+<p>1. Die PIN war richtig (<code>richtig</code> wird true).<br>2. Alle 3 Versuche sind verbraucht.</p>
+<p>Nach der Schleife wissen wir nicht automatisch, welcher Grund es war. Darum fragen wir das <b>Flag</b> ab.</p>
+<p>Eingaben in dieser Animation: <code>1234</code>, dann <code>4711</code>.</p>`,
+  render(st) {
+    traceScene(st, { vars: [['versuche', 'int versuche'], ['richtig', 'bool richtig'], ['eingabe', 'int eingabe']], cond: ['versuche < 3', '!richtig'], tape: ['1234', '4711'] });
+    const s = [
+      { l: ['int versuche, eingabe;', 'bool richtig;'], f: 'init', s: '<b>Deklarationen:</b> Auch <code>eingabe</code> wird oben angelegt, obwohl sie erst in der Schleife einen Wert bekommt.' },
+      { l: 'versuche = 0;', v: { versuche: 0 }, s: 'Noch kein Versuch.' },
+      { l: 'richtig = false;', v: { richtig: 'false' }, s: 'Flag: noch nicht richtig.' },
+      { l: 'while', f: 'check', c: Y(T('0 < 3 → true', true), T('!false → true', true)), s: 'Versuche übrig und noch nicht richtig → fragen.' },
+      { l: 'eingabe = int.Parse', f: 'body', v: { eingabe: 1234 }, t: 0, s: 'Eingabe 1234.' },
+      { l: 'versuche = versuche + 1', v: { versuche: 1 }, s: 'Ein Versuch verbraucht.' },
+      { l: 'if (eingabe == 4711)', s: '1234 == 4711? Nein. Flag bleibt false.' },
+      { l: 'while', f: 'check', c: Y(T('1 < 3 → true', true), T('!false → true', true)), s: 'Noch 2 Versuche → weiter.' },
+      { l: 'eingabe = int.Parse', f: 'body', v: { eingabe: 4711 }, t: 1, s: 'Eingabe 4711.' },
+      { l: 'versuche = versuche + 1', v: { versuche: 2 }, s: 'Zweiter Versuch.' },
+      { l: 'if (eingabe == 4711)', s: '4711 == 4711? <b>Ja!</b>' },
+      { l: 'richtig = true', v: { richtig: 'true' }, s: 'Flag setzen. Der dritte Versuch soll <b>nicht</b> mehr gefragt werden.' },
+      { l: 'while', f: 'check', c: N(T('2 < 3 → true', true), T('!true → false', false)), s: 'Zähler würde noch erlauben, aber das Flag beendet die Schleife. <b>Vorzeitiger Ausgang.</b>' },
+      { l: 'if (richtig)', f: 'after', s: 'Warum ist die Schleife zu Ende? Das <b>Flag</b> beantwortet die Frage.' },
+      { l: '"Zugang"', o: 'Zugang', s: 'Mit drei falschen Eingaben wäre <code>richtig</code> false geblieben → „Karte gesperrt“. ✅' },
+    ];
+    return traceSteps(cPin, s);
+  } },
+
+// ---------- 5: for mit Flag ----------
+{ ch: 5, title: 'Falle: for mit Flag – das Update läuft noch!', code: cFor, hl: [],
+  text: `<p>Auch eine <code>for</code>-Schleife kann ein Flag in der Bedingung haben.</p>
+<p>Aber Achtung, die Reihenfolge bei <code>for</code> ist: <b>Start → Bedingung → Körper → Update → Bedingung → …</b></p>
+<p>Wird im Körper das Flag gesetzt, läuft das <b>Update</b> <code>t = t + 1</code> trotzdem noch. Erst dann wird geprüft.</p>`,
+  render(st) {
+    traceScene(st, { vars: [['gefunden', 'bool gefunden'], ['t', 'int t']], cond: ['t < 15', '!gefunden'] });
+    const s = [
+      { l: ['int t;', 'bool gefunden;'], f: 'init', s: '<code>t</code> wird <b>außerhalb</b> deklariert, damit wir es nach der Schleife ausgeben können.' },
+      { l: 'gefunden = false;', v: { gefunden: 'false' }, s: 'Flag auf false.' },
+      { l: 'for (t = 2', v: { t: 2 }, s: 'Start-Teil des <code>for</code>: <code>t = 2</code>. Läuft nur <b>einmal</b>.' },
+      { l: 'for (t = 2', f: 'check', c: Y(T('2 < 15 → true', true), T('!false → true', true)), s: 'Bedingungs-Teil des <code>for</code>.' },
+      { l: 'if (15 % t == 0)', f: 'body', s: '15 % 2 = 1 → kein Teiler.' },
+      { l: 'for (t = 2', v: { t: 3 }, s: 'Update-Teil: <code>t = t + 1</code> → 3.' },
+      { l: 'for (t = 2', f: 'check', c: Y(T('3 < 15 → true', true), T('!false → true', true)), s: 'Weiter.' },
+      { l: 'if (15 % t == 0)', f: 'body', s: '15 % 3 = 0 → Teiler!' },
+      { l: 'gefunden = true', v: { gefunden: 'true' }, s: 'Flag gesetzt. Jetzt kommt die Falle …' },
+      { l: 'for (t = 2', v: { t: 4 }, s: '⚠️ Das <b>Update</b> läuft trotzdem: <code>t</code> wird 4!' },
+      { l: 'for (t = 2', f: 'check', c: N(T('4 < 15 → true', true), T('!true → false', false)), s: 'Erst jetzt endet die Schleife.' },
+      { l: 'Console.WriteLine', f: 'after', o: 't = 4, gefunden = True', s: 'Der Teiler war 3, aber <code>t</code> ist 4. ❌ Wenn du den gefundenen Wert brauchst: <code>while</code> mit <code>else</code> (wie bei der Teiler-Suche) oder den Wert extra speichern.' },
+    ];
+    return traceSteps(cFor, s);
+  } },
+
+// ---------- 6: break ----------
+{ ch: 6, title: 'Warum kein break?', code: cBreak, hl: [],
+  text: `<p>Mit <code>break</code> springt man mitten aus dem Körper. Das funktioniert – aber:</p>
+<p>1. Wer die Bedingung liest, sieht <b>nicht alle</b> Ausgänge. Man muss den ganzen Körper durchsuchen.<br>
+2. Nach der Schleife weiß man nicht, <b>warum</b> sie endete – das Flag sagt es uns.<br>
+3. Bei <code>for</code> wird nach <code>break</code> das Update <b>nicht</b> ausgeführt, nach einem Flag schon. Zwei Regeln merken statt einer.</p>
+<p>Darum gilt bei uns: <b>Jeder Grund, die Schleife zu beenden, steht in der Bedingung.</b></p>`,
+  render(st) {
+    const a = el('div', 'errbox', '❌ <b>break</b><br>Bedingung: <code>t &lt; n</code><br>→ sieht nur <b>1</b> Ausgang, der zweite ist im Körper versteckt');
+    const b = el('div', 'okbox', '✅ <b>Flag</b><br>Bedingung: <code>t &lt; n &amp;&amp; !gefunden</code><br>→ beide Ausgänge auf einen Blick');
+    a.id = 'bA'; b.id = 'bB'; [a, b].forEach(hid);
+    st.appendChild(wrap('col', [a, b]));
+    return seq([
+      () => { H(cBreak, 'while (t < n)', 'break;'); show_('bA'); },
+      () => { H(cBreak, 'while (t < n &&', 'gefunden = true'); show_('bB'); },
+    ]);
+  } },
+
+// ---------- 7: Zusammenfassung ----------
+{ ch: 7, title: 'Zusammenfassung: Welches Muster brauche ich?', code: C(`
+// Stoppwert (Vorlesen)
+x = lesen();
+while (x != STOPP) { verarbeiten(x); x = lesen(); }
+
+// feste Anzahl, vorzeitiger Abbruch
+while (gelesen < n && !abbruch) { ... }
+
+// Suche
+while (i < grenze && !gefunden) { ... }
+
+// danach immer:
+if (gefunden) { ... } else { ... }`), hl: [],
+  text: `<p><b>Merksätze:</b></p>
+<p>0. Aufbau: <b>Deklarationen</b> oben, dann <b>Initialisierungen</b>, dann <b>Lies</b>, dann die Schleife. Maximum startet mit <code>int.MinValue</code>, Minimum mit <code>int.MaxValue</code>.<br>
+1. Die Schleife verlässt man <b>nur über die Bedingung</b>. Kein <code>break</code>, kein <code>continue</code>.<br>
+2. Stoppwert: <b>vor</b> der Schleife lesen und als <b>letzte</b> Zeile im Körper lesen.<br>
+3. Vorzeitiger Abbruch: ein <code>bool</code>-Flag setzen und mit <code>&& !flag</code> in die Bedingung.<br>
+4. Mehrere Gründe → nach der Schleife prüfen, <b>welcher</b> es war.<br>
+5. Bei <code>for</code> läuft das Update nach dem Setzen des Flags noch einmal.</p>`,
+  render(st) {
+    st.appendChild(el('table', 't pop', `<tr><th>Situation</th><th>Muster</th><th>Bedingung</th></tr>
+<tr><td>Anzahl unbekannt, Ende mit Stoppwert</td><td>Vorlesen</td><td><code>p >= 0</code></td></tr>
+<tr><td>höchstens n Mal</td><td>Zähler</td><td><code>versuche < 3</code></td></tr>
+<tr><td>aufhören, sobald gefunden</td><td>Flag</td><td><code>!gefunden</code></td></tr>
+<tr><td>beides</td><td>Zähler + Flag</td><td><code>versuche < 3 && !richtig</code></td></tr>
+<tr><td>nach der Schleife</td><td>Grund abfragen</td><td><code>if (richtig) … else …</code></td></tr>`));
+  } },
+];
+
+// ===================== Navigation =====================
+let cur = 0, ctrl = null;
+function buildTabs() {
+  chapters.forEach((c, i) => {
+    const b = el('button', '', (i + 1) + '. ' + c);
+    b.onclick = () => show(steps.findIndex(s => s.ch === i));
+    $('tabs').appendChild(b);
+  });
+}
+function show(i) {
+  clearTimers();
+  cur = Math.max(0, Math.min(steps.length - 1, i));
+  const s = steps[cur];
+  document.querySelectorAll('#tabs button').forEach((b, k) => b.classList.toggle('active', k === s.ch));
+  $('title').textContent = s.title;
+  $('counter').textContent = `Schritt ${cur + 1} / ${steps.length}`;
+  $('text').innerHTML = s.text;
+  renderCode(s.code, s.hl);
+  const st = $('stage'); st.innerHTML = ''; st.style.flexDirection = ''; st.style.gap = '';
+  ctrl = s.render(st) || null;
+  $('autoBtn').disabled = !(ctrl && ctrl.auto);
+}
+function go(d) { if (d > 0 && ctrl && ctrl.next && ctrl.next()) return; show(cur + d); }
+function runAuto() { if (ctrl && ctrl.auto) { $('autoBtn').disabled = true; ctrl.auto(); } }
+function replay() { show(cur); }
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); go(1); }
+  if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(-1); }
+  if (e.key === 'r' || e.key === 'R') replay();
+  if (e.key === 'p' || e.key === 'P') togglePresenter();
+  if (e.key === '1' || e.key === '2' || e.key === '3') setView(Number(e.key) - 1);
+});
+// ===================== Trennlinien mit der Maus verschieben =====================
+function dragger(handle, onMove) {
+  handle.addEventListener('pointerdown', e => {
+    e.preventDefault(); handle.setPointerCapture(e.pointerId); handle.classList.add('drag'); document.body.classList.add('dragging');
+    const mv = ev => onMove(ev);
+    const up = () => { handle.removeEventListener('pointermove', mv); handle.removeEventListener('pointerup', up); handle.classList.remove('drag'); document.body.classList.remove('dragging'); redrawAll(); };
+    handle.addEventListener('pointermove', mv); handle.addEventListener('pointerup', up);
+  });
+}
+dragger($('sv'), e => {
+  const r = $('content').getBoundingClientRect();
+  const pct = Math.max(15, Math.min(75, (e.clientX - r.left) / r.width * 100));
+  $('left').style.width = pct + '%'; $('right').style.width = 'auto'; $('right').style.flex = '1';
+  redrawAll();
+});
+dragger($('sh'), e => {
+  const r = $('right').getBoundingClientRect();
+  const y = Math.max(80, Math.min(r.height - 60, e.clientY - r.top));
+  $('stage').parentElement.style.flex = String(y); $('text').parentElement.style.flex = String(r.height - y);
+  redrawAll();
+});
+function redrawAll() { document.querySelectorAll('.scene').forEach(redraw); }
+// ===================== Presenter-Modus und Ansicht =====================
+let presenter = false, view = 0;   // 0 = Code + Animation, 1 = nur Animation, 2 = nur Code
+function applyLayout() {
+  const L = $('left'), R = $('right'), sp = $('stage').parentElement, tp = $('text').parentElement;
+  if (presenter) { L.style.width = '30%'; R.style.width = '70%'; R.style.flex = 'none'; sp.style.flex = '1'; }
+  else { L.style.width = '40%'; R.style.width = '60%'; R.style.flex = ''; sp.style.flex = '1.9'; tp.style.flex = '1'; }
+  tp.style.display = presenter ? 'none' : ''; $('sh').style.display = presenter ? 'none' : '';
+  L.style.display = view === 1 ? 'none' : ''; $('sv').style.display = view === 0 ? '' : 'none'; R.style.display = view === 2 ? 'none' : '';
+  if (view === 1) { R.style.width = '100%'; R.style.flex = '1'; }
+  if (view === 2) { L.style.width = '100%'; }
+  $('presBtn').classList.toggle('on', presenter); [0, 1, 2].forEach(k => $('vb' + k).classList.toggle('on', view === k));
+  setTimeout(redrawAll, 50);
+}
+function togglePresenter() { presenter = !presenter; applyLayout(); }
+function setView(v) { view = v; applyLayout(); }
+window.addEventListener('resize', redrawAll);
+
+buildTabs();
+show(0);
+applyLayout();
+</script>
+</body>
+</html>

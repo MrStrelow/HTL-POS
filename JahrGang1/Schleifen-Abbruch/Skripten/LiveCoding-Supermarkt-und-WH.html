@@ -1,0 +1,985 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<script>
+/* LANGSAMES-SCROLLEN: Springt die Animation zu einer anderen Code-Stelle, wird langsam
+   dorthin gescrollt (sanft an- und abbremsen), damit man mit den Augen folgen kann. */
+(function () {
+  function langsam(box, ziel, ms) {
+    const start = box.scrollTop, max = box.scrollHeight - box.clientHeight;
+    ziel = Math.max(0, Math.min(max, ziel));
+    const weg = ziel - start;
+    if (Math.abs(weg) < 2) { return; }
+    const dauer = Math.min(1400, ms + Math.abs(weg) * 0.6);
+    const t0 = performance.now(), id = (box._scrollId || 0) + 1;
+    box._scrollId = id;
+    const schritt = (t) => {
+      if (box._scrollId !== id) { return; }
+      const x = Math.min(1, (t - t0) / dauer);
+      const e = x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
+      box.scrollTop = start + weg * e;
+      if (x < 1) { requestAnimationFrame(schritt); }
+    };
+    requestAnimationFrame(schritt);
+  }
+  function scrollBox(e) {
+    let p = e.parentElement;
+    while (p && p !== document.body && p !== document.documentElement) {
+      const oy = getComputedStyle(p).overflowY;
+      if ((oy === 'auto' || oy === 'scroll') && p.scrollHeight > p.clientHeight) { return p; }
+      p = p.parentElement;
+    }
+    return document.scrollingElement || document.documentElement;
+  }
+  window.slowScroll = langsam;
+  Element.prototype.scrollIntoView = function (opt) {
+    const block = (opt && typeof opt === 'object' && opt.block) || (opt === false ? 'end' : 'start');
+    const box = scrollBox(this);
+    const r = this.getBoundingClientRect();
+    const seite = box === document.scrollingElement || box === document.documentElement;
+    const b = seite ? { top: 0, bottom: window.innerHeight, height: window.innerHeight } : box.getBoundingClientRect();
+    let d;
+    if (block === 'center') { d = r.top + r.height / 2 - (b.top + b.height / 2); }
+    else if (block === 'nearest') {
+      if (r.top < b.top) { d = r.top - b.top - 8; }
+      else if (r.bottom > b.bottom) { d = r.bottom - b.bottom + 8; }
+      else { return; }
+    }
+    else if (block === 'end') { d = r.bottom - b.bottom; }
+    else { d = r.top - b.top; }
+    langsam(box, box.scrollTop + d, 700);
+  };
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Live-Coding: Supermarkt und 2. WH</title>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Keine Ligaturen: == und != sollen als zwei Zeichen erkennbar sein, nicht zusammengestaucht */
+  * { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+
+  :root {
+    --bg: #020617; --panel: #0f172a; --panel2: #1e293b; --line: #334155;
+    --text: #f8fafc; --muted: #94a3b8; --accent: #38bdf8; --x: #f59e0b; --y: #a855f7;
+    --ok: #10b981; --bad: #ef4444; --kw: #c084fc; --str: #fbbf24; --num: #34d399; --com: #64748b;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); display: flex; flex-direction: column; overflow: hidden; }
+  .mono { font-family: 'Fira Code', monospace; }
+  header { background: var(--panel); border-bottom: 1px solid var(--line); padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+  header h1 { margin: 0; font-size: 19px; color: var(--accent); }
+  header p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+  #tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+  #tabs button { background: var(--panel2); color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 700; cursor: pointer; }
+  #tabs button.active { background: #0284c7; color: #fff; border-color: var(--accent); }
+  main { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 12px 16px; overflow: hidden; min-height: 0; }
+  #titlebar { display: flex; align-items: baseline; gap: 12px; }
+  #title { font-size: 22px; font-weight: 700; margin: 0; }
+  #counter { color: var(--muted); font-size: 13px; }
+  #content { flex: 1; min-height: 0; display: flex; gap: 12px; }
+  .pane { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; min-height: 0; }
+  .panehead { background: #020617; border-bottom: 1px solid var(--line); padding: 6px 14px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  #left { width: 40%; }
+  #right { width: 60%; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+  #codebox { flex: 1; overflow: auto; padding: 10px 0; font-size: 14px; line-height: 1.65; }
+  #stage { flex: 1.9; min-height: 0; background: radial-gradient(circle at center, #0b1430 0%, #020617 75%); display: flex; position: relative; overflow: auto; padding: 16px; }
+  #stage > * { margin: auto; }
+  #text { flex: 1; min-height: 0; overflow: auto; padding: 10px 16px; font-size: 15px; line-height: 1.55; }
+  #text p { margin: 6px 0; }
+  #text code { font-family: 'Fira Code', monospace; background: var(--panel2); padding: 1px 5px; border-radius: 4px; font-size: 13px; }
+  .cl { padding: 0 14px; border-left: 4px solid transparent; white-space: pre; }
+  .cl.hl { background: rgba(56,189,248,.18); border-left-color: var(--accent); }
+  .tk-kw { color: var(--kw); } .tk-str { color: var(--str); } .tk-num { color: var(--num); } .tk-com { color: var(--com); font-style: italic; } .tk-ty { color: #38bdf8; } .tk-tp { color: var(--x); font-weight: 600; }
+  nav { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; }
+  nav button { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 7px 18px; font-size: 15px; cursor: pointer; }
+  nav button:hover { border-color: var(--accent); }
+  nav button:disabled { opacity: .35; cursor: default; }
+  nav button#autoBtn:not(:disabled) { border-color: var(--ok); color: var(--ok); }
+  nav button.on { border-color: var(--accent); color: var(--accent); background: rgba(56,189,248,.15); }
+  nav span { color: var(--muted); font-size: 12px; }
+  .split-v { flex: none; width: 8px; margin: 0 -6px; cursor: col-resize; border-radius: 4px; position: relative; z-index: 2; }
+  .split-h { flex: none; height: 8px; margin: -6px 0; cursor: row-resize; border-radius: 4px; position: relative; z-index: 2; }
+  .split-v:hover, .split-h:hover, .split-v.drag, .split-h.drag { background: var(--accent); }
+  body.dragging { user-select: none; }
+
+  /* ---- Bausteine ---- */
+  .col { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  .row { display: flex; align-items: center; justify-content: center; gap: 18px; flex-wrap: wrap; }
+  .row.top { align-items: flex-start; }
+  .lbl { color: var(--muted); font-size: 13px; }
+  .scene { position: relative; }
+  .ov { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 5; }
+  .vb { display: flex; flex-direction: column; align-items: center; gap: 2px; background: var(--panel); border: 2px solid var(--y); border-radius: 8px; padding: 6px 12px; min-width: 84px; }
+  .vb .vn { color: var(--y); font-size: 13px; } .vb .vv { font-size: 20px; border-radius: 4px; padding: 0 4px; }
+  .vb.ref { border-style: dashed; }
+  .flash { animation: flash 1s ease; } @keyframes flash { 0% { background: rgba(245,158,11,.8); } 100% { background: transparent; } }
+  .obj { background: var(--panel2); border: 2px solid var(--ok); border-radius: 10px; min-width: 200px; overflow: hidden; }
+  .objhead { background: rgba(16,185,129,.18); padding: 6px 12px; font-weight: 600; text-align: center; }
+  .frow { display: flex; gap: 8px; padding: 3px 12px; font-size: 14px; }
+  .frow .fn { color: var(--x); min-width: 70px; } .frow .eq { color: var(--muted); }
+  .fv { border-radius: 4px; padding: 0 4px; }
+  .msec { border-top: 1px solid var(--line); padding: 3px 0; }
+  .mrow { padding: 2px 10px; font-size: 13px; color: var(--ok); border-radius: 4px; }
+  .mrow.mblink { animation: mblink .9s ease; } @keyframes mblink { 0%, 60% { background: rgba(16,185,129,.55); color: #fff; } 100% { background: transparent; } }
+  .tpc { font-family: 'Fira Code', monospace; background: rgba(245,158,11,.12); border: 2px solid var(--x); color: var(--x); border-radius: 8px; padding: 4px 12px; font-size: 16px; font-weight: 600; }
+  .tpc.b { border-color: var(--y); color: var(--y); background: rgba(168,85,247,.12); }
+  .badge { padding: 6px 14px; border-radius: 999px; font-weight: 700; font-size: 14px; }
+  .badge.rt { background: rgba(239,68,68,.15); color: #fca5a5; border: 1px solid var(--bad); }
+  .badge.ct { background: rgba(16,185,129,.15); color: #6ee7b7; border: 1px solid var(--ok); }
+  .errbox { border: 2px solid var(--bad); background: rgba(239,68,68,.12); color: #fca5a5; border-radius: 8px; padding: 8px 12px; font-family: 'Fira Code', monospace; font-size: 14px; max-width: 520px; }
+  .okbox { border: 2px solid var(--ok); background: rgba(16,185,129,.12); color: #a7f3d0; border-radius: 8px; padding: 8px 12px; font-family: 'Fira Code', monospace; font-size: 14px; max-width: 520px; }
+  .card { background: var(--panel2); border: 2px solid var(--accent); border-radius: 10px; padding: 8px 14px; font-family: 'Fira Code', monospace; font-size: 14px; }
+  .card.gen { border-color: var(--x); }
+  .card.ghost { border-style: dashed; opacity: .55; }
+  .arr { display: flex; gap: 4px; }
+  .cell { min-width: 54px; height: 50px; padding: 0 6px; border: 2px solid var(--line); border-radius: 8px; background: var(--panel); display: flex; align-items: center; justify-content: center; font-size: 22px; font-family: 'Fira Code', monospace; transition: all .4s; }
+  .cell.hot { border-color: var(--ok); background: rgba(16,185,129,.25); }
+  .cell.dim { opacity: .35; }
+  .cell.bad { border-color: var(--bad); background: rgba(239,68,68,.25); }
+  .cell.a { border-color: var(--x); } .cell.b { border-color: var(--y); }
+  .idx { font-family: 'Fira Code', monospace; font-size: 11px; color: var(--muted); text-align: center; }
+  .console { max-height: 230px; overflow: auto; background: #000; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; min-height: 54px; min-width: 200px; font-size: 14px; color: #d1fae5; font-family: 'Fira Code', monospace; }
+  .frame { border: 2px dashed var(--accent); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .frame .fh { font-family: 'Fira Code', monospace; font-size: 13px; color: var(--accent); }
+  .chip { font-family: 'Fira Code', monospace; font-size: 15px; padding: 4px 10px; border-radius: 6px; background: var(--panel2); border: 1px solid var(--line); transition: all .5s; }
+  .chip.no { opacity: .35; text-decoration: line-through; border-color: var(--bad); color: #fca5a5; }
+  .chip.yes { border-color: var(--ok); color: #6ee7b7; }
+  .hier { display: grid; grid-template-columns: auto 80px auto; align-items: center; gap: 10px 6px; }
+  .hier .ar { text-align: center; font-size: 26px; font-weight: 700; }
+  .ar.ok { color: var(--ok); } .ar.bad { color: var(--bad); } .ar.k { color: var(--accent); }
+  table.t { border-collapse: collapse; font-size: 14px; max-width: 100%; }
+  table.t th, table.t td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+  table.t th { color: var(--muted); font-weight: 600; font-size: 12px; background: #020617; }
+  table.t td code { font-family: 'Fira Code', monospace; font-size: 13px; color: var(--accent); }
+  .pop { animation: pop .45s cubic-bezier(.2,.8,.3,1.3) both; }
+  @keyframes pop { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: scale(1); } }
+  .shake { animation: shake .5s ease; } @keyframes shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+  .hidden { visibility: hidden; }
+  .tree { font-family: 'Fira Code', monospace; font-size: 13px; line-height: 1.75; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; }
+  .tree .tl { white-space: pre; border-radius: 4px; padding: 0 6px; transition: all .4s; }
+  .tree .tl.i { color: var(--accent); } .tree .tl.c { color: #6ee7b7; } .tree .tl.h { color: var(--muted); font-size: 11px; letter-spacing: .08em; }
+  .tree .tl.hot { background: rgba(245,158,11,.3); color: #fff; }
+  /* ---- Schleifen-Abbruch ---- */
+  .story { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; font-size: 16px; line-height: 1.5; max-width: 640px; }
+  .flow { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: center; position: relative; padding-bottom: 22px; }
+  .fnode { border: 2px solid var(--line); border-radius: 10px; padding: 6px 12px; font-size: 14px; font-weight: 600; color: var(--muted); background: var(--panel); transition: all .35s; }
+  .fnode.on { border-color: var(--x); color: #fff; background: rgba(245,158,11,.3); transform: scale(1.08); }
+  .farr { color: var(--muted); font-size: 18px; }
+  .loopback { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); font-size: 12px; color: var(--accent); white-space: nowrap; }
+  .cond { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 8px 14px; }
+  .ckw { color: var(--kw); font-size: 18px; } .cop { color: var(--x); font-size: 20px; font-weight: 700; }
+  .cpart { border: 2px solid var(--line); border-radius: 8px; padding: 4px 10px; text-align: center; transition: all .35s; min-width: 120px; }
+  .cpart .ctxt { font-size: 17px; } .cpart .cval { font-size: 12px; color: var(--muted); }
+  .cpart.t { border-color: var(--ok); background: rgba(16,185,129,.15); } .cpart.t .cval { color: #6ee7b7; }
+  .cpart.f { border-color: var(--bad); background: rgba(239,68,68,.18); } .cpart.f .cval { color: #fca5a5; }
+  .cpart.skip { opacity: .4; border-style: dashed; }
+  .cres { font-size: 15px; font-weight: 700; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+  .cres.t { border-color: var(--ok); color: #6ee7b7; } .cres.f { border-color: var(--bad); color: #fca5a5; background: rgba(239,68,68,.15); }
+  .cell.tape { font-family: 'Fira Code', monospace; font-size: 15px; min-width: 44px; height: 40px; }
+  .cell.tape.used { opacity: .35; }
+  .cell.tape.hot { border-color: var(--x); background: rgba(245,158,11,.25); }
+  .bars { display: flex; gap: 14px; align-items: flex-end; height: 160px; padding: 0 10px; }
+  .bar { display: flex; flex-direction: column; align-items: center; gap: 3px; opacity: .25; transition: opacity .4s; width: 78px; }
+  .bar.on { opacity: 1; }
+  .bfill { width: 46px; height: 4px; background: var(--accent); border-radius: 6px 6px 0 0; transition: height .6s ease, background .4s; }
+  .bar.max .bfill { background: var(--x); } .bar.min .bfill { background: var(--y); }
+  .bar.cmp .bfill { outline: 3px solid #fff; outline-offset: 2px; }
+  .btag { font-size: 11px; min-height: 30px; text-align: center; color: var(--muted); display: flex; align-items: flex-end; }
+  .bval { font-size: 14px; } .bk { font-size: 12px; color: var(--muted); }
+  .checks { display: grid; grid-template-columns: repeat(2, auto); gap: 6px; }
+  .chk .ct { white-space: nowrap; }
+  .chk { display: flex; justify-content: space-between; gap: 10px; border: 2px solid var(--line); border-radius: 8px; padding: 5px 10px; font-size: 13px; background: var(--panel); transition: all .35s; }
+  .chk .cv { color: var(--muted); }
+  .chk.yes { border-color: var(--ok); background: rgba(16,185,129,.15); } .chk.yes .cv { color: #6ee7b7; } .chk.yes .ct::before { content: '✔ '; color: var(--ok); }
+  .chk.no { border-color: var(--bad); background: rgba(239,68,68,.12); } .chk.no .cv { color: #fca5a5; } .chk.no .ct::before { content: '✘ '; color: var(--bad); }
+  /* kompaktere Variablen-Boxen: lange Namen im Stil der Klasse */
+  .vb { padding: 3px 8px; min-width: 70px; } .vb .vn { font-size: 11px; } .vb .vv { font-size: 16px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>🛒 Live-Coding: Supermarkt und 2. WH</h1>
+    <p>Weiter: Pfeiltasten ← → oder Leertaste · beide Beispiele Zeile für Zeile mit den echten Daten</p>
+  </div>
+  <div id="tabs"></div>
+</header>
+<main>
+  <div id="titlebar"><h2 id="title"></h2><span id="counter"></span></div>
+  <div id="content">
+    <section id="left" class="pane"><div class="panehead">📄 Code</div><div id="codebox" class="mono"></div></section>
+    <div class="split-v" id="sv" title="ziehen: Breite von Code / Animation"></div>
+    <div id="right">
+      <section class="pane" style="flex:1.9"><div class="panehead">🎬 Animation</div><div id="stage"></div></section>
+      <div class="split-h" id="sh" title="ziehen: Höhe von Animation / Erklärung"></div>
+      <section class="pane" style="flex:1"><div class="panehead">💡 Erklärung</div><div id="text"></div></section>
+    </div>
+  </div>
+  <nav>
+    <button onclick="go(-1)">◀ zurück</button>
+    <button onclick="replay()">↻ nochmal</button>
+    <button onclick="go(1)">weiter ▶</button>
+    <button id="autoBtn" onclick="runAuto()" disabled>⏩ automatisch</button>
+    <button id="presBtn" onclick="togglePresenter()" title="Taste P">🎤 Presenter</button>
+    <button class="vbtn" id="vb0" onclick="setView(0)" title="Taste 1">📄🎬 Code + Animation</button>
+    <button class="vbtn" id="vb1" onclick="setView(1)" title="Taste 2">🎬 nur Animation</button>
+    <button class="vbtn" id="vb2" onclick="setView(2)" title="Taste 3">📄 nur Code</button>
+    <span>R = nochmal · P = Presenter · 1/2/3 = Ansicht</span>
+  </nav>
+</main>
+
+<script>
+// ===================== kleine Helfer =====================
+const $ = (id) => document.getElementById(id);
+const SVGNS = 'http://www.w3.org/2000/svg';
+let timers = [];
+function clearTimers() { timers.forEach(t => { clearTimeout(t); clearInterval(t); }); timers = []; }
+function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; }
+const C = s => s.replace(/^\n/, '').replace(/\n$/, '').split('\n');
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+function highlight(line) {
+  const re = /(\/\/.*$)|("(?:[^"\\]|\\.)*"|'.')|(\b(?:new|foreach|for|in|out|ref|while|if|else|return|int|string|double|bool|char|void|object|class|interface|abstract|override|public|private|where|struct|var|null|true|false)\b)|(\b(?:T|TA|TB|TName|TPunkte)\b)|(\b(?:Console|Form|Kreis|Quadrat|Stapel|ObjektStapel|Rangliste|Tier|Hund|Katze|List|IEnumerable|IEnumerator|IComparer|IComparable|NachAlter|IQuelle|IAblage|IFalsch|HundeZucht|TierHeim|Hamster|IHatName|Roboter|IList|ICollection|Array|Dictionary|IDictionary|IReadOnlyDictionary|IReadOnlyCollection|KeyValuePair|LinkedList|Queue|Stack|HashSet|ISet|SortedSet|SortedDictionary|Seedling|Wiese|Feld|Pos|Math|FeldK|FeldE|FeldR|FeldM|MacAdresse|Geraet|HashCode|PunktK|PunktR|PunktS)\b)|(\b\d+(?:\.\d+)?\b)/g;
+  let out = '', last = 0, m;
+  while ((m = re.exec(line)) !== null) {
+    out += esc(line.slice(last, m.index));
+    const cls = m[1] ? 'tk-com' : m[2] ? 'tk-str' : m[3] ? 'tk-kw' : m[4] ? 'tk-tp' : m[5] ? 'tk-ty' : 'tk-num';
+    out += `<span class="${cls}">${esc(m[0])}</span>`;
+    last = re.lastIndex;
+  }
+  return out + esc(line.slice(last));
+}
+function renderCode(lines, hl) {
+  const box = $('codebox'); box.innerHTML = '';
+  (lines || []).forEach((l, i) => {
+    const d = el('div', 'cl' + ((hl || []).includes(i) ? ' hl' : ''), highlight(l) || ' ');
+    d.id = 'code-' + i; box.appendChild(d);
+  });
+}
+function setHl(hl) {
+  document.querySelectorAll('.cl').forEach((d, i) => d.classList.toggle('hl', hl.includes(i)));
+  const f = $('code-' + hl[0]); if (f) f.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+function vbox(id, name, val, cls) {
+  const v = el('div', 'vb mono ' + (cls || '')); v.id = id;
+  v.innerHTML = `<span class="vn">${name}</span><span class="vv" id="${id}-v">${val}</span>`;
+  return v;
+}
+function setV(id, val) { const e = $(id + '-v') || $(id); if (!e) return; e.innerHTML = val; e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); }
+function objCard(id, head, fields, methods) {
+  const c = el('div', 'obj'); c.id = id;
+  c.appendChild(el('div', 'objhead mono', head));
+  fields.forEach(([f, v]) => c.appendChild(el('div', 'frow mono', `<span class="fn">${f}</span><span class="eq">=</span><span class="fv" id="${id}-${f}">${v}</span>`)));
+  if (methods) {
+    const sec = el('div', 'msec');
+    methods.forEach(m => { const r = el('div', 'mrow mono', '+ ' + m); r.id = id + '-m-' + m.split('(')[0]; sec.appendChild(r); });
+    c.appendChild(sec);
+  }
+  return c;
+}
+function setF(id, f, v) { setV(id + '-' + f, v); }
+function blinkM(id, m) { const e = $(id + '-m-' + m); if (!e) return; e.classList.remove('mblink'); void e.offsetWidth; e.classList.add('mblink'); }
+function cells(id, vals, labels) {
+  const w = el('div', 'col'); w.style.gap = '2px';
+  const a = el('div', 'arr');
+  vals.forEach((v, i) => { const c = el('div', 'cell', v); c.id = id + '-' + i; a.appendChild(c); });
+  w.appendChild(a);
+  if (labels !== false) { const ix = el('div', 'arr'); vals.forEach((_, i) => { const d = el('div', 'idx', '[' + i + ']'); d.style.minWidth = '54px'; ix.appendChild(d); }); w.appendChild(ix); }
+  return w;
+}
+function setCell(id, v, cls) { const c = $(id); if (!c) return; c.innerHTML = v; c.className = 'cell pop' + (cls ? ' ' + cls : ''); }
+function konsole(id) { const k = el('div', 'console'); k.id = id; return k; }
+function print(id, t) { const k = $(id); if (k) k.innerHTML += esc(t) + '<br>'; }
+function show_(id) { const e = $(id); if (e) { e.classList.remove('hidden'); e.classList.add('pop'); } }
+function shake(id) { const e = $(id); if (!e) return; e.classList.remove('shake'); void e.offsetWidth; e.classList.add('shake'); }
+function lab(t) { return el('div', 'lbl', t); }
+function wrap(cls, kids) { const d = el('div', cls); kids.forEach(k => d.appendChild(k)); return d; }
+function hid(e) { e.classList.add('hidden'); return e; }
+function hide_(id) { const e = $(id); if (e) e.classList.add('hidden'); }
+function grid(n, kids, gap) { const g = wrap('', kids); g.style.cssText = `display:grid;grid-template-columns:repeat(${n},auto);gap:${gap || '22px 60px'};align-items:center;justify-items:center`; return g; }
+function arrBox(id, label, v) { const w = wrap('col', [lab(label), cells(id, [v], false)]); w.style.gap = '2px'; w.id = id + 'box'; return w; }
+function say(t) { const c = $('info'); if (!c) return; c.classList.remove('hidden'); c.innerHTML = t; c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); }
+function infoBox() { const i = hid(el('div', 'okbox', '')); i.id = 'info'; i.style.fontFamily = 'Inter, sans-serif'; i.style.maxWidth = '640px'; return i; }
+function relink(sc, from, to, opts) { unlink(sc, from); link(sc, from, to, opts); }
+
+// Szene für Tausche ohne ref: Hauptprogramm, Methode, Arrays im Speicher
+function swapScene(st, head, withInt, isRef) {
+  const pa = isRef ? 'ref a' : 'a  (Kopie)', pb = isRef ? 'ref b' : 'b  (Kopie)';
+  const sc = scene();
+  const tp = el('div', 'tpc', 'T = ?'); tp.id = 'tp';
+  const main = el('div', 'frame'); main.appendChild(el('div', 'fh', 'Hauptprogramm'));
+  main.appendChild(withInt
+    ? grid(2, [vbox('x', 'int x', '?'), vbox('s1', 'string[] s1', '?', 'ref'), vbox('y', 'int y', '?'), vbox('s2', 'string[] s2', '?', 'ref')], '14px 30px')
+    : grid(1, [vbox('s1', 'string[] s1', '?', 'ref'), vbox('s2', 'string[] s2', '?', 'ref')], '14px 30px'));
+  const fr = el('div', 'frame'); fr.appendChild(el('div', 'fh', head));
+  fr.appendChild(grid(2, [vbox('a', pa, '–', 'ref'), vbox('tmp', 'T temp', '–'), vbox('b', pb, '–', 'ref'), el('div')], '14px 30px'));
+  const arrs = wrap('col', [hid(arrBox('A', 'Array', '🐶')), hid(arrBox('B', 'Array', '🐱'))]); arrs.style.gap = '20px';
+  const row = wrap('row', [main, arrs, fr]); row.style.gap = '70px'; row.style.flexWrap = 'nowrap';
+  if (isRef) { row.style.margin = '40px 0'; }
+  sc.appendChild(wrap('col', [tp, row, infoBox(), konsole('k')])); st.appendChild(sc);
+  return sc;
+}
+function setT(t) { const e = $('tp'); if (!e) return; e.textContent = 'T = ' + t; e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); }
+
+// Schritte innerhalb einer Folie
+function seq(acts, delay) {
+  let i = 0;
+  return {
+    next() { if (i >= acts.length) return false; acts[i++](); return true; },
+    auto() { const t = () => { if (this.next()) timers.push(setTimeout(t, delay || 1300)); }; t(); }
+  };
+}
+
+// ---------- Szene mit SVG-Pfeilen ----------
+function scene() {
+  const s = el('div', 'scene');
+  const svg = document.createElementNS(SVGNS, 'svg'); svg.setAttribute('class', 'ov');
+  svg.innerHTML = '<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>';
+  s.appendChild(svg); s._svg = svg; s._links = [];
+  return s;
+}
+function link(sc, fromId, toId, opts = {}) { sc._links.push({ fromId, toId, opts }); redraw(sc); setTimeout(() => redraw(sc), 450); }
+function unlink(sc, fromId) { sc._links = sc._links.filter(l => l.fromId !== fromId); redraw(sc); }
+function anchor(r, side, base) {
+  const cx = r.left - base.left + r.width / 2, cy = r.top - base.top + r.height / 2;
+  if (side === 'bottom') return [cx, r.bottom - base.top];
+  if (side === 'top') return [cx, r.top - base.top];
+  if (side === 'left') return [r.left - base.left, cy];
+  if (side === 'right') return [r.right - base.left, cy];
+  return [cx, cy];
+}
+function redraw(sc) {
+  if (!sc || !sc._svg) return;
+  const base = sc.getBoundingClientRect();
+  sc._svg.querySelectorAll('.ln').forEach(e => e.remove());
+  sc._links.forEach(({ fromId, toId, opts }) => {
+    const a = $(fromId), b = $(toId); if (!a || !b) return;
+    const [x1, y1] = anchor(a.getBoundingClientRect(), opts.from || 'right', base);
+    let [x2, y2] = anchor(b.getBoundingClientRect(), opts.to || 'left', base);
+    const cx = (x1 + x2) / 2, cy = opts.down ? Math.max(y1, y2) + opts.curve : Math.min(y1, y2) - (opts.curve || 0);
+    { const [px, py] = opts.curve ? [cx, cy] : [x1, y1]; const d = Math.hypot(x2 - px, y2 - py) || 1; x2 -= (x2 - px) / d * 16; y2 -= (y2 - py) / d * 16; }
+    const g = document.createElementNS(SVGNS, 'g'); g.setAttribute('class', 'ln'); g.style.color = opts.color || 'var(--accent)';
+    let l;
+    if (opts.curve) { l = document.createElementNS(SVGNS, 'path'); l.setAttribute('d', `M${x1},${y1} Q${cx},${cy} ${x2},${y2}`); l.setAttribute('fill', 'none'); }
+    else { l = document.createElementNS(SVGNS, 'line'); l.setAttribute('x1', x1); l.setAttribute('y1', y1); l.setAttribute('x2', x2); l.setAttribute('y2', y2); }
+    l.setAttribute('stroke', 'currentColor'); l.setAttribute('stroke-width', opts.width || '2.5'); l.setAttribute('marker-end', 'url(#ah)');
+    if (opts.dash) l.setAttribute('stroke-dasharray', '6 5');
+    g.appendChild(l);
+    if (opts.label) { const t = document.createElementNS(SVGNS, 'text'); t.setAttribute('x', x1 + (x2 - x1) * 0.3); t.setAttribute('y', y1 + (y2 - y1) * 0.3 + (y2 < y1 ? -10 : 20)); t.setAttribute('text-anchor', 'middle'); t.setAttribute('stroke', 'var(--bg, #0b1020)'); t.setAttribute('stroke-width', '5'); t.setAttribute('paint-order', 'stroke'); t.setAttribute('font-weight', '600'); t.setAttribute('fill', 'currentColor'); t.setAttribute('font-size', '13'); t.setAttribute('font-family', 'Fira Code, monospace'); t.textContent = opts.label; g.appendChild(t); }
+    sc._svg.appendChild(g);
+  });
+}
+
+// ===================== Helfer für diese Folien =====================
+const at = (code, s) => code.findIndex(l => l.includes(s));
+const H = (code, ...subs) => setHl(subs.map(s => at(code, s)));
+// ===================== Bausteine für Schleifen-Traces =====================
+// Ablauf-Leiste: wo ist das Programm gerade?
+function flowView() {
+  const r = el('div', 'flow');
+  [['init', '① Vorbereiten'], ['check', '② Bedingung prüfen'], ['body', '③ Schleifenkörper'], ['after', '④ nach der Schleife']]
+    .forEach(([k, t]) => { const d = el('div', 'fnode', t); d.id = 'fl-' + k; r.appendChild(d); if (k !== 'after') { r.appendChild(el('div', 'farr', '→')); } });
+  r.appendChild(el('div', 'loopback', '↺ nach ③ immer zurück zu ②'));
+  return r;
+}
+function setFlow(k) { document.querySelectorAll('.fnode').forEach(n => n.classList.toggle('on', n.id === 'fl-' + k)); }
+
+// Bedingung: jeder Teil einzeln ausgewertet
+function condView(parts, op) {
+  const r = el('div', 'cond'); r.id = 'cond';
+  r.appendChild(el('span', 'ckw mono', 'while ('));
+  parts.forEach((p, i) => {
+    if (i > 0) { r.appendChild(el('span', 'cop mono', op || '&&')); }
+    const c = el('div', 'cpart'); c.id = 'cp-' + i;
+    c.innerHTML = `<div class="ctxt mono">${esc(p)}</div><div class="cval mono" id="cv-${i}">?</div>`;
+    r.appendChild(c);
+  });
+  r.appendChild(el('span', 'ckw mono', ')'));
+  const res = el('div', 'cres mono', '?'); res.id = 'cres'; r.appendChild(res);
+  return r;
+}
+function setCond(c) {
+  document.querySelectorAll('.cpart').forEach((p, i) => {
+    const v = c ? c.p[i] : null;
+    p.classList.remove('t', 'f', 'skip');
+    const cv = $('cv-' + i);
+    if (!v) { cv.textContent = '?'; return; }
+    if (v[1] === null) { p.classList.add('skip'); cv.textContent = 'nicht mehr geprüft'; return; }
+    p.classList.add(v[1] ? 't' : 'f'); cv.textContent = v[0];
+  });
+  const r = $('cres'); r.classList.remove('t', 'f', 'pop');
+  if (!c) { r.textContent = '?'; return; }
+  void r.offsetWidth; r.classList.add(c.r ? 't' : 'f', 'pop');
+  r.textContent = c.r ? '→ true: Körper ausführen' : '→ false: Schleife ENDET';
+}
+
+// Eingabe-Band: was der Benutzer tippt
+function tapeView(vals) {
+  const w = el('div', 'col'); w.style.gap = '2px';
+  w.appendChild(lab('⌨️ Eingaben des Benutzers'));
+  const a = el('div', 'arr');
+  vals.forEach((v, i) => { const c = el('div', 'cell tape', v); c.id = 'tp-' + i; a.appendChild(c); });
+  w.appendChild(a); return w;
+}
+function setTape(i) {
+  document.querySelectorAll('.cell.tape').forEach((c, k) => {
+    c.classList.toggle('used', k < i); c.classList.toggle('hot', k === i);
+  });
+}
+
+// Szene für einen Trace bauen
+// cfg: { vars: [[name, label]], cond: [teile], op, tape: [...], extra: Element }
+function traceScene(st, cfg) {
+  // zweispaltig: links Ablauf + Bedingung + Bild, rechts Variablen + Eingaben + Konsole
+  const A = el('div', 'col'); A.style.gap = '12px';
+  A.appendChild(flowView());
+  if (cfg.cond) { A.appendChild(condView(cfg.cond, cfg.op)); }
+  if (cfg.side) { A.appendChild(cfg.side); }
+  A.appendChild(infoBox());
+  const B = el('div', 'col'); B.style.gap = '10px';
+  const vr = el('div', 'row'); vr.style.maxWidth = '470px'; vr.style.gap = '8px';
+  cfg.vars.forEach(([n, l]) => vr.appendChild(vbox('v-' + n, l, '–')));
+  B.appendChild(vr);
+  if (cfg.tape) { B.appendChild(tapeView(cfg.tape)); }
+  const k = wrap('col', [lab('🖥️ Konsole'), konsole('k')]); k.style.gap = '2px';
+  B.appendChild(k);
+  if (cfg.extra) { B.appendChild(cfg.extra); }
+  const sc = wrap('row top', [A, B]); sc.style.flexWrap = 'nowrap'; sc.style.gap = '28px';
+  st.appendChild(sc);
+}
+
+// Ein Trace-Schritt: { l: Codezeile (Teilstring), f: init|check|body|after, v: {var: wert}, c: Bedingung, t: Band-Index, o: Ausgabe, s: Text }
+function traceSteps(code, steps) {
+  let last = {};
+  return seq(steps.map(s => () => {
+    if (s.l) { H(code, ...[].concat(s.l)); }
+    if (s.f) { setFlow(s.f); }
+    if (s.c !== undefined && $('cond')) { setCond(s.c); } else if (s.f && s.f !== 'check' && $('cond')) { setCond(null); }
+    if (s.v) { Object.entries(s.v).forEach(([n, v]) => { if (last[n] !== v) { setV('v-' + n, v); last[n] = v; } }); }
+    if (s.t !== undefined) { setTape(s.t); }
+    if (s.o !== undefined) { print('k', s.o); }
+    if (s.x) { s.x(); }
+    if (s.s) { say(s.s); }
+  }), 1500);
+}
+const T = (a, b) => [a, b];
+const Y = (...p) => ({ p, r: p.every(x => x[1] !== false) });
+const N = (...p) => ({ p, r: false });
+
+// ===================== Code der Folien =====================
+// Code 1:1 aus JahrGang1/LiveCoding/Supermarkt/Program.cs und JahrGang1/LiveCoding/ZahlenAuswerten/Program.cs
+const cSuper = C(`
+public class Supermarkt
+{
+    static void Main(string[] args)
+    {
+        // Deklarationen
+        int anzahlkunden, maxkunde, minkunde;
+        double kaufbetrag, summeeinkauf, maxeinkauf, mineinkauf, durchschnittlichereinkauf;
+
+        // Initialisierungen
+        anzahlkunden = 0;
+        summeeinkauf = 0;
+        maxeinkauf = int.MinValue;
+        mineinkauf = int.MaxValue;
+        maxkunde = 0;
+        minkunde = 0;
+
+        // Lies
+        Console.Write("Bitte geben Sie den Kaufbetrag ein: ");
+        kaufbetrag = double.Parse(Console.ReadLine());
+
+        // Wiederhole, bis eine negative Zahl eingegeben wird
+        while (kaufbetrag >= 0)
+        {
+            anzahlkunden = anzahlkunden + 1;
+            summeeinkauf = summeeinkauf + kaufbetrag;
+            if (kaufbetrag > maxeinkauf)
+            {
+                maxeinkauf = kaufbetrag;
+                maxkunde = anzahlkunden;
+            }
+            if (kaufbetrag < mineinkauf)
+            {
+                mineinkauf = kaufbetrag;
+                minkunde = anzahlkunden;
+            }
+            Console.Write("Bitte geben Sie den Kaufbetrag ein: ");
+            kaufbetrag = double.Parse(Console.ReadLine());
+        }
+
+        if (anzahlkunden > 0)
+        {
+            durchschnittlichereinkauf = summeeinkauf / anzahlkunden;
+            Console.WriteLine($"Anzahl: {anzahlkunden}");
+            Console.WriteLine($"Summe: {summeeinkauf}");
+            Console.WriteLine($"Maximum: {maxeinkauf} von Kunde {maxkunde}");
+            Console.WriteLine($"Minimum: {mineinkauf} von Kunde {minkunde}");
+            Console.WriteLine($"Durchschnitt: {Math.Round(durchschnittlichereinkauf, 2)}");
+        }
+        else
+        {
+            Console.WriteLine("Keine gültige Eingabe.");
+        }
+    }
+}`);
+
+const cZahlen = C(`
+public class ZahlenAuswerten
+{
+    static void Main(string[] args)
+    {
+        // Deklarationen
+        int anzahl, gelesen, zahl, zehner, hunderter, dritteszahl, anzahlvierstellig, anzahldreistellig, summevierfach;
+        bool vielfaches;
+
+        // Initialisierungen
+        gelesen = 0;
+        dritteszahl = 0;
+        anzahlvierstellig = 0;
+        anzahldreistellig = 0;
+        summevierfach = 0;
+
+        // Lies die Anzahl
+        Console.Write("Wie viele Zahlen wollen Sie eingeben? ");
+        anzahl = int.Parse(Console.ReadLine());
+
+        if (anzahl > 2)
+        {
+            // Wiederhole, bis alle Zahlen eingelesen sind
+            while (gelesen < anzahl)
+            {
+                Console.Write("Bitte geben Sie eine Zahl ein: ");
+                zahl = int.Parse(Console.ReadLine());
+                gelesen = gelesen + 1;
+
+                // 4-stellig und Zehnerstelle ist ein Vielfaches der Hunderterstelle
+                if (zahl >= 1000 && zahl <= 9999)
+                {
+                    zehner = zahl / 10 % 10;
+                    hunderter = zahl / 100 % 10;
+                    if (hunderter == 0)
+                    {
+                        // Von 0 ist nur die 0 selbst ein Vielfaches
+                        vielfaches = zehner == 0;
+                    }
+                    else
+                    {
+                        vielfaches = zehner % hunderter == 0;
+                    }
+                    if (vielfaches)
+                    {
+                        Console.WriteLine($"  -> {zahl}");
+                        anzahlvierstellig = anzahlvierstellig + 1;
+                    }
+                }
+
+                // Die dritte Zahl extra speichern
+                if (gelesen == 3)
+                {
+                    dritteszahl = zahl;
+                }
+
+                // 3-stellig und nicht durch 3 teilbar
+                if (zahl >= 100 && zahl <= 999 && zahl % 3 != 0)
+                {
+                    anzahldreistellig = anzahldreistellig + 1;
+                }
+
+                // 4-facher Wert mindestens 3-stellig und höchstens 5-stellig
+                if (zahl * 4 >= 100 && zahl * 4 <= 99999)
+                {
+                    summevierfach = summevierfach + zahl;
+                }
+            }
+
+            Console.WriteLine($"Anzahl 4-stellig (Zehner Vielfaches der Hunderter): {anzahlvierstellig}");
+            Console.WriteLine($"Dritte Zahl: {dritteszahl}");
+            Console.WriteLine($"Anzahl 3-stellig und nicht durch 3 teilbar: {anzahldreistellig}");
+            Console.WriteLine($"Summe (4-facher Wert 3- bis 5-stellig): {summevierfach}");
+        }
+        else
+        {
+            Console.WriteLine("ungültige Anzahl");
+        }
+    }
+}`);
+
+// ===================== Animationen =====================
+const de = v => String(v).replace('.', ',');
+
+// Balken je Kunde: höchster orange, niedrigster lila
+function barsView(n) {
+  const r = el('div', 'bars'); r.id = 'bars';
+  for (let i = 0; i < n; i++) {
+    const b = el('div', 'bar'); b.id = 'bar-' + i;
+    b.innerHTML = `<div class="btag" id="btag-${i}"></div><div class="bfill" id="bfill-${i}"></div><div class="bval mono" id="bval-${i}"></div><div class="bk">Kunde ${i + 1}</div>`;
+    r.appendChild(b);
+  }
+  return r;
+}
+function setBar(i, v, maxV) {
+  $('bfill-' + i).style.height = Math.max(4, v / maxV * 95) + 'px';
+  $('bval-' + i).textContent = de(v) + ' €';
+  $('bar-' + i).classList.add('on');
+}
+function markBars(maxI, minI, cmp) {
+  document.querySelectorAll('.bar').forEach((b, i) => {
+    b.classList.toggle('max', i === maxI); b.classList.toggle('min', i === minI); b.classList.toggle('cmp', i === cmp);
+    $('btag-' + i).textContent = (i === maxI ? '👑 teuerster ' : '') + (i === minI ? '🪙 günstigster' : '');
+  });
+}
+
+// Zahl in Stellen zerlegen
+function digitsView() {
+  const w = el('div', 'col'); w.style.gap = '4px'; w.id = 'digits';
+  w.appendChild(lab('🔢 aktuelle Zahl in Stellen'));
+  const r = el('div', 'arr'); r.id = 'drow'; w.appendChild(r);
+  const ix = el('div', 'arr'); ix.id = 'dlab'; w.appendChild(ix);
+  return w;
+}
+function setDigits(z, mark) {
+  const s = String(z), names = ['Einer', 'Zehner', 'Hunderter', 'Tausender', 'Zehnt.'];
+  const r = $('drow'), ix = $('dlab'); r.innerHTML = ''; ix.innerHTML = '';
+  [...s].forEach((d, k) => {
+    const pos = s.length - 1 - k;
+    const c = el('div', 'cell pop' + (mark && mark[pos] ? ' ' + mark[pos] : ''), d); r.appendChild(c);
+    const l = el('div', 'idx', names[pos]); l.style.minWidth = '54px'; ix.appendChild(l);
+  });
+}
+
+// Die vier Prüfungen als Chips
+const PRUEF = ['4-stellig, Z Vielfaches von H', 'dritte Zahl?', '3-stellig & nicht durch 3', '4-fach 3- bis 5-stellig'];
+function checksView() {
+  const r = el('div', 'checks');
+  PRUEF.forEach((t, i) => { const c = el('div', 'chk', `<span class="ct">${t}</span><span class="cv mono" id="ck-${i}">–</span>`); c.id = 'chk-' + i; r.appendChild(c); });
+  return r;
+}
+function setCheck(i, txt, ok) {
+  const c = $('chk-' + i); c.classList.remove('yes', 'no', 'pop'); void c.offsetWidth;
+  if (ok !== undefined) { c.classList.add(ok ? 'yes' : 'no', 'pop'); }
+  $('ck-' + i).innerHTML = txt;
+}
+function resetChecks() { PRUEF.forEach((_, i) => setCheck(i, '–')); }
+
+// ===================== Folien =====================
+const chapters = ['Supermarkt: Aufgabe', 'Supermarkt: Ablauf', 'Zahlen: Aufgabe', 'Stellen zerlegen', 'Zahlen: Ablauf', 'Vergleich'];
+
+function superTrace() {
+  const vals = [23.5, 5, 80, 12], maxV = 80;
+  const P = 'Bitte geben Sie den Kaufbetrag ein: ';
+  const s = [
+    { l: ['int anzahlkunden, maxkunde, minkunde;', 'double kaufbetrag, summeeinkauf'], f: 'init',
+      s: '① <b>Deklarationen:</b> Alle Variablen werden oben angelegt, sortiert nach Typ. Sie haben noch <b>keinen</b> Wert.' },
+    { l: ['anzahlkunden = 0;', 'summeeinkauf = 0;'], v: { anzahlkunden: 0, summeeinkauf: 0 }, s: '① <b>Initialisierungen:</b> Zähler und Summe starten bei 0. Noch war kein Kunde da.' },
+    { l: 'maxeinkauf = int.MinValue;', v: { maxeinkauf: 'int.MinValue' }, s: '<code>maxeinkauf</code> startet mit der <b>kleinsten</b> möglichen Zahl. Jeder echte Einkauf ist größer → der erste Kunde wird sicher das Maximum.' },
+    { l: 'mineinkauf = int.MaxValue;', v: { mineinkauf: 'int.MaxValue' }, s: '<code>mineinkauf</code> startet mit der <b>größten</b> möglichen Zahl. Jeder echte Einkauf ist kleiner.' },
+    { l: ['maxkunde = 0;', 'minkunde = 0;'], v: { maxkunde: 0, minkunde: 0 }, s: 'Die Kundennummern (Zusatz) starten bei 0.' },
+    { l: 'Console.Write("Bitte', o: P + '23,5', s: '<b>Lies:</b> Wir fragen nach dem <b>ersten</b> Betrag …' },
+    { l: 'kaufbetrag = double.Parse', v: { kaufbetrag: '23,5' }, t: 0, s: '… und lesen ihn <b>vor</b> der Schleife. Jetzt hat die Bedingung etwas zum Prüfen.' },
+  ];
+  let anzahl = 0, summe = 0, max = null, min = null, kT = 0, kG = 0;
+  const zeig = v => v === null ? '' : de(v);
+  vals.forEach((b, i) => {
+    s.push({ l: 'while (kaufbetrag >= 0)', f: 'check', c: Y(T(`${de(b)} >= 0 → true`, true)), s: `② ${de(b)} ist nicht negativ → das ist ein echter Kunde.` });
+    anzahl++; summe = Math.round((summe + b) * 100) / 100;
+    const k0 = kT, g0 = kG;
+    s.push({ l: 'anzahlkunden = anzahlkunden + 1', f: 'body', v: { anzahlkunden: anzahl }, x: () => { setBar(i, b, maxV); markBars(k0 - 1, g0 - 1); }, s: `Kunde Nr. <b>${anzahl}</b>. Sein Einkauf erscheint als Balken.` });
+    s.push({ l: 'summeeinkauf = summeeinkauf + kaufbetrag', v: { summeeinkauf: de(summe) }, s: `<code>summeeinkauf = ${de(Math.round((summe - b) * 100) / 100)} + ${de(b)} = ${de(summe)}</code>.` });
+    const neuMax = max === null || b > max;
+    s.push({ l: 'if (kaufbetrag > maxeinkauf)', x: () => markBars(k0 - 1, g0 - 1, i),
+      s: max === null ? `${de(b)} > int.MinValue? <b>Ja</b> – der erste Einkauf ist immer größer.` : `${de(b)} > ${zeig(max)}? ${neuMax ? '<b>Ja</b> → neuer teuerster Einkauf.' : 'Nein → der teuerste bleibt.'}` });
+    if (neuMax) {
+      max = b; kT = anzahl;
+      const m = max, k = kT, g = kG;
+      s.push({ l: ['maxeinkauf = kaufbetrag', 'maxkunde = anzahlkunden'], v: { maxeinkauf: de(m), maxkunde: k }, x: () => markBars(k - 1, g - 1, i), s: `Wir merken uns den Betrag <b>und</b> die Kundennummer ${k} (Zusatz).` });
+    }
+    const neuMin = min === null || b < min;
+    { const k = kT, g = kG;
+      s.push({ l: 'if (kaufbetrag < mineinkauf)', x: () => markBars(k - 1, g - 1, i),
+        s: min === null ? `${de(b)} < int.MaxValue? <b>Ja</b> – der erste Einkauf ist immer kleiner.` : `${de(b)} < ${zeig(min)}? ${neuMin ? '<b>Ja</b> → neuer günstigster Einkauf.' : 'Nein → der günstigste bleibt.'}` }); }
+    if (neuMin) {
+      min = b; kG = anzahl;
+      const m = min, k = kT, g = kG;
+      s.push({ l: ['mineinkauf = kaufbetrag', 'minkunde = anzahlkunden'], v: { mineinkauf: de(m), minkunde: g }, x: () => markBars(k - 1, g - 1, i), s: `Günstigster ist jetzt Kunde ${g} mit ${de(m)} €.` });
+    }
+    const next = [5, 80, 12, -1][i];
+    { const k = kT, g = kG;
+      s.push({ l: '            Console.Write("Bitte', o: P + de(next), x: () => markBars(k - 1, g - 1), s: 'Als <b>letzte</b> Anweisung im Körper: nach dem nächsten Betrag fragen …' }); }
+    s.push({ l: '            kaufbetrag = double.Parse', v: { kaufbetrag: de(next) }, t: i + 1, s: `… <code>kaufbetrag = ${de(next)}</code>. Zurück zu ②. ${next < 0 ? 'Achtung: der Stoppwert!' : ''}` });
+  });
+  s.push({ l: 'while (kaufbetrag >= 0)', f: 'check', c: N(T('-1 >= 0 → false', false)), s: '② -1 ist negativ → <b>Schleife endet</b>. Die -1 wurde nie gezählt und nie summiert. ✅' });
+  s.push({ l: 'if (anzahlkunden > 0)', f: 'after', s: '④ Gab es überhaupt Kunden? <code>anzahlkunden = 4</code> → ja. (Sonst: Division durch 0 beim Durchschnitt!)' });
+  s.push({ l: 'durchschnittlichereinkauf = summeeinkauf / anzahlkunden', v: { durchschnittlichereinkauf: '30,125' }, s: '120,5 / 4 = 30,125. Erst jetzt, <b>nach</b> der Schleife, wird der Durchschnitt berechnet.' });
+  const outs = [
+    ['$"Anzahl:', 'Anzahl: 4', 'Der Zähler.'],
+    ['$"Summe:', 'Summe: 120,5', '23,5 + 5 + 80 + 12 = 120,5.'],
+    ['$"Maximum:', 'Maximum: 80 von Kunde 3', '👑 der orange Balken – mit der gemerkten Kundennummer (Zusatz).'],
+    ['$"Minimum:', 'Minimum: 5 von Kunde 2', '🪙 der lila Balken.'],
+    ['$"Durchschnitt:', 'Durchschnitt: 30,12', '<code>Math.Round(…, 2)</code> rundet auf 2 Nachkommastellen. Fertig! ✅'],
+  ];
+  outs.forEach(([l, o, t]) => s.push({ l, o, s: t }));
+  return s;
+}
+
+function zahlenTrace() {
+  const nums = [1236, 1248, 500, 4302, 20, 25001];
+  const s = [
+    { l: ['int anzahl, gelesen, zahl', 'bool vielfaches;'], f: 'init', s: '① <b>Deklarationen:</b> Alle Variablen werden oben angelegt. Sie haben noch keinen Wert.' },
+    { l: ['gelesen = 0;', 'summevierfach = 0;'], v: { gelesen: 0, dritteszahl: 0, anzahlvierstellig: 0, anzahldreistellig: 0, summevierfach: 0 }, s: '① <b>Initialisierungen:</b> Alle Zähler und die Summe starten bei 0.' },
+    { l: 'Console.Write("Wie viele', o: 'Wie viele Zahlen wollen Sie eingeben? 6', s: 'Zuerst fragen wir, <b>wie viele</b> Zahlen kommen.' },
+    { l: 'anzahl = int.Parse', v: { anzahl: 6 }, t: 0, s: '<code>anzahl = 6</code>. Diesmal kennen wir die Anzahl – kein Stoppwert nötig, ein <b>Zähler</b> reicht.' },
+    { l: 'if (anzahl > 2)', s: '6 > 2? Ja → gültige Anzahl.' },
+  ];
+  let aV = 0, aD = 0, sum = 0;
+  nums.forEach((z, i) => {
+    const g = i + 1;
+    s.push({ l: 'while (gelesen < anzahl)', f: 'check', c: Y(T(`${i} < 6 → true`, true)), x: () => { resetChecks(); }, s: `② Erst ${i} von 6 gelesen → weiter.` });
+    s.push({ l: 'Console.Write("Bitte', f: 'body', o: 'Bitte geben Sie eine Zahl ein: ' + z, s: 'Nach der nächsten Zahl fragen.' });
+    s.push({ l: '  zahl = int.Parse', v: { zahl: z }, t: i + 1, x: () => setDigits(z), s: `<code>zahl = ${z}</code>. Links siehst du sie in Stellen zerlegt.` });
+    s.push({ l: 'gelesen = gelesen + 1', v: { gelesen: g }, s: `Das war Zahl Nr. <b>${g}</b>.` });
+    const vier = z >= 1000 && z <= 9999;
+    s.push({ l: 'if (zahl >= 1000 && zahl <= 9999)', s: `Ist ${z} 4-stellig? ${vier ? '<b>Ja.</b>' : 'Nein → der ganze Block wird übersprungen.'}`, x: () => { if (!vier) { setCheck(0, 'nicht 4-stellig', false); } } });
+    if (vier) {
+      const ze = Math.floor(z / 10) % 10, hu = Math.floor(z / 100) % 10;
+      s.push({ l: 'zehner = zahl / 10 % 10', v: { zehner: ze }, x: () => setDigits(z, { 1: 'a' }), s: `<code>${z} / 10 = ${Math.floor(z / 10)}</code>, davon <code>% 10</code> = <b>${ze}</b> (Zehner).` });
+      s.push({ l: 'hunderter = zahl / 100 % 10', v: { hunderter: hu }, x: () => setDigits(z, { 1: 'a', 2: 'b' }), s: `<code>${z} / 100 = ${Math.floor(z / 100)}</code>, davon <code>% 10</code> = <b>${hu}</b> (Hunderter).` });
+      s.push({ l: 'if (hunderter == 0)', s: `Hunderter ist ${hu}, nicht 0 → wir dürfen durch ihn dividieren (<code>% 0</code> würde abstürzen).` });
+      const ok = ze % hu === 0;
+      s.push({ l: 'vielfaches = zehner % hunderter == 0', x: () => setCheck(0, `${ze} % ${hu} = ${ze % hu}`, ok), s: `<code>${ze} % ${hu} = ${ze % hu}</code> → ${ok ? `${ze} <b>ist</b> ein Vielfaches von ${hu}.` : `${ze} ist <b>kein</b> Vielfaches von ${hu}.`}` });
+      s.push({ l: 'if (vielfaches)', s: ok ? 'true → sofort ausgeben!' : 'false → keine Ausgabe.' });
+      if (ok) {
+        aV++;
+        s.push({ l: 'Console.WriteLine($"  -> ', o: '  -> ' + z, s: '„Gib jede Zahl <b>gleich wieder</b> aus“ – also noch <b>in</b> der Schleife.' });
+        s.push({ l: 'anzahlvierstellig = anzahlvierstellig + 1', v: { anzahlvierstellig: aV }, s: `Zähler: ${aV}.` });
+      }
+    }
+    s.push({ l: 'if (gelesen == 3)', x: () => setCheck(1, `gelesen = ${g}`, g === 3), s: g === 3 ? '<b>Ja</b>, das ist die dritte Zahl!' : `gelesen ist ${g}, nicht 3.` });
+    if (g === 3) { s.push({ l: 'dritteszahl = zahl', v: { dritteszahl: z }, s: `<code>dritteszahl = ${z}</code>. Ausgegeben wird sie erst <b>nach</b> der Schleife.` }); }
+    const drei = z >= 100 && z <= 999, d3 = drei && z % 3 !== 0;
+    s.push({ l: 'if (zahl >= 100 &&', x: () => setCheck(2, drei ? `${z} % 3 = ${z % 3}` : 'nicht 3-stellig', d3),
+      s: drei ? `3-stellig ✔ und <code>${z} % 3 = ${z % 3}</code> ≠ 0 → ${d3 ? 'zählt!' : 'durch 3 teilbar, zählt nicht.'}` : `${z} ist nicht 3-stellig → <code>&&</code> bricht schon beim ersten falschen Teil ab.` });
+    if (d3) { aD++; s.push({ l: 'anzahldreistellig = anzahldreistellig + 1', v: { anzahldreistellig: aD }, s: `Zähler: ${aD}.` }); }
+    const v4 = z * 4, ok4 = v4 >= 100 && v4 <= 99999;
+    s.push({ l: 'if (zahl * 4 >= 100', x: () => setCheck(3, `4 · ${z} = ${v4}`, ok4),
+      s: `<code>4 · ${z} = ${v4}</code> → ${String(v4).length}-stellig. ${ok4 ? 'Zwischen 100 und 99999 ✔' : v4 < 100 ? 'Kleiner als 100 ✘' : 'Größer als 99999 ✘'}` });
+    if (ok4) { sum += z; s.push({ l: 'summevierfach = summevierfach + zahl', v: { summevierfach: sum }, s: `Summe: ${sum - z} + ${z} = <b>${sum}</b>. Summiert wird die <b>Zahl</b>, nicht ihr 4-facher Wert!` }); }
+  });
+  s.push({ l: 'while (gelesen < anzahl)', f: 'check', c: N(T('6 < 6 → false', false)), x: () => resetChecks(), s: '② Alle 6 Zahlen gelesen → <b>Schleife endet</b>.' });
+  [['$"Anzahl 4-stellig', 'Anzahl 4-stellig (Zehner Vielfaches der Hunderter): 2', '④ 1248 und 4302.'],
+   ['$"Dritte Zahl:', 'Dritte Zahl: 500', 'Erst <b>nach</b> der Schleife ausgegeben – so verlangt es die Angabe.'],
+   ['$"Anzahl 3-stellig', 'Anzahl 3-stellig und nicht durch 3 teilbar: 1', 'Nur 500.'],
+   ['$"Summe (4-facher', 'Summe (4-facher Wert 3- bis 5-stellig): 7286', '1236 + 1248 + 500 + 4302 = 7286. ✅']]
+    .forEach(([l, o, t], k) => s.push({ l, o, s: t, f: k === 0 ? 'after' : undefined }));
+  return s;
+}
+
+const steps = [
+// ---------- Supermarkt: Aufgabe ----------
+{ ch: 0, title: 'Supermarkt: Worum geht es?', code: C(`
+// Gesucht:
+// - Anzahl der Kunden
+// - Gesamtsumme
+// - teuerster und günstigster Einkauf
+// - Durchschnitt
+// Zusatz: welcher Kunde (Nr.) war teuerster / günstigster?
+//
+// Ende der Eingabe: negativer Betrag
+//
+// Merker-Trick: maxeinkauf = int.MinValue, mineinkauf = int.MaxValue`), hl: [],
+  text: `<p>Wir wissen <b>nicht</b>, wie viele Kunden kommen. Darum endet die Eingabe mit einem <b>Stoppwert</b>: einer negativen Zahl.</p>
+<p>Für jede Frage brauchen wir eine eigene Variable:</p>
+<p>Anzahl → <b>Zähler</b> · Summe → <b>Summe</b> · teuerster/günstigster → <b>Merker</b> · welcher Kunde → <b>Merker für die Nummer</b>.</p>
+<p>Aufbau wie immer: <b>Deklarationen</b> → <b>Initialisierungen</b> → <b>Lies</b> → Schleife → Ausgabe.</p>
+<p>Der Durchschnitt braucht <b>keine</b> eigene Variable: Summe / Anzahl, ganz am Ende.</p>`,
+  render(st) {
+    st.appendChild(wrap('col', [tapeView(['23,5', '5', '80', '12', '-1']),
+      el('div', 'story pop', '🛒 Heute kaufen 4 Kunden ein: 23,5 €, 5 €, 80 € und 12 €.<br>Danach tippt die Kassiererin <b>-1</b> → Kassaschluss. Die -1 ist <b>kein</b> Kunde!')]));
+  } },
+
+// ---------- Supermarkt: Ablauf ----------
+{ ch: 1, title: 'Supermarkt Schritt für Schritt', code: cSuper, hl: [],
+  text: `<p>Klick Zeile für Zeile durch (→ oder Leertaste).</p>
+<p>Achte auf die <b>Balken</b>: 👑 orange = bisher teuerster Einkauf, 🪙 lila = bisher günstigster. Der blau umrandete Balken wird gerade verglichen.</p>
+<p>Achte auch auf das <b>Eingabe-Band</b>: Gelesen wird einmal vor der Schleife und dann immer als letzte Zeile im Körper.</p>`,
+  render(st) {
+    traceScene(st, { vars: [['anzahlkunden', 'int anzahlkunden'], ['summeeinkauf', 'double summeeinkauf'], ['maxeinkauf', 'double maxeinkauf'], ['maxkunde', 'int maxkunde'], ['mineinkauf', 'double mineinkauf'], ['minkunde', 'int minkunde'], ['kaufbetrag', 'double kaufbetrag'], ['durchschnittlichereinkauf', 'double durchschnittlichereinkauf']],
+      cond: ['kaufbetrag >= 0'], tape: ['23,5', '5', '80', '12', '-1'], side: barsView(4) });
+    return traceSteps(cSuper, superTrace());
+  } },
+
+// ---------- Zahlen: Aufgabe ----------
+{ ch: 2, title: '2. WH: Worum geht es?', code: C(`
+// Zuerst: wie viele Zahlen? (anzahl > 2, sonst "ungültige Anzahl")
+// Für JEDE Zahl prüfen:
+// 1. 4-stellig und Zehner Vielfaches der Hunderter
+//    → sofort ausgeben und zählen
+// 2. die dritte Zahl merken → NACH der Schleife ausgeben
+// 3. 3-stellig und NICHT durch 3 teilbar → zählen
+// 4. 4-facher Wert 3- bis 5-stellig → Zahl summieren`), hl: [],
+  text: `<p>Diesmal kennen wir die <b>Anzahl</b> im Voraus. Wir brauchen keinen Stoppwert, sondern einen <b>Zähler</b> <code>gelesen</code>.</p>
+<p>Jede Zahl durchläuft <b>alle vier</b> Prüfungen. Die Prüfungen sind voneinander unabhängig: Darum vier einzelne <code>if</code>, <b>kein</b> <code>else if</code>.</p>
+<p>Wichtig: „gleich wieder ausgeben“ heißt <b>in</b> der Schleife, „nach der Schleife“ heißt <b>nach</b> der <code>}</code>.</p>`,
+  render(st) {
+    const c = checksView();
+    st.appendChild(wrap('col', [tapeView(['6', '1236', '1248', '500', '4302', '20', '25001']), c, el('div', 'story pop', 'Jede Zahl wandert durch diese vier Prüfungen. ✔ grün = trifft zu, ✘ rot = trifft nicht zu.')]));
+  } },
+
+// ---------- Stellen zerlegen ----------
+{ ch: 3, title: 'Wie komme ich an die Zehner- und Hunderterstelle?', code: C(`
+// Deklarationen
+int zahl, zehner, hunderter;
+bool vielfaches;
+
+zahl = 1248;
+zehner = zahl / 10 % 10;     // 1248 / 10 = 124  →  124 % 10 = 4
+hunderter = zahl / 100 % 10; // 1248 / 100 = 12  →   12 % 10 = 2
+// Vielfaches?
+vielfaches = zehner % hunderter == 0; // 4 % 2 = 0 → true`), hl: [],
+  text: `<p><code>/ 10</code> bei <code>int</code> schneidet die <b>letzte Ziffer ab</b>.</p>
+<p><code>% 10</code> liefert die <b>letzte Ziffer</b>.</p>
+<p>Also: Zuerst so oft durch 10 teilen, bis die gesuchte Stelle ganz rechts steht. Dann mit <code>% 10</code> herausholen.</p>
+<p><b>Vielfaches:</b> 4 ist ein Vielfaches von 2, weil 4 % 2 = 0 (kein Rest).</p>`,
+  render(st) {
+    const v = wrap('row', [vbox('v-ze', 'int zehner', '–'), vbox('v-hu', 'int hunderter', '–'), vbox('v-vf', 'bool vielfaches', '–')]);
+    st.appendChild(wrap('col', [digitsView(), v, infoBox()]));
+    setDigits(1248);
+    return seq([
+      () => { H(this_code(), 'zahl = 1248'); setDigits(1248); say('Die Zahl 1248 hat 4 Stellen.'); },
+      () => { H(this_code(), 'zehner = zahl'); setDigits(124, { 0: 'a' }); say('<code>1248 / 10 = 124</code> – die 8 ist weg. Jetzt steht der Zehner (4) ganz rechts.'); },
+      () => { setV('v-ze', 4); setDigits(1248, { 1: 'a' }); say('<code>124 % 10 = 4</code> → <b>zehner = 4</b>.'); },
+      () => { H(this_code(), 'hunderter = zahl'); setDigits(12, { 0: 'b' }); say('<code>1248 / 100 = 12</code> – zwei Stellen weg. Der Hunderter (2) steht ganz rechts.'); },
+      () => { setV('v-hu', 2); setDigits(1248, { 1: 'a', 2: 'b' }); say('<code>12 % 10 = 2</code> → <b>hunderter = 2</b>.'); },
+      () => { H(this_code(), 'vielfaches = zehner'); setV('v-vf', 'true'); say('<code>4 % 2 = 0</code> → kein Rest → 4 ist ein Vielfaches von 2. ✅'); },
+    ]);
+  } },
+
+// ---------- Zahlen: Ablauf ----------
+{ ch: 4, title: '2. WH Schritt für Schritt', code: cZahlen, hl: [],
+  text: `<p>Eingaben: <code>6</code>, dann <code>1236, 1248, 500, 4302, 20, 25001</code>.</p>
+<p>Links unter der Bedingung siehst du die aktuelle Zahl in Stellen zerlegt: <span style="color:var(--x)">Zehner orange</span>, <span style="color:var(--y)">Hunderter lila</span>.</p>
+<p>Die vier Chips zeigen für jede Zahl, welche Prüfung zutrifft. Bei jeder neuen Zahl werden sie zurückgesetzt.</p>`,
+  render(st) {
+    const top = wrap('col', [digitsView(), checksView()]); top.style.gap = '10px';
+    traceScene(st, { vars: [['anzahl', 'int anzahl'], ['gelesen', 'int gelesen'], ['zahl', 'int zahl'], ['zehner', 'int zehner'], ['hunderter', 'int hunderter'], ['anzahlvierstellig', 'int anzahlvierstellig'], ['dritteszahl', 'int dritteszahl'], ['anzahldreistellig', 'int anzahldreistellig'], ['summevierfach', 'int summevierfach']],
+      cond: ['gelesen < anzahl'], tape: ['6', '1236', '1248', '500', '4302', '20', '25001'], side: top });
+    return traceSteps(cZahlen, zahlenTrace());
+  } },
+
+// ---------- Vergleich ----------
+{ ch: 5, title: 'Vergleich: Stoppwert oder Zähler?', code: C(`
+// Supermarkt: Anzahl unbekannt → Stoppwert
+// Lies
+kaufbetrag = double.Parse(Console.ReadLine());
+while (kaufbetrag >= 0)
+{
+    // verarbeiten
+    kaufbetrag = double.Parse(Console.ReadLine());
+}
+
+// 2. WH: Anzahl bekannt → Zähler
+gelesen = 0;
+while (gelesen < anzahl)
+{
+    zahl = int.Parse(Console.ReadLine());
+    gelesen = gelesen + 1;
+    // verarbeiten
+}`), hl: [],
+  text: `<p><b>Merksätze:</b></p>
+<p>1. Anzahl <b>unbekannt</b> → Stoppwert. Einmal vor der Schleife lesen, dann als letzte Zeile im Körper.<br>
+2. Anzahl <b>bekannt</b> → Zähler. Lesen als erste Zeile im Körper.<br>
+3. „Sofort ausgeben“ → <b>in</b> der Schleife. „Am Ende ausgeben“ → <b>nach</b> der Schleife.<br>
+4. Unabhängige Prüfungen → mehrere <code>if</code>, kein <code>else if</code>.<br>
+5. Für „der wievielte?“ zusätzlich die <b>Nummer</b> merken, nicht nur den Wert.</p>`,
+  render(st) {
+    st.appendChild(el('table', 't pop', `<tr><th></th><th>🛒 Supermarkt</th><th>🔢 2. WH</th></tr>
+<tr><td>Anzahl bekannt?</td><td>nein</td><td>ja, <code>anzahl</code></td></tr>
+<tr><td>Schleifenbedingung</td><td><code>kaufbetrag >= 0</code></td><td><code>gelesen < anzahl</code></td></tr>
+<tr><td>wo wird gelesen?</td><td>vor der Schleife + am Ende des Körpers</td><td>am Anfang des Körpers</td></tr>
+<tr><td>Ausgabe in der Schleife</td><td>–</td><td><code>-> 1248</code>, <code>-> 4302</code></td></tr>
+<tr><td>Merker</td><td>max/min (Start: <code>int.MinValue</code>/<code>int.MaxValue</code>) + Kundennummer</td><td>dritte Zahl</td></tr>
+<tr><td>Sonderfall</td><td>kein Kunde → keine Division durch 0</td><td><code>anzahl <= 2</code>, Hunderter = 0</td></tr>`));
+  } },
+];
+function this_code() { return steps[cur].code; }
+
+// ===================== Navigation =====================
+let cur = 0, ctrl = null;
+function buildTabs() {
+  chapters.forEach((c, i) => {
+    const b = el('button', '', (i + 1) + '. ' + c);
+    b.onclick = () => show(steps.findIndex(s => s.ch === i));
+    $('tabs').appendChild(b);
+  });
+}
+function show(i) {
+  clearTimers();
+  cur = Math.max(0, Math.min(steps.length - 1, i));
+  const s = steps[cur];
+  document.querySelectorAll('#tabs button').forEach((b, k) => b.classList.toggle('active', k === s.ch));
+  $('title').textContent = s.title;
+  $('counter').textContent = `Schritt ${cur + 1} / ${steps.length}`;
+  $('text').innerHTML = s.text;
+  renderCode(s.code, s.hl);
+  const st = $('stage'); st.innerHTML = ''; st.style.flexDirection = ''; st.style.gap = '';
+  ctrl = s.render(st) || null;
+  $('autoBtn').disabled = !(ctrl && ctrl.auto);
+}
+function go(d) { if (d > 0 && ctrl && ctrl.next && ctrl.next()) return; show(cur + d); }
+function runAuto() { if (ctrl && ctrl.auto) { $('autoBtn').disabled = true; ctrl.auto(); } }
+function replay() { show(cur); }
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); go(1); }
+  if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(-1); }
+  if (e.key === 'r' || e.key === 'R') replay();
+  if (e.key === 'p' || e.key === 'P') togglePresenter();
+  if (e.key === '1' || e.key === '2' || e.key === '3') setView(Number(e.key) - 1);
+});
+// ===================== Trennlinien mit der Maus verschieben =====================
+function dragger(handle, onMove) {
+  handle.addEventListener('pointerdown', e => {
+    e.preventDefault(); handle.setPointerCapture(e.pointerId); handle.classList.add('drag'); document.body.classList.add('dragging');
+    const mv = ev => onMove(ev);
+    const up = () => { handle.removeEventListener('pointermove', mv); handle.removeEventListener('pointerup', up); handle.classList.remove('drag'); document.body.classList.remove('dragging'); redrawAll(); };
+    handle.addEventListener('pointermove', mv); handle.addEventListener('pointerup', up);
+  });
+}
+dragger($('sv'), e => {
+  const r = $('content').getBoundingClientRect();
+  const pct = Math.max(15, Math.min(75, (e.clientX - r.left) / r.width * 100));
+  $('left').style.width = pct + '%'; $('right').style.width = 'auto'; $('right').style.flex = '1';
+  redrawAll();
+});
+dragger($('sh'), e => {
+  const r = $('right').getBoundingClientRect();
+  const y = Math.max(80, Math.min(r.height - 60, e.clientY - r.top));
+  $('stage').parentElement.style.flex = String(y); $('text').parentElement.style.flex = String(r.height - y);
+  redrawAll();
+});
+function redrawAll() { document.querySelectorAll('.scene').forEach(redraw); }
+// ===================== Presenter-Modus und Ansicht =====================
+let presenter = false, view = 0;   // 0 = Code + Animation, 1 = nur Animation, 2 = nur Code
+function applyLayout() {
+  const L = $('left'), R = $('right'), sp = $('stage').parentElement, tp = $('text').parentElement;
+  if (presenter) { L.style.width = '30%'; R.style.width = '70%'; R.style.flex = 'none'; sp.style.flex = '1'; }
+  else { L.style.width = '40%'; R.style.width = '60%'; R.style.flex = ''; sp.style.flex = '1.9'; tp.style.flex = '1'; }
+  tp.style.display = presenter ? 'none' : ''; $('sh').style.display = presenter ? 'none' : '';
+  L.style.display = view === 1 ? 'none' : ''; $('sv').style.display = view === 0 ? '' : 'none'; R.style.display = view === 2 ? 'none' : '';
+  if (view === 1) { R.style.width = '100%'; R.style.flex = '1'; }
+  if (view === 2) { L.style.width = '100%'; }
+  $('presBtn').classList.toggle('on', presenter); [0, 1, 2].forEach(k => $('vb' + k).classList.toggle('on', view === k));
+  setTimeout(redrawAll, 50);
+}
+function togglePresenter() { presenter = !presenter; applyLayout(); }
+function setView(v) { view = v; applyLayout(); }
+window.addEventListener('resize', redrawAll);
+
+buildTabs();
+show(0);
+applyLayout();
+</script>
+</body>
+</html>
