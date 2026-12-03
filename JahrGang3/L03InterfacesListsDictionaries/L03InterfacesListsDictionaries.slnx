@@ -1,27 +1,23 @@
 <Solution>
-  <Project Path="Skripten/Skripten.csproj" />
-  <Project Path="SMUe/SMUe.csproj" />
-  <Project Path="ZettelUebungen/ZettelUebungen.csproj" />
-  <Folder Name="/LiveCoding/" />
-  <Folder Name="/LiveCoding/LC3b_Webshop/" />
-  <Folder Name="/LiveCoding/LC3b_Webshop/Nachher/">
-    <Project Path="LiveCoding/LC3b_Webshop/Nachher/WebshopNachher.csproj" />
+  <Folder Name="/Material/">
+    <Project Path="Skripten/Skripten.csproj" />
+    <Project Path="ZettelUebungen/ZettelUebungen.csproj" />
+    <Project Path="SMUe/SMUe.csproj" />
   </Folder>
-  <Folder Name="/LiveCoding/LC3b_Webshop/Vorher/">
-    <Project Path="LiveCoding/LC3b_Webshop/Vorher/WebshopVorher.csproj" />
+  <Folder Name="/Aufgaben/Aufgabe01-Schulnetzwerk/">
+    <File Path="Aufgabe01-Schulnetzwerk/Angabe.md" />
+    <File Path="Aufgabe01-Schulnetzwerk/Notizen-LiveCoding.md" />
+    <Project Path="Aufgabe01-Schulnetzwerk/Loesung/SchulnetzwerkLoesung.csproj" />
+    <Project Path="Aufgabe01-Schulnetzwerk/Vorlage/SchulnetzwerkVorlage.csproj" />
   </Folder>
-  <Folder Name="/LiveCoding/LC3_Alarmanlage/" />
-  <Folder Name="/LiveCoding/LC3_Alarmanlage/MitDI/">
-    <Project Path="LiveCoding/LC3_Alarmanlage/MitDI/AlarmanlageMitDI.csproj" />
+  <Folder Name="/Aufgaben/Aufgabe02-Kabelnetz/">
+    <File Path="Aufgabe02-Kabelnetz/Angabe.md" />
+    <File Path="Aufgabe02-Kabelnetz/Program.cs" />
+    <Project Path="Aufgabe02-Kabelnetz/Loesung/KabelnetzLoesung.csproj" />
   </Folder>
-  <Folder Name="/LiveCoding/LC3_Alarmanlage/OhneDI/">
-    <Project Path="LiveCoding/LC3_Alarmanlage/OhneDI/AlarmanlageOhneDI.csproj" />
+  <Folder Name="/Aufgaben/Aufgabe03-UnitTesting/">
+    <File Path="Aufgabe03-UnitTesting/Angabe.md" />
+    <Project Path="Aufgabe03-UnitTesting/Loesung/KabelnetzTests.csproj" />
+    <Project Path="Aufgabe03-UnitTesting/Vorlage/KabelnetzTestsVorlage.csproj" />
   </Folder>
-  <Project Path="Aufgabe01-Schulnetzwerk/Loesung/SchulnetzwerkLoesung.csproj" />
-  <Project Path="Aufgabe01-Schulnetzwerk/Vorlage/SchulnetzwerkVorlage.csproj" />
-  <Project Path="Aufgabe03-Kabelnetz/Loesung/KabelnetzLoesung.csproj" />
-  <Project Path="Aufgabe03-Kabelnetz/Vorlage/KabelnetzVorlage.csproj" />
-  <Project Path="Aufgabe03-Kabelnetz/LoesungTests/KabelnetzTests.csproj" />
-  <Project Path="Aufgabe02-Haussteuerung/Loesung/HaussteuerungLoesung.csproj" />
-  <Project Path="Aufgabe02-Haussteuerung/Vorlage/HaussteuerungVorlage.csproj" />
 </Solution>

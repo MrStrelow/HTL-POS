@@ -1,9 +1,24 @@
 <Solution>
-  <Project Path="../../../../../../Documents/GitHub/HTL-POS/JahrGang3/L02ExceptionsGenericsCollections/Skripten/Skripten.csproj" />
-  <Project Path="../../../../../../Documents/GitHub/HTL-POS/JahrGang3/L02ExceptionsGenericsCollections/SMUe/SMUe.csproj" Id="0ceb9359-3d9d-4171-a5cf-8fb4d7742140" />
-  <Project Path="../../../../../../Documents/GitHub/HTL-POS/JahrGang3/L02ExceptionsGenericsCollections/Zetteluebungen/Zetteluebungen.csproj" />
-  <Project Path="Aufgabe01-Kaffeeautomat/Loesung/KaffeeautomatProLoesung.csproj" />
-  <Project Path="Aufgabe01-Kaffeeautomat/Vorlage/KaffeeautomatProVorlage.csproj" />
-  <Project Path="Aufgabe02-GenerischeListe/Loesung/GenerischeListeLoesung.csproj" />
-  <Project Path="Aufgabe02-GenerischeListe/Vorlage/GenerischeListeVorlage.csproj" />
+  <Folder Name="/Material/">
+    <Project Path="Skripten/Skripten.csproj" />
+    <Project Path="SMUe/SMUe.csproj" />
+  </Folder>
+  <Folder Name="/Material/ZettelUebungen/">
+    <File Path="ZettelUebungen/01_BubbleSort/git_bubble_sort.md" />
+    <File Path="ZettelUebungen/02_Generics-loesung.md" />
+    <File Path="ZettelUebungen/02_Generics.md" />
+    <File Path="ZettelUebungen/03_KopieVsRef-loesung.md" />
+    <File Path="ZettelUebungen/03_KopieVsRef.md" />
+  </Folder>
+  <Folder Name="/Aufgaben/Aufgabe01-Kaffeeautomat/">
+    <File Path="Aufgabe01-Kaffeeautomat/Angabe.md" />
+    <Project Path="Aufgabe01-Kaffeeautomat/Loesung/KaffeeautomatProLoesung.csproj" />
+    <Project Path="Aufgabe01-Kaffeeautomat/Vorlage/KaffeeautomatProVorlage.csproj" />
+  </Folder>
+  <Folder Name="/Aufgaben/Aufgabe02-GenerischeListe/">
+    <File Path="Aufgabe02-GenerischeListe/Angabe.md" />
+    <File Path="Aufgabe02-GenerischeListe/Schritt-fuer-Schritt.md" />
+    <Project Path="Aufgabe02-GenerischeListe/Loesung/GenerischeListeLoesung.csproj" />
+    <Project Path="Aufgabe02-GenerischeListe/Vorlage/GenerischeListeVorlage.csproj" />
+  </Folder>
 </Solution>

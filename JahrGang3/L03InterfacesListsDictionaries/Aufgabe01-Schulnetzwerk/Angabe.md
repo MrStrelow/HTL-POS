@@ -1,5 +1,5 @@
-# Aufgabe: Das Schulnetzwerk 🌐 – List, Dictionary und Interfaces
-Programmierübung am PC · Arbeitszeit ca. 60–70 Minuten · Lösung im Ordner ``Loesung``
+# Aufgabe: Das Schulnetzwerk 🌐 – List, Dictionary, Interfaces und DI
+Programmierübung am PC · Arbeitszeit ca. 2 Stunden · Lösung im Ordner ``Loesung``
 
 Welche ``Konzepte`` üben wir hier?
 - **Neu aus L03:**
@@ -9,6 +9,7 @@ Welche ``Konzepte`` üben wir hier?
   - ``IComparable<T>`` (die **eine** natürliche Sortierung) und ``IComparer<T>`` (beliebig viele weitere)
   - ``Equals`` und ``GetHashCode`` überschreiben – passend zueinander
   - ``IReadOnlyList<T>`` und ``IReadOnlyDictionary<TKey, TValue>`` als Rückgabetypen (Datenkapselung über Interfaces)
+  - **gegen ein Interface** und **Dependency Injection**: Das ``Netzwerk`` bekommt seinen ``IPinger`` über den Konstruktor
 - **Wiederholung:** Properties, Referenzen (zwei Datenstrukturen zeigen auf **dieselben** Objekte), Guard Clauses
 
 Welche ``Denkweise`` üben wir hier?
@@ -16,7 +17,7 @@ Welche ``Denkweise`` üben wir hier?
 - Was ist ein guter **Key**? Etwas Eindeutiges, das sich **nie** ändert.
 - Was ist **gleich**? Zwei ``Geraet``-Objekte mit derselben MAC-Adresse sind **dasselbe Gerät** – auch wenn ihr Ping verschieden ist.
 
-Hilfe: [Folien Liste oder Dictionary?](../Skripten/L03.1_ListVsDictionary.html) – vor allem die Tabs *Dictionary* und *Was darf ein Key sein?* · [Folien Interfaces](../Skripten/L03.2_Interfaces.html) – Tabs *IComparable* und *IComparer*
+Hilfe: [Folien Liste oder Dictionary?](../Skripten/L03.1_ListVsDictionary.html) – vor allem die Tabs *Dictionary* und *Was darf ein Key sein?* · [Folien Interfaces](../Skripten/L03.2_Interfaces.html) – Tabs *IComparable* und *IComparer* · [Folien DI und IoC](../Skripten/L03.3_DependencyInjection.html) (für Teil 6)
 
 ## Die Geschichte
 Ein Rechner, der ein Gerät im Schulnetz erreichen will, braucht dessen **MAC-Adresse**. Er schlägt sie in seiner **ARP-Tabelle** nach – das ist genau ein Dictionary. (Schau dir deine eigene an: ``arp -a`` in der Konsole.)
@@ -31,10 +32,11 @@ Unser ``Netzwerk`` verwaltet seine Geräte in **zwei** Datenstrukturen:
 Beide speichern **Referenzen** auf dieselben ``Geraet``-Objekte.
 
 ## So arbeitest du
-* Kopiere die ``.cs``-Dateien aus ``Vorlage`` in ein neues Projekt ``Schulnetzwerk``.
-* Properties, ``ToString`` und die **Köpfe** aller ``Methoden`` sind fertig. Du schreibst nur die Inhalte – überall, wo ``// TODO`` steht.
+* Kopiere die ``.cs``-Dateien aus ``Vorlage`` in ein neues Projekt ``Schulnetzwerk``. Dort liegen nur ``Geraet`` (Properties, Konstruktor, ``ToString``) und ``Program.cs``.
+* **Alles andere schreibst du selbst:** die Klasse ``Netzwerk`` mit ihrer ``List`` und ihrem ``Dictionary``, die Vergleicher, das Interface ``IPinger`` und seine Klassen. Halte dich an die Namen im **Klassendiagramm** – ``Program.cs`` ruft genau diese auf.
+* Jede Klasse kommt in ein **eigenes File**.
+* In ``Program.cs`` steht jeder Teil in einem Kommentarblock ``/* … */``. Hast du einen Teil fertig, entferne ``/*`` und ``*/`` um diesen Teil und starte. Vergleiche mit dem **erwarteten Output**.
 * Im erwarteten Output steht hinter ``←``, **welcher Aufruf** die Zeile erzeugt. Das steht nicht in deiner Konsole.
-* ``Program.cs`` ist **fertig** und testet von Anfang an **alle** Methoden. Starte nach jedem Teil und vergleiche mit dem **erwarteten Output**. Am Anfang steht überall ``False``, ``0`` oder nichts – mit jedem Teil stimmt mehr.
 
 ### Klassendiagramm
 ```plantuml {align="center"}
@@ -44,6 +46,16 @@ skinparam backgroundColor transparent
 
 interface "IComparable<Geraet>" as IC
 interface "IComparer<Geraet>" as ICR
+
+interface IPinger {
+  + Name : string {get}
+  + Messen(geraet : Geraet) : int
+}
+class LanPinger
+class WlanPinger {
+  - _ms : int
+  + WlanPinger(ms : int = 40)
+}
 
 class Geraet {
   + Mac : string {get}
@@ -63,7 +75,10 @@ class Netzwerk {
   - _arp : Dictionary<string, Geraet>
   + Warteschlange : IReadOnlyList<Geraet>
   + Arp : IReadOnlyDictionary<string, Geraet>
+  - _pinger : IPinger
+  + Messart : string {get}
   --
+  + Netzwerk(pinger : IPinger)
   + Anmelden(geraet : Geraet) : bool
   + Finde(mac : string) : Geraet?
   + NaechstesAnpingen() : Geraet
@@ -72,6 +87,7 @@ class Netzwerk {
   + PingMessen(mac : string, pingMs : int) : bool
   + Vordraengen(mac : string) : bool
   + Abmelden(mac : string) : bool
+  + AllePingen() : int
 }
 
 class NachName
@@ -81,22 +97,21 @@ IC <|.. Geraet
 ICR <|.. NachName
 ICR <|.. NachRaum
 Netzwerk --> "*" Geraet
+Netzwerk --> "1" IPinger
+IPinger <|.. LanPinger
+IPinger <|.. WlanPinger
 @enduml
 ```
 
 ---
 
-### Teil 1 - level: 🙂 - ``Geraet``: vergleichen und gleich sein - ~10 min
-1. **Konstruktor:** alle vier Properties setzen.
-2. **``CompareTo``** (``IComparable<Geraet>``): das **schnellste** Gerät zuerst (kleinerer ``PingMs``). Bei gleichem Ping entscheidet der ``Name``. Ist ``other`` ``null``, liefere ``1``.
+### Teil 1 - level: 🙂 - ``Geraet``: vergleichen und gleich sein - ~15 min
+1. **``IComparable<Geraet>``**: Schreibe hinter ``class Geraet`` das Interface dazu und lege ``public int CompareTo(Geraet? other)`` an.
+2. **``CompareTo``**: das **schnellste** Gerät zuerst (kleinerer ``PingMs``). Bei gleichem Ping entscheidet der ``Name``. Ist ``other`` ``null``, liefere ``1``.
    >Ergebnis < 0: ich komme vorher · 0: gleich · > 0: ich komme nachher. ``int`` und ``string`` haben selbst schon ``CompareTo``.
-3. **``Equals``**: zwei Geräte sind gleich, wenn sie dieselbe ``Mac`` haben – **nur** die MAC zählt.
+3. **``Equals``** (``public override bool Equals(object? obj)``): zwei Geräte sind gleich, wenn sie dieselbe ``Mac`` haben – **nur** die MAC zählt.
 4. **``GetHashCode``**: muss zu ``Equals`` passen → ``return Mac.GetHashCode();``
    >Gleiche Objekte (laut ``Equals``) **müssen** den gleichen Hash haben, sonst landen sie in einem Dictionary in verschiedenen Fächern. Vergleicht ``Equals`` **mehrere** Properties, kombiniert man sie mit ``HashCode.Combine(a, b)``.
-
-**Fragen:**
-1. Warum darf ``PingMs`` **nicht** in ``Equals`` und ``GetHashCode`` vorkommen?
-2. ``laptop`` und ``kopie`` haben verschiedene Pings. Warum ist ``laptop.Equals(kopie)`` trotzdem ``True``?
 
 Erwarteter Output:
 ```
@@ -109,7 +124,12 @@ True                            ← laptop.GetHashCode() == kopie.GetHashCode()
 False                           ← laptop.Equals(drucker)
 ```
 
-### Teil 2 - level: 🙂 - Warteschlange (List CRUD) - ~15 min
+### Teil 2 - level: 🙂 - Warteschlange (List CRUD) - ~25 min
+Lege die Klasse ``Netzwerk`` an:
+* zwei **private** Felder: ``_warteschlange`` als ``List<Geraet>`` und ``_arp`` als ``Dictionary<string, Geraet>`` (Key = MAC). Erzeuge beide gleich bei der Deklaration mit ``new``.
+* zwei Properties, die von außen **nur lesen** lassen: ``IReadOnlyList<Geraet> Warteschlange`` und ``IReadOnlyDictionary<string, Geraet> Arp``. Sie liefern einfach das Feld zurück.
+* die Methoden aus dem Klassendiagramm – zuerst die von Teil 2:
+
 1. **``Anmelden``**: Ist die MAC schon in der ARP-Tabelle → ``false``. Sonst in die ARP-Tabelle **und** hinten in die Warteschlange eintragen → ``true``.
    >``_arp.TryAdd(key, value)`` liefert ``false``, wenn der Key schon da ist – Prüfen und Einfügen in einem Schritt.
 2. **``NaechstesAnpingen``** (Round Robin): Ist die Warteschlange leer → ``InvalidOperationException``. Sonst das **erste** Gerät vorne entfernen, **hinten** wieder anhängen und zurückgeben.
@@ -136,16 +156,12 @@ False                             ← netz.Vordraengen("FF:99")
   Laptop   B2:02 E12      95 ms
 ```
 
-### Teil 3 - level: 🤔 - ARP-Tabelle (Dictionary CRUD) - ~15 min
+### Teil 3 - level: 🤔 - ARP-Tabelle (Dictionary CRUD) - ~25 min
+Ergänze in ``Netzwerk``:
 1. **``Finde``**: über ``TryGetValue`` nachschlagen. Unbekannte MAC → ``null``.
 2. **``PingMessen``**: Gerät finden und ``PingMs`` setzen → ``true``. Unbekannt → ``false``.
 3. **``Abmelden``**: aus der ARP-Tabelle **und** aus der Warteschlange entfernen. Unbekannt → ``false``.
    >``_arp.Remove(mac, out Geraet? geraet)`` entfernt und liefert gleichzeitig das entfernte Objekt.
-
-**Fragen:**
-3. ``PingMessen`` ändert das Gerät nur über die ARP-Tabelle. Warum zeigt danach auch ``Warteschlange[1]`` die neuen 80 ms?
-4. ``Finde`` ist O(1). Wie lange würde ``Finde`` dauern, wenn es nur die Liste gäbe?
-5. ``_warteschlange.Remove(geraet)`` verwendet ``Equals``. Was würde ``Remove(new Geraet("A1:17", "?", "?", 0))`` **vor** und **nach** Teil 1 liefern?
 
 Erwarteter Output:
 ```
@@ -160,14 +176,10 @@ False                              ← netz.Abmelden("A1:17")
 4 in ARP, 4 in der Warteschlange   ← netz.Arp.Count, netz.Warteschlange.Count
 ```
 
-### Teil 4 - level: 🤔 - Sortieren mit IComparable und IComparer - ~10 min
+### Teil 4 - level: 🤔 - Sortieren mit IComparable und IComparer - ~20 min
 1. **``Sortiert``**: Erzeuge eine **Kopie** der Warteschlange (``new List<Geraet>(_warteschlange)``), sortiere sie mit ``Sort(vergleicher)`` und liefere sie zurück. Ist ``vergleicher`` ``null``, verwendet ``Sort`` automatisch ``CompareTo`` aus Teil 1.
-2. **``NachName``** (``IComparer<Geraet>``): nach ``Name``.
-3. **``NachRaum``**: zuerst nach ``Raum``, im selben Raum nach ``Name``.
-
-**Fragen:**
-6. Warum gibt es **zwei** Interfaces? Wann ``IComparable``, wann ``IComparer``?
-7. Warum sortieren wir eine **Kopie**? Was würde ``Sort()`` direkt auf ``_warteschlange`` mit dem Round Robin machen?
+2. **``NachName``**: Lege eine **eigene Klasse** an, die ``IComparer<Geraet>`` umsetzt (``public int Compare(Geraet? a, Geraet? b)``): nach ``Name``.
+3. **``NachRaum``**: ebenso eine eigene Klasse – zuerst nach ``Raum``, im selben Raum nach ``Name``.
 
 Erwarteter Output:
 ```
@@ -190,14 +202,11 @@ nach Raum:                             ← netz.Sortiert(new NachRaum())
 erstes in der Warteschlange: Router   ← netz.Warteschlange[0].Name
 ```
 
-### Teil 5 - level: 💀 - Ein Dictionary mit Listen - ~10 min
+### Teil 5 - level: 💀 - Ein Dictionary mit Listen - ~15 min
 **``ProRaum``** liefert für jeden Raum die Liste seiner Geräte: ``Dictionary<string, List<Geraet>>``.
 - Gehe die Warteschlange durch.
 - Gibt es für den Raum noch **keine** Liste (``TryGetValue`` liefert ``false``), lege eine neue an und trage sie ein.
 - Füge das Gerät der Liste hinzu.
-
-**Frage:**
-8. Du holst die Liste mit ``TryGetValue`` und machst ``liste.Add(…)``. Warum musst du die Liste danach **nicht** wieder ins Dictionary schreiben?
 
 Erwarteter Output:
 ```
@@ -207,7 +216,31 @@ E14: Beamer Switch
 E12: Laptop
 ```
 
-### Zusatzaufgaben ⭐
-* ⭐ ``Langsamste(int anzahl)`` liefert die ``anzahl`` Geräte mit dem höchsten Ping. (Tipp: ``Sortiert()`` und ``Reverse()``.)
-* ⭐⭐ Ersetze den Key ``string`` durch einen eigenen Typ ``record MacAdresse(string Wert);``. Was musst du am ``record`` **nicht** schreiben, was bei einer ``class`` nötig wäre?
-* ⭐⭐ Mach aus ``Geraet`` testweise einen ``record`` mit ``PingMs { get; set; }``. Melde ein Gerät an und ändere danach den Ping. Was liefert jetzt ``Equals`` zwischen ``laptop`` und ``kopie``? Warum ist ``Geraet`` als ``class`` mit Equals über die MAC die bessere Wahl?
+### Teil 6 - level: 🤔 - Pingen mit Dependency Injection - ~20 min
+Hilfe: [Folien Gegen ein Interface, DI und IoC](../Skripten/L03.3_DependencyInjection.html)
+
+Im Schulhaus gibt es Geräte am **Kabel** (LAN) und im **WLAN**. Das ``Netzwerk`` soll alle Geräte neu anpingen – aber **nicht** selbst wissen, wie. Diesmal baust du die Dependency Injection **selbst**:
+1. **Interface ``IPinger``**: eine Property ``string Name { get; }`` und eine Methode ``int Messen(Geraet geraet)``.
+2. **``LanPinger : IPinger``**: ``Name`` ist ``"LAN"``, ``Messen`` liefert immer ``2``.
+3. **``WlanPinger : IPinger``**: ``Name`` ist ``"WLAN"``. Konstruktor ``WlanPinger(int ms = 40)`` speichert ``ms`` in einem Feld. ``Messen``: im Raum „Keller“ ``ms * 2``, sonst ``ms``.
+4. **``Netzwerk``**:
+   - privates Feld ``_pinger`` vom Typ ``IPinger``
+   - **Konstruktor** ``Netzwerk(IPinger pinger)`` speichert den Pinger – das ist die Dependency Injection
+   - Property ``string Messart`` liefert ``_pinger.Name``
+   - ``int AllePingen()``: jedes Gerät der Warteschlange mit ``_pinger.Messen(geraet)`` messen, ``PingMs`` setzen, Anzahl der Geräte liefern
+5. **``Program.cs``** (Composition Root):
+   - Jetzt kompiliert ``new Netzwerk()`` in Teil 2 nicht mehr. Ändere die Zeile auf ``new Netzwerk(new LanPinger())``.
+   - Schreibe Teil 6 selbst: Rufe für ``netz`` ``AllePingen`` auf und gib die Warteschlange aus. Lege ein zweites Netzwerk ``funk`` mit einem ``WlanPinger`` an (ohne Zahl – der Default gilt), melde ein Tablet (``E5:55``, E12) und einen Access Point (``00:02``, Keller) an, pinge alle und gib ``funk.Sortiert()`` aus.
+
+Erwarteter Output:
+```
+--- Teil 6: Pingen mit DI ---
+4 Geräte gepingt über LAN          ← netz.AllePingen(), netz.Messart
+  Router   00:01 Keller    2 ms
+  Beamer   C3:33 E14       2 ms
+  Switch   D4:08 E14       2 ms
+  Laptop   B2:02 E12       2 ms
+2 Geräte gepingt über WLAN         ← funk = new Netzwerk(new WlanPinger())
+  Tablet   E5:55 E12      40 ms     ← funk.Sortiert()
+  AccessP  00:02 Keller   80 ms     ← Keller: doppelt so lang
+```

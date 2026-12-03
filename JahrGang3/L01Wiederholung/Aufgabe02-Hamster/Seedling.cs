@@ -1,11 +1,11 @@
-﻿namespace Hamster;
+namespace Hamster;
 
 public class Seedling
 {
     // Felder
     // Eigenschaften (Properties)
     public (int x, int y) Position { get; private set; }
-    public static string Representation => "🌱";
+    public static string Representation { get { return "🌱"; } }
 
     public Plane Plane { get; set; }
 

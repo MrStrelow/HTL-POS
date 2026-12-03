@@ -2,10 +2,11 @@ using System.Text;
 
 Console.OutputEncoding = Encoding.UTF8;
 
-// Dieses Hauptprogramm ist FERTIG. Es testet von Anfang an alle Methoden.
-// Je mehr du programmierst, desto mehr stimmt die Ausgabe mit der Angabe überein.
+// Jeder Teil steht in einem Kommentarblock /* ... */.
+// Hast du einen Teil programmiert, entferne /* und */ um diesen Teil und starte das Programm.
 
 // ---------- Teil 1: Geraet ----------
+/*
 Console.WriteLine("--- Teil 1: Geraet ---");
 Geraet laptop = new Geraet("B2:02", "Laptop", "E12", 95);
 Geraet kopie = new Geraet("B2:02", "Laptop", "E12", 300);
@@ -16,8 +17,10 @@ Console.WriteLine(drucker.CompareTo(laptop) > 0);
 Console.WriteLine(laptop.Equals(kopie));
 Console.WriteLine(laptop.GetHashCode() == kopie.GetHashCode());
 Console.WriteLine(laptop.Equals(drucker));
+*/
 
 // ---------- Teil 2: Anmelden und Warteschlange (List) ----------
+/*
 Console.WriteLine("--- Teil 2: Warteschlange ---");
 Netzwerk netz = new Netzwerk();
 Console.WriteLine(netz.Anmelden(drucker));
@@ -35,8 +38,10 @@ foreach (Geraet g in netz.Warteschlange)
 {
     Console.WriteLine("  " + g);
 }
+*/
 
 // ---------- Teil 3: ARP-Tabelle (Dictionary) ----------
+/*
 Console.WriteLine("--- Teil 3: ARP-Tabelle ---");
 Console.WriteLine(netz.Finde("C3:33"));
 Console.WriteLine(netz.Finde("FF:99") == null);
@@ -49,8 +54,10 @@ if (netz.Warteschlange.Count > 1)
 Console.WriteLine(netz.Abmelden("A1:17"));
 Console.WriteLine(netz.Abmelden("A1:17"));
 Console.WriteLine(netz.Arp.Count + " in ARP, " + netz.Warteschlange.Count + " in der Warteschlange");
+*/
 
 // ---------- Teil 4: Sortieren mit IComparable und IComparer ----------
+/*
 Console.WriteLine("--- Teil 4: Sortieren ---");
 Console.WriteLine("nach Ping:");
 foreach (Geraet g in netz.Sortiert())
@@ -71,8 +78,10 @@ if (netz.Warteschlange.Count > 0)
 {
     Console.WriteLine("erstes in der Warteschlange: " + netz.Warteschlange[0].Name);
 }
+*/
 
 // ---------- Teil 5: Dictionary mit Listen ----------
+/*
 Console.WriteLine("--- Teil 5: pro Raum ---");
 foreach ((string raum, List<Geraet> geraete) in netz.ProRaum())
 {
@@ -83,3 +92,9 @@ foreach ((string raum, List<Geraet> geraete) in netz.ProRaum())
     }
     Console.WriteLine();
 }
+
+*/
+
+// ---------- Teil 6: Pingen mit Dependency Injection ----------
+// TODO Teil 6: Schreibe diesen Teil selbst (siehe Angabe).
+

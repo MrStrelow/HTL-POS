@@ -27,8 +27,8 @@ Folien dazu: [L03.1_ListVsDictionary.html](../Skripten/L03.1_ListVsDictionary.ht
 * **Value** ``Geraet`` bleibt eine **class**: ein Ding mit **Identität**, dessen ``PingMs`` sich ändert. Ein ``record Geraet`` würde über **alle** Werte vergleichen – ein Geraet mit anderem ``PingMs`` wäre plötzlich ein „anderes“ Objekt, und als Key würde es im Dictionary „verrutschen“.
 * **Puffer-Aufgabe** ``Equals``/``GetHashCode``: **nur** über ``Mac`` überschreiben – nie über ``PingMs``:
 ```csharp
-public override bool Equals(object? o) => o is Geraet x && x.Mac == Mac;
-public override int GetHashCode() => Mac.GetHashCode();
+public override bool Equals(object? o) { return o is Geraet x && x.Mac == Mac; }
+public override int GetHashCode() { return Mac.GetHashCode(); }
 ```
 * Wer einen eigenen Key-Typ will: ``record MacNummer(string Wert);`` – Wertsemantik und unveränderlich, ohne eine Zeile Equals.
 

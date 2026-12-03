@@ -6,10 +6,19 @@ public class Netzwerk
 {
     private List<Geraet> _warteschlange = new List<Geraet>();
     private Dictionary<string, Geraet> _arp = new Dictionary<string, Geraet>();
+    private IPinger _pinger;
+
+    // Dependency Injection: WIE gepingt wird, kommt von außen
+    public Netzwerk(IPinger pinger)
+    {
+        _pinger = pinger;
+    }
+
+    public string Messart { get { return _pinger.Name; } }
 
     // nach außen nur lesend (Interfaces!) -> niemand kann an Netzwerk vorbei einfügen
-    public IReadOnlyList<Geraet> Warteschlange => _warteschlange;
-    public IReadOnlyDictionary<string, Geraet> Arp => _arp;
+    public IReadOnlyList<Geraet> Warteschlange { get { return _warteschlange; } }
+    public IReadOnlyDictionary<string, Geraet> Arp { get { return _arp; } }
 
     // ---------- C - Create ----------
     public bool Anmelden(Geraet geraet)
@@ -93,6 +102,16 @@ public class Netzwerk
         _warteschlange.Remove(geraet);
         _warteschlange.Insert(0, geraet);
         return true;
+    }
+
+    // alle Geräte neu messen – das Netzwerk weiß nicht, ob über Kabel oder WLAN
+    public int AllePingen()
+    {
+        foreach (Geraet geraet in _warteschlange)
+        {
+            geraet.PingMs = _pinger.Messen(geraet);
+        }
+        return _warteschlange.Count;
     }
 
     // ---------- D - Delete ----------

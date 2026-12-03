@@ -1,5 +1,7 @@
 // Ein Gerät im Schulnetzwerk.
-public class Geraet : IComparable<Geraet>
+// TODO Teil 1: Geraet soll sich vergleichen können (IComparable<Geraet>)
+//              und gleich sein, wenn die Mac gleich ist (Equals, GetHashCode).
+public class Geraet
 {
     public string Mac { get; }                  // eindeutig, unveränderlich -> Key
     public string Name { get; }
@@ -8,28 +10,10 @@ public class Geraet : IComparable<Geraet>
 
     public Geraet(string mac, string name, string raum, int pingMs)
     {
-        // TODO Teil 1: alle Properties setzen
-        Mac = "";
-        Name = "";
-        Raum = "";
-    }
-
-    public int CompareTo(Geraet? other)
-    {
-        // TODO Teil 1: schnellstes zuerst (PingMs), bei gleichem Ping nach Name. null -> 1
-        return 0;
-    }
-
-    public override bool Equals(object? obj)
-    {
-        // TODO Teil 1: gleich, wenn obj ein Geraet mit derselben Mac ist
-        return base.Equals(obj);
-    }
-
-    public override int GetHashCode()
-    {
-        // TODO Teil 1: muss zu Equals passen
-        return base.GetHashCode();
+        Mac = mac;
+        Name = name;
+        Raum = raum;
+        PingMs = pingMs;
     }
 
     public override string ToString()

@@ -19,7 +19,7 @@ Console.WriteLine(laptop.Equals(drucker));
 
 // ---------- Teil 2: Anmelden und Warteschlange (List) ----------
 Console.WriteLine("--- Teil 2: Warteschlange ---");
-Netzwerk netz = new Netzwerk();
+Netzwerk netz = new Netzwerk(new LanPinger());   // Composition Root: hier wird entschieden, wie gepingt wird
 Console.WriteLine(netz.Anmelden(drucker));
 Console.WriteLine(netz.Anmelden(laptop));
 Console.WriteLine(netz.Anmelden(new Geraet("C3:33", "Beamer", "E14", 140)));
@@ -82,4 +82,20 @@ foreach ((string raum, List<Geraet> geraete) in netz.ProRaum())
         Console.Write(" " + g.Name);
     }
     Console.WriteLine();
+}
+
+// ---------- Teil 6: Pingen mit Dependency Injection ----------
+Console.WriteLine("--- Teil 6: Pingen mit DI ---");
+Console.WriteLine(netz.AllePingen() + " Geräte gepingt über " + netz.Messart);
+foreach (Geraet g in netz.Warteschlange)
+{
+    Console.WriteLine("  " + g);
+}
+Netzwerk funk = new Netzwerk(new WlanPinger());
+funk.Anmelden(new Geraet("E5:55", "Tablet", "E12", 0));
+funk.Anmelden(new Geraet("00:02", "AccessP", "Keller", 0));
+Console.WriteLine(funk.AllePingen() + " Geräte gepingt über " + funk.Messart);
+foreach (Geraet g in funk.Sortiert())
+{
+    Console.WriteLine("  " + g);
 }
