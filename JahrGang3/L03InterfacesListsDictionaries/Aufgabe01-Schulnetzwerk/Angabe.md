@@ -16,7 +16,7 @@ Welche ``Denkweise`` üben wir hier?
 - Was ist ein guter **Key**? Etwas Eindeutiges, das sich **nie** ändert.
 - Was ist **gleich**? Zwei ``Geraet``-Objekte mit derselben MAC-Adresse sind **dasselbe Gerät** – auch wenn ihr Ping verschieden ist.
 
-Hilfe: [Folien Liste oder Dictionary?](../Skripten/L03.1_ListVsDictionary.html) – vor allem die Tabs *Dictionary* und *Was darf ein Key sein?*
+Hilfe: [Folien Liste oder Dictionary?](../Skripten/L03.1_ListVsDictionary.html) – vor allem die Tabs *Dictionary* und *Was darf ein Key sein?* · [Folien Interfaces](../Skripten/L03.2_Interfaces.html) – Tabs *IComparable* und *IComparer*
 
 ## Die Geschichte
 Ein Rechner, der ein Gerät im Schulnetz erreichen will, braucht dessen **MAC-Adresse**. Er schlägt sie in seiner **ARP-Tabelle** nach – das ist genau ein Dictionary. (Schau dir deine eigene an: ``arp -a`` in der Konsole.)

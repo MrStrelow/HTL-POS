@@ -105,7 +105,36 @@
 >6. ``CompareTo`` und ``Compare`` liefern: **< 0** vorher · **0** gleich · **> 0** nachher. ``int``, ``string`` und ``double`` haben schon ``CompareTo`` – wir geben es einfach weiter.
 >7. Ein ``IComparer`` darf **Zustand** haben, z. B. ``new NachDistanzZu(ziel, distanz)``. Das kann ``CompareTo`` nicht.
 >8. ``using`` ist eine Kurzschreibweise für ``try`` / ``finally { x.Dispose(); }``. ``Dispose`` läuft **immer** – auch bei einer [``Exception``](../../../05_Glossar.md#exception).
->9. **Gegen ein Interface programmieren:** Kennt eine Klasse nur ``ISensor`` statt ``Thermometer``, müssen wir sie bei einem neuen Sensor **nicht** umschreiben. Programmiere gegen das *Was*, nicht gegen das *Wie*.
->10. **Dependency Injection:** Eine Klasse erzeugt ihre Abhängigkeiten nicht selbst mit ``new``, sondern bekommt sie über den **Konstruktor** hineingegeben. Dadurch ist sie austauschbar und testbar (``FakeSensor``).
->11. **Inversion of Control** ist das Prinzip dahinter: Nicht die Klasse entscheidet, womit sie arbeitet oder wann ihr Code läuft. Alles wird an **einer** Stelle zusammengesteckt, dem **Composition Root** (``Program.cs``).
->12. IoC ist der **Oberbegriff**, DI ist **eine Technik** dafür. Auch ein **Rückruf** ist IoC: Wir rufen ``Sort()`` auf, aber ``Sort`` ruft **unser** ``CompareTo`` auf – „Don't call us, we call you“.
+
+#### Wir merken uns von [Gegen ein Interface, Dependency Injection und IoC](L03.3_DependencyInjection.html):
+
+>1. **Gegen ein Interface programmieren:** Kennt eine Klasse nur ``ISensor`` statt ``Thermometer``, müssen wir sie bei einem neuen Sensor **nicht** umschreiben. Programmiere gegen das *Was*, nicht gegen das *Wie*.
+>2. **Dependency Injection:** Eine Klasse erzeugt ihre Abhängigkeiten nicht selbst mit ``new``, sondern bekommt sie über den **Konstruktor** hineingegeben. Dadurch ist sie austauschbar und testbar (``FakeSensor``).
+>3. **Inversion of Control** ist das Prinzip dahinter: Nicht die Klasse entscheidet, womit sie arbeitet oder wann ihr Code läuft. Alles wird an **einer** Stelle zusammengesteckt, dem **Composition Root** (``Program.cs``).
+>4. IoC ist der **Oberbegriff**, DI ist **eine Technik** dafür. Auch ein **Rückruf** ist IoC: Wir rufen ``Sort()`` auf, aber ``Sort`` ruft **unser** ``CompareTo`` auf – „Don't call us, we call you“.
+>5. **DI oder Rückruf – was ist umgedreht?** DI dreht um, **wer erzeugt**: ``Program`` wählt den Sensor, aber die ``Heizung`` ruft ``Messen()`` weiter **selbst** auf. Ein Rückruf dreht um, **wer wann aufruft**: Die ``Zeitschaltuhr`` hat die Schleife und ruft **unser** ``Takt(stunde)`` auf – wir melden nur an und starten.
+
+| | IoC durch DI | IoC durch Rückruf |
+|---|---|---|
+| umgedreht ist | **wer erzeugt** die Abhängigkeit | **wer ruft wann** auf (Ablauf) |
+| wer ruft auf? | unsere Klasse ruft ``_sensor.Messen()`` selbst | das Framework ruft **unser** ``Takt`` / ``CompareTo`` |
+| Beispiele | ``new Heizung(new Thermometer())``, DI-Container | ``uhr.Starten()`` → ``Takt``, ``Sort`` → ``CompareTo``, ``using`` → ``Dispose``, xUnit → ``[Fact]`` |
+
+#### Wir merken uns von [Unit Testing mit xUnit](L03.4_UnitTesting.html):
+
+| Baustein | Bedeutung |
+|---|---|
+| Testprojekt | ``dotnet new xunit``, ``dotnet sln add``, ``dotnet add … reference …`` – Tests liegen **neben** dem Programm, nicht darin |
+| ``[Fact]`` | eine Methode ist **ein** Test |
+| ``[Theory]`` + ``[InlineData(…)]`` | **ein** Test, mehrere Datensätze |
+| ``Assert.Equal(erwartet, tatsaechlich)`` | gleicher Wert – zuerst die **Erwartung** |
+| ``Assert.True`` / ``Assert.False`` / ``Assert.NotNull`` | Bedingung prüfen |
+| ``dotnet test`` | führt alle Tests aus (oder der Test-Explorer) |
+
+>1. Ein **Unit Test** prüft eine kleine Einheit (meist eine Methode) **automatisch**. Der Computer vergleicht Ergebnis und Erwartung – nicht wir mit ``Console.WriteLine``.
+>2. Jeder Test hat drei Teile: **Arrange** (vorbereiten), **Act** (genau **ein** Aufruf), **Assert** (prüfen). Name: ``Methode_Situation_Erwartung``.
+>3. **Rot** heißt: Entweder der **Code** oder die **Erwartung** ist falsch. Die Angabe entscheidet, wer recht hat.
+>4. **Grenzfälle** (genau 20 °C, genau 100 €) immer testen – dort passieren die meisten Fehler (``<`` oder ``<=``?).
+>5. **Default-Parameter** einmal **ohne** und einmal **mit** Wert testen.
+>6. Erst **Dependency Injection** macht eine Klasse testbar: Der Test gibt einen **Fake** hinein (``FakeSensor``, ``FakeDistanz``) und bestimmt so jede Situation.
+>7. Auch xUnit ist **Inversion of Control**: Wir rufen unsere Tests nie selbst auf – das Framework findet und ruft sie.

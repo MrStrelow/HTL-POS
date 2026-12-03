@@ -1,5 +1,5 @@
 # Aufgabe: Das Kabelnetz 🔌 – List, Dictionary und Interfaces
-Programmierübung am PC · Arbeitszeit ca. 90 Minuten · Lösung im Ordner ``Loesung``
+Programmierübung am PC · Arbeitszeit ca. 105 Minuten · Lösung im Ordner ``Loesung``
 
 Welche ``Konzepte`` üben wir hier?
 - **List und Dictionary** (L03.1):
@@ -11,10 +11,12 @@ Welche ``Konzepte`` üben wir hier?
   - **hat-Beziehung** im Vertrag: ``IHatPosition`` verlangt eine Property ``Position``
   - ``IComparable<T>`` (eine natürliche Ordnung) und ``IComparer<T>`` (beliebig viele, auch **mit Zustand**)
   - ``IDisposable`` + ``using``
+- **Gegen ein Interface, DI und IoC** (L03.3):
   - **gegen ein Interface programmieren**, **Dependency Injection** und **Inversion of Control**: Das ``Kabelnetz`` weiß nicht, *wie* Distanzen gerechnet werden – es bekommt ein ``IDistanz`` von außen.
+- **Unit Testing** (L03.4): Testprojekt mit xUnit, Arrange – Act – Assert, ``[Theory]``, ein **Fake** über DI
 - **Wiederholung:** Properties, Referenzen, Guard Clauses, Default-Parameter
 
-Hilfe: [Folien Liste oder Dictionary?](../Skripten/L03.1_ListVsDictionary.html) · [Folien Interfaces](../Skripten/L03.2_Interfaces.html)
+Hilfe: [Folien Liste oder Dictionary?](../Skripten/L03.1_ListVsDictionary.html) · [Folien Interfaces](../Skripten/L03.2_Interfaces.html) · [Folien DI und IoC](../Skripten/L03.3_DependencyInjection.html) · [Folien Unit Testing](../Skripten/L03.4_UnitTesting.html)
 
 ## Die Geschichte
 Die Schule bekommt ein neues Kabelnetz. Im Gebäudeplan (Koordinaten in Metern) stehen **Switches**, die mit Kabeln verbunden sind:
@@ -303,6 +305,34 @@ Protokoll geschlossen                     ← Dispose() am Ende von using
   Server     (  0|  0)  2 Kabel
   West       (  0| 20)  1 Kabel
   Gesamt: 50,0 m (Luftlinie)               ← File.ReadAllLines("kabelnetz.txt")
+```
+
+### Teil 7 - level: 🤔 - Unit Tests mit xUnit - ~15 min
+Hilfe: [Folien Unit Testing](../Skripten/L03.4_UnitTesting.html)
+
+1. Lege ein Testprojekt an und verbinde es mit deinem Programm:
+   ```
+   dotnet new xunit -o KabelnetzTests
+   dotnet sln add KabelnetzTests
+   dotnet add KabelnetzTests reference Kabelnetz
+   ```
+2. Schreibe eine Klasse ``FakeDistanz : IDistanz`` mit einer Property ``Wert { get; set; }``. ``Berechnen`` liefert einfach ``Wert``.
+3. Schreibe diese Tests – jeweils mit **Arrange – Act – Assert** und einem Namen ``Methode_Situation_Erwartung``:
+   * ``Luftlinie`` von (0|0) nach (3|4) liefert 5.
+   * ``Kabelkanal`` als ``[Theory]`` mit drei ``[InlineData]``: (0|0)→(3|4) = 7, (30|0)→(0|40) = 70, (5|5)→(5|5) = 0.
+   * ``Hinzufuegen`` mit einem Namen, den es schon gibt, liefert ``false``.
+   * ``An(new Position(30, 0))`` findet einen Switch, der mit einer **anderen** ``Position``-Instanz (30|0) hinzugefügt wurde.
+   * ``GesamtKabel``: drei Switches A–B–C, zwei Kabel, ``FakeDistanz`` mit ``Wert = 10`` → 20.
+   * ``Entfernen`` eines unbekannten Switches liefert ``false``.
+
+**Fragen:**
+
+14. Warum verwenden wir bei ``GesamtKabel`` eine ``FakeDistanz`` statt ``Luftlinie``? Was müssten wir sonst im Kopf ausrechnen?
+15. Welcher Fehler in ``GesamtKabel`` würde mit ``Assert.Equal(20, gesamt)`` sofort auffallen, wenn jedes Kabel **doppelt** gezählt wird?
+
+Erwarteter Output von ``dotnet test``:
+```
+Passed!  - Failed:     0, Passed:     8, Skipped:     0, Total:     8
 ```
 
 ### Zusatzaufgaben ⭐

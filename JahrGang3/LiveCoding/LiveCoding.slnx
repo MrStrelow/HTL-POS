@@ -10,4 +10,5 @@
     <Project Path="L02Generics/L02Generics.csproj" />
     <Project Path="L02GenerizitaetWertUndReferenzen/L02GenerizitaetWertUndReferenzen.csproj" />
   </Folder>
+  <Project Path="MitschriftDependencyInjection/MitschriftDependencyInjection.csproj" Id="645a4b74-cfd9-4b29-b1d0-961d9b619e6d" />
 </Solution>

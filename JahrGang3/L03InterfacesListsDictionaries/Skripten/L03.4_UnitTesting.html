@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Unit Testing</title>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Keine Ligaturen: == und != sollen als zwei Zeichen erkennbar sein, nicht zusammengestaucht */
+  * { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+
+  :root {
+    --bg: #020617; --panel: #0f172a; --panel2: #1e293b; --line: #334155;
+    --text: #f8fafc; --muted: #94a3b8; --accent: #38bdf8; --x: #f59e0b; --y: #a855f7;
+    --ok: #10b981; --bad: #ef4444; --kw: #c084fc; --str: #fbbf24; --num: #34d399; --com: #64748b;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); display: flex; flex-direction: column; overflow: hidden; }
+  .mono { font-family: 'Fira Code', monospace; }
+  header { background: var(--panel); border-bottom: 1px solid var(--line); padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+  header h1 { margin: 0; font-size: 19px; color: var(--accent); }
+  header p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+  #tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+  #tabs button { background: var(--panel2); color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 700; cursor: pointer; }
+  #tabs button.active { background: #0284c7; color: #fff; border-color: var(--accent); }
+  main { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 12px 16px; overflow: hidden; min-height: 0; }
+  #titlebar { display: flex; align-items: baseline; gap: 12px; }
+  #title { font-size: 22px; font-weight: 700; margin: 0; }
+  #counter { color: var(--muted); font-size: 13px; }
+  #content { flex: 1; min-height: 0; display: flex; gap: 12px; }
+  .pane { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; min-height: 0; }
+  .panehead { background: #020617; border-bottom: 1px solid var(--line); padding: 6px 14px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  #left { width: 40%; }
+  #right { width: 60%; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+  #codebox { flex: 1; overflow: auto; padding: 10px 0; font-size: 14px; line-height: 1.65; }
+  #stage { flex: 1.9; min-height: 0; background: radial-gradient(circle at center, #0b1430 0%, #020617 75%); display: flex; position: relative; overflow: auto; padding: 16px; }
+  #stage > * { margin: auto; }
+  #text { flex: 1; min-height: 0; overflow: auto; padding: 10px 16px; font-size: 15px; line-height: 1.55; }
+  #text p { margin: 6px 0; }
+  #text code { font-family: 'Fira Code', monospace; background: var(--panel2); padding: 1px 5px; border-radius: 4px; font-size: 13px; }
+  .cl { padding: 0 14px; border-left: 4px solid transparent; white-space: pre; }
+  mark.m-neu { background: rgba(250,204,21,.35); color: inherit; border-radius: 3px; outline: 1px solid #facc15; }
+  mark.m-weg { background: rgba(248,113,113,.25); color: inherit; text-decoration: line-through 2px #f87171; border-radius: 3px; }
+  .splitgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 0; font-size: 12px; }
+  .splitcol { overflow-x: auto; min-width: 0; }
+  .splitgrid .splitcol + .splitcol { border-left: 1px dashed rgba(148,163,184,.4); }
+  .splitrest { font-size: 12px; border-top: 1px dashed rgba(148,163,184,.4); margin-top: 6px; padding-top: 6px; }
+  .cl.hl { background: rgba(56,189,248,.18); border-left-color: var(--accent); }
+  .tk-kw { color: var(--kw); } .tk-str { color: var(--str); } .tk-num { color: var(--num); } .tk-com { color: var(--com); font-style: italic; } .tk-ty { color: #38bdf8; } .tk-tp { color: var(--x); font-weight: 600; }
+  nav { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; }
+  nav button { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 7px 18px; font-size: 15px; cursor: pointer; }
+  nav button:hover { border-color: var(--accent); }
+  nav button:disabled { opacity: .35; cursor: default; }
+  nav button#autoBtn:not(:disabled) { border-color: var(--ok); color: var(--ok); }
+  nav button.on { border-color: var(--accent); color: var(--accent); background: rgba(56,189,248,.15); }
+  nav span { color: var(--muted); font-size: 12px; }
+  .split-v { flex: none; width: 8px; margin: 0 -6px; cursor: col-resize; border-radius: 4px; position: relative; z-index: 2; }
+  .split-h { flex: none; height: 8px; margin: -6px 0; cursor: row-resize; border-radius: 4px; position: relative; z-index: 2; }
+  .split-v:hover, .split-h:hover, .split-v.drag, .split-h.drag { background: var(--accent); }
+  body.dragging { user-select: none; }
+
+  /* ---- Bausteine ---- */
+  .col { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  .row { display: flex; align-items: center; justify-content: center; gap: 18px; flex-wrap: wrap; }
+  .row.top { align-items: flex-start; }
+  .lbl { color: var(--muted); font-size: 13px; }
+  .scene { position: relative; }
+  .ov { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 5; }
+  .vb { display: flex; flex-direction: column; align-items: center; gap: 2px; background: var(--panel); border: 2px solid var(--y); border-radius: 8px; padding: 6px 12px; min-width: 84px; }
+  .vb .vn { color: var(--y); font-size: 13px; } .vb .vv { font-size: 20px; border-radius: 4px; padding: 0 4px; }
+  .vb.ref { border-style: dashed; }
+  .flash { animation: flash 1s ease; } @keyframes flash { 0% { background: rgba(245,158,11,.8); } 100% { background: transparent; } }
+  .obj { background: var(--panel2); border: 2px solid var(--ok); border-radius: 10px; min-width: 200px; overflow: hidden; }
+  .objhead { background: rgba(16,185,129,.18); padding: 6px 12px; font-weight: 600; text-align: center; }
+  .frow { display: flex; gap: 8px; padding: 3px 12px; font-size: 14px; }
+  .frow .fn { color: var(--x); min-width: 70px; } .frow .eq { color: var(--muted); }
+  .fv { border-radius: 4px; padding: 0 4px; }
+  .msec { border-top: 1px solid var(--line); padding: 3px 0; }
+  .mrow { padding: 2px 10px; font-size: 13px; color: var(--ok); border-radius: 4px; }
+  .mrow.mblink { animation: mblink .9s ease; } @keyframes mblink { 0%, 60% { background: rgba(16,185,129,.55); color: #fff; } 100% { background: transparent; } }
+  .tpc { font-family: 'Fira Code', monospace; background: rgba(245,158,11,.12); border: 2px solid var(--x); color: var(--x); border-radius: 8px; padding: 4px 12px; font-size: 16px; font-weight: 600; }
+  .tpc.b { border-color: var(--y); color: var(--y); background: rgba(168,85,247,.12); }
+  .badge { padding: 6px 14px; border-radius: 999px; font-weight: 700; font-size: 14px; }
+  .badge.rt { background: rgba(239,68,68,.15); color: #fca5a5; border: 1px solid var(--bad); }
+  .badge.ct { background: rgba(16,185,129,.15); color: #6ee7b7; border: 1px solid var(--ok); }
+  .errbox { border: 2px solid var(--bad); background: rgba(239,68,68,.12); color: #fca5a5; border-radius: 8px; padding: 8px 12px; font-family: 'Fira Code', monospace; font-size: 14px; max-width: 520px; }
+  .okbox { border: 2px solid var(--ok); background: rgba(16,185,129,.12); color: #a7f3d0; border-radius: 8px; padding: 8px 12px; font-family: 'Fira Code', monospace; font-size: 14px; max-width: 520px; }
+  .card { background: var(--panel2); border: 2px solid var(--accent); border-radius: 10px; padding: 8px 14px; font-family: 'Fira Code', monospace; font-size: 14px; }
+  .card.gen { border-color: var(--x); }
+  .card.ghost { border-style: dashed; opacity: .55; }
+  .arr { display: flex; gap: 4px; }
+  .cell { min-width: 54px; height: 50px; padding: 0 6px; border: 2px solid var(--line); border-radius: 8px; background: var(--panel); display: flex; align-items: center; justify-content: center; font-size: 22px; font-family: 'Fira Code', monospace; transition: all .4s; }
+  .cell.hot { border-color: var(--ok); background: rgba(16,185,129,.25); }
+  .cell.dim { opacity: .35; }
+  .cell.bad { border-color: var(--bad); background: rgba(239,68,68,.25); }
+  .cell.a { border-color: var(--x); } .cell.b { border-color: var(--y); }
+  .idx { font-family: 'Fira Code', monospace; font-size: 11px; color: var(--muted); text-align: center; }
+  .console { background: #000; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; min-height: 54px; min-width: 200px; font-size: 14px; color: #d1fae5; font-family: 'Fira Code', monospace; }
+  .frame { border: 2px dashed var(--accent); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .frame .fh { font-family: 'Fira Code', monospace; font-size: 13px; color: var(--accent); }
+  .chip { font-family: 'Fira Code', monospace; font-size: 15px; padding: 4px 10px; border-radius: 6px; background: var(--panel2); border: 1px solid var(--line); transition: all .5s; }
+  .chip.no { opacity: .35; text-decoration: line-through; border-color: var(--bad); color: #fca5a5; }
+  .chip.yes { border-color: var(--ok); color: #6ee7b7; }
+  .hier { display: grid; grid-template-columns: auto 80px auto; align-items: center; gap: 10px 6px; }
+  .hier .ar { text-align: center; font-size: 26px; font-weight: 700; }
+  .ar.ok { color: var(--ok); } .ar.bad { color: var(--bad); } .ar.k { color: var(--accent); }
+  table.t { border-collapse: collapse; font-size: 14px; max-width: 100%; }
+  table.t th, table.t td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+  table.t th { color: var(--muted); font-weight: 600; font-size: 12px; background: #020617; }
+  table.t td code { font-family: 'Fira Code', monospace; font-size: 13px; color: var(--accent); }
+  .pop { animation: pop .45s cubic-bezier(.2,.8,.3,1.3) both; }
+  @keyframes pop { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: scale(1); } }
+  .shake { animation: shake .5s ease; } @keyframes shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+  .hidden { visibility: hidden; }
+  .tree { font-family: 'Fira Code', monospace; font-size: 13px; line-height: 1.75; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; }
+  .tree .tl { white-space: pre; border-radius: 4px; padding: 0 6px; transition: all .4s; }
+  .tree .tl.i { color: var(--accent); } .tree .tl.c { color: #6ee7b7; } .tree .tl.h { color: var(--muted); font-size: 11px; letter-spacing: .08em; }
+  .tree .tl.hot { background: rgba(245,158,11,.3); color: #fff; }
+  /* ---- L03: Listen und Dictionaries ---- */
+  .grid { display: grid; gap: 4px; }
+  .cell.small { min-width: 42px; width: 42px; height: 42px; font-size: 20px; }
+  .cell.null { min-width: 54px; font-size: 13px; color: var(--com); }
+  .cell.colhot { border-color: var(--x); background: rgba(245,158,11,.2); }
+  .bucket { border: 2px dashed var(--line); border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 6px; align-items: center; transition: border-color .4s; }
+  .bucket .bh { font-weight: 700; font-size: 14px; color: var(--accent); }
+  .pill { font-family: 'Fira Code', monospace; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; font-size: 15px; }
+  .pill b { color: var(--x); }
+  .story { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; font-size: 16px; line-height: 1.5; max-width: 640px; min-height: 52px; }
+  .tree { font-size: 14px; }
+  .cls { background: var(--panel2); border: 2px solid var(--accent); border-radius: 10px; min-width: 220px; overflow: hidden; }
+  .clshead { background: rgba(56,189,248,.2); padding: 8px 12px; font-weight: 700; text-align: center; font-size: 16px; font-family: 'Fira Code', monospace; }
+  .clssec { border-top: 1px solid var(--line); padding: 6px 12px; font-size: 14px; line-height: 1.6; font-family: 'Fira Code', monospace; }
+  .pill.hat { border-color: var(--x); color: var(--x); text-align: center; }
+  .pill.konstr { border-color: var(--accent); color: var(--accent); text-align: center; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>🧪 Unit Testing mit xUnit</h1>
+    <p>Weiter: Pfeiltasten ← → oder Leertaste · warum testen, Testprojekt, Arrange – Act – Assert, rot und grün, [Theory], testbar durch DI</p>
+  </div>
+  <div id="tabs"></div>
+</header>
+<main>
+  <div id="titlebar"><h2 id="title"></h2><span id="counter"></span></div>
+  <div id="content">
+    <section id="left" class="pane"><div class="panehead">📄 Code</div><div id="codebox" class="mono"></div></section>
+    <div class="split-v" id="sv" title="ziehen: Breite von Code / Animation"></div>
+    <div id="right">
+      <section class="pane" style="flex:1.9"><div class="panehead">🎬 Animation</div><div id="stage"></div></section>
+      <div class="split-h" id="sh" title="ziehen: Höhe von Animation / Erklärung"></div>
+      <section class="pane" style="flex:1"><div class="panehead">💡 Erklärung</div><div id="text"></div></section>
+    </div>
+  </div>
+  <nav>
+    <button onclick="go(-1)">◀ zurück</button>
+    <button onclick="replay()">↻ nochmal</button>
+    <button onclick="go(1)">weiter ▶</button>
+    <button id="autoBtn" onclick="runAuto()" disabled>⏩ automatisch</button>
+    <button id="presBtn" onclick="togglePresenter()" title="Taste P">🎤 Presenter</button>
+    <button class="vbtn" id="vb0" onclick="setView(0)" title="Taste 1">📄🎬 Code + Animation</button>
+    <button class="vbtn" id="vb1" onclick="setView(1)" title="Taste 2">🎬 nur Animation</button>
+    <button class="vbtn" id="vb2" onclick="setView(2)" title="Taste 3">📄 nur Code</button>
+    <span>R = nochmal · P = Presenter · 1/2/3 = Ansicht</span>
+  </nav>
+</main>
+
+<script>
+// ===================== kleine Helfer =====================
+const $ = (id) => document.getElementById(id);
+const SVGNS = 'http://www.w3.org/2000/svg';
+let timers = [];
+function clearTimers() { timers.forEach(t => { clearTimeout(t); clearInterval(t); }); timers = []; }
+function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; }
+const C = s => s.replace(/^\n/, '').replace(/\n$/, '').split('\n');
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+function highlight(line) {
+  const re = /(\/\/.*$)|("(?:[^"\\]|\\.)*"|'.')|(\b(?:new|foreach|for|in|out|ref|while|if|else|return|int|string|double|bool|char|void|object|class|interface|abstract|override|public|private|where|struct|var|null|true|false|get|set|init|field|value)\b)|(\b(?:T|TA|TB|TName|TPunkte)\b)|(\b(?:Console|Form|Kreis|Quadrat|Stapel|ObjektStapel|Rangliste|Tier|Hund|Katze|List|IEnumerable|IEnumerator|IComparer|IComparable|NachAlter|IQuelle|IAblage|IFalsch|HundeZucht|TierHeim|Hamster|IHatName|Roboter|IList|ICollection|Array|Dictionary|IDictionary|IReadOnlyDictionary|IReadOnlyCollection|KeyValuePair|LinkedList|Queue|Stack|HashSet|ISet|SortedSet|SortedDictionary|Seedling|Wiese|Feld|Pos|Math|FeldK|FeldE|FeldR|FeldM|MacAdresse|Geraet|HashCode|ISensor|Thermometer|Rauchmelder|FakeSensor|Alarmanlage|Logdatei|StreamWriter|IDisposable|IComparer|IComparable|NachName|Fahrzeug|EAuto|IAufladbar|IVernetzt|ServiceCollection|InvalidOperationException)\b)|(\b\d+(?:\.\d+)?\b)/g;
+  let out = '', last = 0, m;
+  while ((m = re.exec(line)) !== null) {
+    out += esc(line.slice(last, m.index));
+    const cls = m[1] ? 'tk-com' : m[2] ? 'tk-str' : m[3] ? 'tk-kw' : m[4] ? 'tk-tp' : m[5] ? 'tk-ty' : 'tk-num';
+    out += `<span class="${cls}">${esc(m[0])}</span>`;
+    last = re.lastIndex;
+  }
+  return out + esc(line.slice(last));
+}
+function renderCode(lines, hl) {
+  const box = $('codebox'); box.innerHTML = '';
+  (lines || []).forEach((l, i) => {
+    const d = el('div', 'cl' + ((hl || []).includes(i) ? ' hl' : ''), highlight(l) || ' ');
+    d.id = 'code-' + i; box.appendChild(d);
+  });
+}
+// Code in zwei Spalten (links/rechts) + Rest darunter
+function splitCode(lines, [rechts, unten]) {
+  const box = $('codebox'), r = at(lines, rechts), u = at(lines, unten);
+  const kids = [...box.children];
+  const sp = (a, b) => { const d = el('div', 'splitcol'); kids.slice(a, b).forEach(k => d.appendChild(k)); return d; };
+  const grid = el('div', 'splitgrid'); grid.appendChild(sp(0, r)); grid.appendChild(sp(r, u < 0 ? kids.length : u));
+  box.innerHTML = ''; box.appendChild(grid);
+  if (u >= 0) { const rest = sp(u, kids.length); rest.classList.add('splitrest'); box.appendChild(rest); }
+}
+function setHl(hl) {
+  document.querySelectorAll('.cl').forEach((d, i) => d.classList.toggle('hl', hl.includes(i)));
+  const f = $('code-' + hl[0]); if (f) f.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+function vbox(id, name, val, cls) {
+  const v = el('div', 'vb mono ' + (cls || '')); v.id = id;
+  v.innerHTML = `<span class="vn">${name}</span><span class="vv" id="${id}-v">${val}</span>`;
+  return v;
+}
+function setV(id, val) { const e = $(id + '-v') || $(id); if (!e) return; e.innerHTML = val; e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); }
+function objCard(id, head, fields, methods) {
+  const c = el('div', 'obj'); c.id = id;
+  c.appendChild(el('div', 'objhead mono', head));
+  fields.forEach(([f, v]) => c.appendChild(el('div', 'frow mono', `<span class="fn">${f}</span><span class="eq">=</span><span class="fv" id="${id}-${f}">${v}</span>`)));
+  if (methods) {
+    const sec = el('div', 'msec');
+    methods.forEach(m => { const r = el('div', 'mrow mono', '+ ' + m); r.id = id + '-m-' + m.split('(')[0]; sec.appendChild(r); });
+    c.appendChild(sec);
+  }
+  return c;
+}
+function setF(id, f, v) { setV(id + '-' + f, v); }
+function blinkM(id, m) { const e = $(id + '-m-' + m); if (!e) return; e.classList.remove('mblink'); void e.offsetWidth; e.classList.add('mblink'); }
+function cells(id, vals, labels) {
+  const w = el('div', 'col'); w.style.gap = '2px';
+  const a = el('div', 'arr');
+  vals.forEach((v, i) => { const c = el('div', 'cell', v); c.id = id + '-' + i; a.appendChild(c); });
+  w.appendChild(a);
+  if (labels !== false) { const ix = el('div', 'arr'); vals.forEach((_, i) => { const d = el('div', 'idx', '[' + i + ']'); d.style.minWidth = '54px'; ix.appendChild(d); }); w.appendChild(ix); }
+  return w;
+}
+function setCell(id, v, cls) { const c = $(id); if (!c) return; c.innerHTML = v; c.className = 'cell pop' + (cls ? ' ' + cls : ''); }
+function konsole(id) { const k = el('div', 'console'); k.id = id; return k; }
+function print(id, t) { const k = $(id); if (k) k.innerHTML += esc(t) + '<br>'; }
+function show_(id) { const e = $(id); if (e) { e.classList.remove('hidden'); e.classList.add('pop'); } }
+function shake(id) { const e = $(id); if (!e) return; e.classList.remove('shake'); void e.offsetWidth; e.classList.add('shake'); }
+function lab(t) { return el('div', 'lbl', t); }
+function wrap(cls, kids) { const d = el('div', cls); kids.forEach(k => d.appendChild(k)); return d; }
+function hid(e) { e.classList.add('hidden'); return e; }
+function hide_(id) { const e = $(id); if (e) e.classList.add('hidden'); }
+function grid(n, kids, gap) { const g = wrap('', kids); g.style.cssText = `display:grid;grid-template-columns:repeat(${n},auto);gap:${gap || '22px 60px'};align-items:center;justify-items:center`; return g; }
+function arrBox(id, label, v) { const w = wrap('col', [lab(label), cells(id, [v], false)]); w.style.gap = '2px'; w.id = id + 'box'; return w; }
+function say(t) { const c = $('info'); if (!c) return; c.classList.remove('hidden'); c.innerHTML = t; c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); }
+function infoBox() { const i = hid(el('div', 'okbox', '')); i.id = 'info'; i.style.fontFamily = 'Inter, sans-serif'; i.style.maxWidth = '640px'; return i; }
+function relink(sc, from, to, opts) { unlink(sc, from); link(sc, from, to, opts); }
+
+// Szene für Tausche ohne ref: Hauptprogramm, Methode, Arrays im Speicher
+function swapScene(st, head, withInt, isRef) {
+  const pa = isRef ? 'ref a' : 'a  (Kopie)', pb = isRef ? 'ref b' : 'b  (Kopie)';
+  const sc = scene();
+  const tp = el('div', 'tpc', 'T = ?'); tp.id = 'tp';
+  const main = el('div', 'frame'); main.appendChild(el('div', 'fh', 'Hauptprogramm'));
+  main.appendChild(withInt
+    ? grid(2, [vbox('x', 'int x', '?'), vbox('s1', 'string[] s1', '?', 'ref'), vbox('y', 'int y', '?'), vbox('s2', 'string[] s2', '?', 'ref')], '14px 30px')
+    : grid(1, [vbox('s1', 'string[] s1', '?', 'ref'), vbox('s2', 'string[] s2', '?', 'ref')], '14px 30px'));
+  const fr = el('div', 'frame'); fr.appendChild(el('div', 'fh', head));
+  fr.appendChild(grid(2, [vbox('a', pa, '–', 'ref'), vbox('tmp', 'T temp', '–'), vbox('b', pb, '–', 'ref'), el('div')], '14px 30px'));
+  const arrs = wrap('col', [hid(arrBox('A', 'Array', '🐶')), hid(arrBox('B', 'Array', '🐱'))]); arrs.style.gap = '20px';
+  const row = wrap('row', [main, arrs, fr]); row.style.gap = '70px'; row.style.flexWrap = 'nowrap';
+  if (isRef) { row.style.margin = '40px 0'; }
+  sc.appendChild(wrap('col', [tp, row, infoBox(), konsole('k')])); st.appendChild(sc);
+  return sc;
+}
+function setT(t) { const e = $('tp'); if (!e) return; e.textContent = 'T = ' + t; e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); }
+
+// Schritte innerhalb einer Folie
+function seq(acts, delay) {
+  let i = 0;
+  return {
+    next() { if (i >= acts.length) return false; acts[i++](); return true; },
+    auto() { const t = () => { if (this.next()) timers.push(setTimeout(t, delay || 1300)); }; t(); }
+  };
+}
+
+// ---------- Szene mit SVG-Pfeilen ----------
+function scene() {
+  const s = el('div', 'scene');
+  const svg = document.createElementNS(SVGNS, 'svg'); svg.setAttribute('class', 'ov');
+  svg.innerHTML = '<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>';
+  s.appendChild(svg); s._svg = svg; s._links = [];
+  return s;
+}
+function link(sc, fromId, toId, opts = {}) { sc._links.push({ fromId, toId, opts }); redraw(sc); setTimeout(() => redraw(sc), 450); }
+function unlink(sc, fromId) { sc._links = sc._links.filter(l => l.fromId !== fromId); redraw(sc); }
+function anchor(r, side, base) {
+  const cx = r.left - base.left + r.width / 2, cy = r.top - base.top + r.height / 2;
+  if (side === 'bottom') return [cx, r.bottom - base.top];
+  if (side === 'top') return [cx, r.top - base.top];
+  if (side === 'left') return [r.left - base.left, cy];
+  if (side === 'right') return [r.right - base.left, cy];
+  return [cx, cy];
+}
+function redraw(sc) {
+  if (!sc || !sc._svg) return;
+  const base = sc.getBoundingClientRect();
+  sc._svg.querySelectorAll('.ln').forEach(e => e.remove());
+  sc._links.forEach(({ fromId, toId, opts }) => {
+    const a = $(fromId), b = $(toId); if (!a || !b) return;
+    const [x1, y1] = anchor(a.getBoundingClientRect(), opts.from || 'right', base);
+    let [x2, y2] = anchor(b.getBoundingClientRect(), opts.to || 'left', base);
+    const cx = (x1 + x2) / 2, cy = opts.down ? Math.max(y1, y2) + opts.curve : Math.min(y1, y2) - (opts.curve || 0);
+    { const [px, py] = opts.curve ? [cx, cy] : [x1, y1]; const d = Math.hypot(x2 - px, y2 - py) || 1; x2 -= (x2 - px) / d * 16; y2 -= (y2 - py) / d * 16; }
+    const g = document.createElementNS(SVGNS, 'g'); g.setAttribute('class', 'ln'); g.style.color = opts.color || 'var(--accent)';
+    let l;
+    if (opts.curve) { l = document.createElementNS(SVGNS, 'path'); l.setAttribute('d', `M${x1},${y1} Q${cx},${cy} ${x2},${y2}`); l.setAttribute('fill', 'none'); }
+    else { l = document.createElementNS(SVGNS, 'line'); l.setAttribute('x1', x1); l.setAttribute('y1', y1); l.setAttribute('x2', x2); l.setAttribute('y2', y2); }
+    l.setAttribute('stroke', 'currentColor'); l.setAttribute('stroke-width', opts.width || '2.5'); l.setAttribute('marker-end', 'url(#ah)');
+    if (opts.dash) l.setAttribute('stroke-dasharray', '6 5');
+    g.appendChild(l);
+    if (opts.label) { const t = document.createElementNS(SVGNS, 'text'); t.setAttribute('x', x1 + (x2 - x1) * (opts.at || 0.3)); t.setAttribute('y', y1 + (y2 - y1) * (opts.at || 0.3) + (y2 < y1 ? -10 : 20)); t.setAttribute('text-anchor', 'middle'); t.setAttribute('stroke', 'var(--bg, #0b1020)'); t.setAttribute('stroke-width', '5'); t.setAttribute('paint-order', 'stroke'); t.setAttribute('font-weight', '600'); t.setAttribute('fill', 'currentColor'); t.setAttribute('font-size', '13'); t.setAttribute('font-family', 'Fira Code, monospace'); t.textContent = opts.label; g.appendChild(t); }
+    sc._svg.appendChild(g);
+  });
+}
+
+// ===================== Helfer für diese Folien =====================
+const at = (code, s) => code.findIndex(l => l.includes(s));
+const H = (code, ...subs) => setHl(subs.map(s => at(code, s)));
+// Code tauschen + einzelne Wörter markieren: marks = [[zeilenTeil, wort, 'neu'|'weg'], ...]
+function setCode(code, marks) {
+  renderCode(code, []);
+  (marks || []).forEach(([teil, wort, art]) => {
+    const d = $('code-' + at(code, teil)); if (!d) return;
+    const k = d.textContent.indexOf(wort); if (k < 0) return;
+    const w = document.createTreeWalker(d, NodeFilter.SHOW_TEXT), teile = [];
+    let n, pos = 0;
+    while ((n = w.nextNode())) {
+      const von = Math.max(k, pos), bis = Math.min(k + wort.length, pos + n.data.length);
+      if (von < bis) teile.push([n, von - pos, bis - pos]);
+      pos += n.data.length;
+    }
+    teile.forEach(([t, x, y]) => { const r = document.createRange(); r.setStart(t, x); r.setEnd(t, y); r.surroundContents(el('mark', 'm-' + art)); });
+  });
+}
+function tree(nodes) {
+  const t = el('div', 'tree');
+  nodes.forEach(([k, txt, d, id]) => { const l = el('div', 'tl ' + k, esc((d ? '   '.repeat(d - 1) + '└─ ' : '') + txt)); l.id = id; t.appendChild(l); });
+  return t;
+}
+const hot = ids => document.querySelectorAll('.tree .tl').forEach(l => l.classList.toggle('hot', ids.includes(l.id)));
+const legend = () => el('div', 'lbl', '<span style="color:var(--accent)">■ Interface</span> &nbsp; <span style="color:#6ee7b7">■ Klasse</span>');
+function counter(id, label) { const c = el('div', 'pill', `${label}: <b id="${id}">0</b>`); return c; }
+function setCount(id, n) { const e = $(id); if (e) { e.textContent = n; e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); } }
+function arrRow(id, vals, cap) {
+  const w = el('div', 'col'); w.style.gap = '2px';
+  const a = el('div', 'arr');
+  for (let i = 0; i < cap; i++) { const c = el('div', 'cell' + (i < vals.length ? '' : ' dim'), i < vals.length ? vals[i] : ''); c.id = id + '-' + i; a.appendChild(c); }
+  const ix = el('div', 'arr'); for (let i = 0; i < cap; i++) { const d = el('div', 'idx', '[' + i + ']'); d.style.minWidth = '54px'; ix.appendChild(d); }
+  w.appendChild(a); w.appendChild(ix); return w;
+}
+function setArr(id, vals, cap, cls = {}) {
+  for (let i = 0; i < cap; i++) { const c = $(id + '-' + i); if (!c) continue; c.textContent = i < vals.length ? vals[i] : ''; c.className = 'cell' + (i < vals.length ? '' : ' dim') + (cls[i] ? ' ' + cls[i] : ''); }
+}
+// Linked List: Knoten mit Pfeilen
+function llView(id, vals, marks = {}) {
+  const r = el('div', 'row'); r.style.gap = '4px'; r.id = id;
+  r.appendChild(el('div', 'pill', 'head'));
+  vals.forEach((v, i) => {
+    r.appendChild(el('div', 'ar k', '→'));
+    const n = el('div', 'cell' + (marks[i] ? ' ' + marks[i] : ''), v); n.style.borderRadius = '14px'; r.appendChild(n);
+  });
+  r.appendChild(el('div', 'ar k', '→')); r.appendChild(el('div', 'cell null', 'null'));
+  return r;
+}
+function setLL(id, vals, marks = {}) { const o = $(id); if (o) o.replaceWith(llView(id, vals, marks)); }
+// Hash-Buckets
+function bucketsView(id, n, entries, marks = {}) {
+  const g = el('div', 'row'); g.id = id; g.style.alignItems = 'flex-start'; g.style.gap = '8px';
+  for (let b = 0; b < n; b++) {
+    const col = el('div', 'col'); col.style.gap = '4px';
+    col.appendChild(el('div', 'idx', 'Bucket ' + b));
+    const box = el('div', 'bucket' + (marks['b' + b] ? ' ' : '')); box.style.minWidth = '120px'; box.style.minHeight = '70px'; box.style.borderColor = marks['b' + b] === 'hot' ? 'var(--ok)' : marks['b' + b] === 'bad' ? 'var(--bad)' : 'var(--line)';
+    entries.filter(e => e.b === b).forEach(e => box.appendChild(el('div', 'chip' + (marks[e.k] ? ' ' + marks[e.k] : ''), esc(e.k + ' → ' + e.v))));
+    col.appendChild(box); g.appendChild(col);
+  }
+  return g;
+}
+function setBuckets(id, n, entries, marks) { const o = $(id); if (o) o.replaceWith(bucketsView(id, n, entries, marks)); }
+// Wiese für den Hamster
+function wieseView(id, w, h, seeds, ham, marks = {}) {
+  const g = el('div', 'grid'); g.id = id; g.style.gridTemplateColumns = `repeat(${w}, auto)`;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let t = '🟫'; if (seeds.some(s => s[0] === x && s[1] === y)) t = '🌱'; if (ham && ham[0] === x && ham[1] === y) t = '🐹';
+    const c = el('div', 'cell small' + (marks[x + ',' + y] ? ' ' + marks[x + ',' + y] : ''), t); c.title = `(${x}, ${y})`; g.appendChild(c);
+  }
+  return g;
+}
+function setWiese(id, w, h, seeds, ham, marks) { const o = $(id); if (o) o.replaceWith(wieseView(id, w, h, seeds, ham, marks)); }
+const chipRow = (id, items) => { const r = el('div', 'row'); r.id = id; r.style.flexWrap = 'wrap'; r.style.justifyContent = 'center'; items.forEach((t, i) => { const c = el('div', 'chip', esc(t)); c.id = id + '-' + i; r.appendChild(c); }); return r; };
+const markChip = (id, i, cls) => { const c = $(id + '-' + i); if (c) { c.classList.remove('yes', 'no'); if (cls) c.classList.add(cls); } };
+
+// ===================== Code der Folien =====================
+// ===================== Code der Folien =====================
+const uKonsole = C(`
+// Program.cs – „Test“ von Hand
+FakeSensor fake = new FakeSensor();
+Heizung test = new Heizung(fake);
+fake.Wert = 15;
+Console.WriteLine($"15 Grad heizen? {test.SollHeizen()}  (erwartet: True)");
+fake.Wert = 25;
+Console.WriteLine($"25 Grad heizen? {test.SollHeizen()}  (erwartet: False)");
+fake.Wert = 22;
+Console.WriteLine($"22 Grad, Grenze 23, heizen? {test.SollHeizen(23)}  (erwartet: True)");`);
+
+const uProjekt = C(`
+// Terminal – im Ordner der Solution
+dotnet new xunit -o Haussteuerung.Tests
+dotnet sln add Haussteuerung.Tests
+dotnet add Haussteuerung.Tests reference Haussteuerung
+dotnet test
+
+// Haussteuerung.Tests/HeizungTests.cs
+public class HeizungTests
+{
+    [Fact]
+    public void SollHeizen_Kalt_LiefertTrue()
+    {
+        ...
+    }
+}`);
+
+const uAAA = C(`
+public class HeizungTests
+{
+    [Fact]                                          // „das ist ein Test“
+    public void SollHeizen_Kalt_LiefertTrue()       // Methode_Situation_Erwartung
+    {
+        // Arrange: alles vorbereiten
+        FakeSensor fake = new FakeSensor();
+        fake.Wert = 15;
+        Heizung heizung = new Heizung(fake);
+
+        // Act: genau EINE Sache tun
+        bool ergebnis = heizung.SollHeizen();
+
+        // Assert: Erwartung prüfen
+        Assert.True(ergebnis);
+    }
+}`);
+
+const uRot = C(`
+[Fact]
+public void SollHeizen_GenauGrenze_LiefertFalse()
+{
+    FakeSensor fake = new FakeSensor();
+    fake.Wert = 20;
+    Heizung heizung = new Heizung(fake);
+
+    Assert.True(heizung.SollHeizen());     // ❌ 20 < 20 ist false
+}
+
+// so ist es richtig:
+    Assert.False(heizung.SollHeizen());    // ✅`);
+
+const uTheory = C(`
+[Theory]                                    // ein Test – viele Daten
+[InlineData(15, true)]
+[InlineData(25, false)]
+[InlineData(22, false)]
+public void SollHeizen_OhneGrenze(double grad, bool erwartet)
+{
+    FakeSensor fake = new FakeSensor();
+    fake.Wert = grad;
+    Heizung heizung = new Heizung(fake);
+
+    Assert.Equal(erwartet, heizung.SollHeizen());
+}
+
+[Fact]                                      // Default-Parameter: auch MIT Wert testen
+public void SollHeizen_MitGrenze23()
+{
+    FakeSensor fake = new FakeSensor();
+    fake.Wert = 22;
+    Heizung heizung = new Heizung(fake);
+
+    Assert.True(heizung.SollHeizen(23));
+}`);
+
+const uDI = C(`
+// ---- ohne DI: nicht testbar ----
+public class Heizung
+{
+    private Thermometer _sensor = new Thermometer();   // misst immer 21,5
+    ...
+}
+// Wie testen wir 15 Grad? Gar nicht. 😩
+
+// ---- mit DI: testbar ----
+public class Heizung
+{
+    private ISensor _sensor;
+    public Heizung(ISensor sensor) { _sensor = sensor; }
+    ...
+}
+FakeSensor fake = new FakeSensor();
+fake.Wert = 15;                                       // WIR bestimmen den Messwert
+Heizung heizung = new Heizung(fake);`);
+
+// ===================== Folien =====================
+const chapters = ['Warum testen?', 'Das Testprojekt', 'Arrange – Act – Assert', 'Rot und Grün', 'Viele Daten: Theory', 'Testbar durch DI', 'Zusammenfassung'];
+
+const steps = [
+{ ch: 0, title: 'Warum automatisch testen?', code: uKonsole, hl: [],
+  text: `<p>Bisher haben wir „getestet“, indem wir Werte mit <code>Console.WriteLine</code> ausgegeben und <b>selbst</b> mit dem Erwarteten verglichen haben.</p>
+<p>Das geht bei drei Zeilen. Bei 300 Zeilen, nach jeder Änderung, übersehen wir Fehler. Außerdem steht der Test-Code im Hauptprogramm, wo er nicht hingehört.</p>
+<p>Ein <b>Unit Test</b> ist eine Methode, die <b>eine kleine Einheit</b> (meist eine Methode) prüft. Der <b>Computer</b> vergleicht Ergebnis und Erwartung – und meldet nur, was nicht passt.</p>`,
+  render(st) {
+    const k = konsole('k');
+    const ok = hid(el('div', 'okbox', '✅ 3 Tests bestanden · ❌ 0 fehlgeschlagen<br><small>der Computer vergleicht, nicht wir</small>')); ok.id = 'ok';
+    st.appendChild(wrap('col', [lab('Konsole'), k, ok, infoBox()]));
+    const code = steps[cur].code;
+    return seq([
+      () => { H(code, '15 Grad heizen?'); print('k', '15 Grad heizen? True  (erwartet: True)'); say('Wir lesen: True = True? Passt.'); },
+      () => { H(code, '25 Grad heizen?', '22 Grad, Grenze 23'); print('k', '25 Grad heizen? False  (erwartet: False)'); print('k', '22 Grad, Grenze 23, heizen? True  (erwartet: True)'); say('Jede Zeile müssen <b>wir</b> lesen und vergleichen – nach <b>jeder</b> Änderung wieder.'); },
+      () => { show_('ok'); say('Ein Testframework (<b>xUnit</b>) führt alle Tests aus und vergleicht selbst. Wir sehen nur grün oder rot.'); },
+    ]);
+  } },
+
+{ ch: 1, title: 'Das Testprojekt', code: uProjekt, hl: [],
+  text: `<p>Tests liegen in einem <b>eigenen Projekt</b> neben dem Programm. So kommt kein Test-Code ins fertige Programm.</p>
+<p>1. <code>dotnet new xunit</code> legt ein Testprojekt an (in Rider/VS: <i>New Project → xUnit Test Project</i>).<br>
+2. <code>dotnet sln add</code> nimmt es in die Solution auf.<br>
+3. <code>reference</code>: Das Testprojekt darf die Klassen aus <code>Haussteuerung</code> verwenden.<br>
+4. <code>dotnet test</code> führt alle Tests aus (oder der Test-Explorer in der IDE).</p>
+<p>Eine Testklasse heißt wie die getestete Klasse + <code>Tests</code>. Jede Methode mit <code>[Fact]</code> ist ein Test.</p>`,
+  render(st) {
+    const mk = (id, t, cls) => { const p = el('div', cls || 'pill', t); p.id = id; return p; };
+    const app = mk('app', '📦 Haussteuerung<br><small>Heizung.cs · ISensor.cs · Program.cs</small>');
+    const tst = hid(mk('tst', '🧪 Haussteuerung.Tests<br><small>HeizungTests.cs</small>', 'pill hat'));
+    const row = wrap('row', [app, tst]); row.style.gap = '60px';
+    const pfeil = hid(el('div', 'ar ok', '← reference: Tests kennen die Klassen')); pfeil.id = 'ref';
+    const k = konsole('k');
+    st.appendChild(wrap('col', [lab('📁 Solution'), row, pfeil, k, infoBox()]));
+    const code = steps[cur].code;
+    return seq([
+      () => { H(code, 'dotnet new xunit'); show_('tst'); say('Ein eigenes Projekt nur für Tests.'); },
+      () => { H(code, 'dotnet sln add'); say('Es gehört zur selben Solution.'); },
+      () => { H(code, 'dotnet add Haussteuerung.Tests reference'); show_('ref'); say('Jetzt darf der Test <code>new Heizung(…)</code> schreiben.'); },
+      () => { H(code, 'public class HeizungTests', '[Fact]'); say('<code>[Fact]</code> ist ein <b>Attribut</b>: „Diese Methode ist ein Test.“ Das Framework findet sie selbst.'); },
+      () => { H(code, 'dotnet test'); print('k', 'Passed!  - Failed: 0, Passed: 1, Total: 1'); say('Wir rufen den Test nie selbst auf – <b>xUnit ruft ihn</b>. Das ist wieder Inversion of Control.'); },
+    ]);
+  } },
+
+{ ch: 2, title: 'Arrange – Act – Assert', code: uAAA, hl: [],
+  text: `<p>Jeder Test hat drei Teile:</p>
+<p><b>Arrange</b> (vorbereiten): Objekte anlegen, Werte setzen.<br>
+<b>Act</b> (ausführen): <b>genau eine</b> Methode aufrufen, die wir prüfen wollen.<br>
+<b>Assert</b> (prüfen): Ist das Ergebnis so, wie wir es erwarten?</p>
+<p>Der Name sagt, was geprüft wird: <code>Methode_Situation_Erwartung</code>. Schlägt ein Test fehl, wissen wir schon am Namen, was kaputt ist.</p>`,
+  render(st) {
+    const box = (id, t, farbe) => { const b = el('div', 'pill', t); b.id = id; b.style.opacity = '.25'; b.style.transition = 'opacity .4s'; b.style.borderColor = farbe; b.style.minWidth = '170px'; b.style.textAlign = 'center'; return b; };
+    const row = wrap('row', [box('ar', '1 · Arrange<br><small id="ar-v">–</small>', 'var(--accent)'), box('ac', '2 · Act<br><small id="ac-v">–</small>', 'var(--x)'), box('as', '3 · Assert<br><small id="as-v">–</small>', 'var(--ok)')]); row.style.gap = '24px';
+    const erg = hid(el('div', 'okbox', '✅ SollHeizen_Kalt_LiefertTrue')); erg.id = 'erg';
+    st.appendChild(wrap('col', [row, erg, infoBox()]));
+    const code = steps[cur].code;
+    const an = id => { $(id).style.opacity = '1'; };
+    return seq([
+      () => { H(code, '[Fact]', 'public void SollHeizen_Kalt_LiefertTrue()'); say('Name: <b>SollHeizen</b> · bei <b>Kälte</b> · liefert <b>True</b>.'); },
+      () => { H(code, '// Arrange', 'FakeSensor fake = new FakeSensor();', 'fake.Wert = 15;', 'Heizung heizung = new Heizung(fake);'); an('ar'); setV('ar-v', 'fake = 15 °C<br>heizung(fake)'); say('Wir bauen die Situation: Es hat 15 °C.'); },
+      () => { H(code, '// Act', 'bool ergebnis = heizung.SollHeizen();'); an('ac'); setV('ac-v', 'ergebnis = True'); say('Genau <b>ein</b> Aufruf – das ist die Einheit, die wir testen.'); },
+      () => { H(code, '// Assert', 'Assert.True(ergebnis);'); an('as'); setV('as-v', 'True? ✅'); show_('erg'); say('<code>Assert.True</code> prüft. Stimmt es nicht, schlägt der Test fehl (rot).'); },
+    ]);
+  } },
+
+{ ch: 3, title: 'Rot und Grün: ein Test schlägt fehl', code: uRot, hl: [],
+  text: `<p>Ein Test ist <b>grün</b> (bestanden) oder <b>rot</b> (fehlgeschlagen). Bei Rot zeigt xUnit, was erwartet wurde und was herauskam.</p>
+<p>Bei Rot gibt es <b>zwei</b> Möglichkeiten: Der <b>Code</b> ist falsch – oder die <b>Erwartung</b> im Test. Hier ist es die Erwartung: Bei genau 20 °C heizt die Heizung nicht, denn <code>20 &lt; 20</code> ist <code>false</code>.</p>
+<p>Gerade die <b>Grenzen</b> (genau 20) sind spannend – dort passieren die meisten Fehler.</p>`,
+  render(st) {
+    const k = konsole('k');
+    const box = hid(el('div', 'errbox', '')); box.id = 'box';
+    st.appendChild(wrap('col', [lab('dotnet test'), k, box, infoBox()]));
+    const code = steps[cur].code;
+    return seq([
+      () => { H(code, 'fake.Wert = 20;'); say('Ein Grenzfall: genau 20 °C.'); },
+      () => { H(code, 'Assert.True(heizung.SollHeizen());'); print('k', 'HeizungTests.SollHeizen_GenauGrenze_LiefertFalse [FAIL]'); print('k', 'Assert.True() Failure'); print('k', 'Expected: True'); print('k', 'Actual:   False'); show_('box'); $('box').textContent = '❌ Failed: 1, Passed: 6, Total: 7'; shake('box'); say('Rot! Erwartet war <b>True</b>, herausgekommen ist <b>False</b>.'); },
+      () => { H(code, 'Assert.False(heizung.SollHeizen());    // ✅'); $('box').className = 'okbox pop'; $('box').textContent = '✅ Failed: 0, Passed: 7, Total: 7'; say('Der Name sagt schon „LiefertFalse“ – die Erwartung war falsch. Mit <code>Assert.False</code> ist alles grün.'); },
+    ]);
+  } },
+
+{ ch: 4, title: '[Theory]: ein Test, viele Daten', code: uTheory, hl: [],
+  text: `<p>Dreimal fast derselbe Test? Mit <code>[Theory]</code> schreiben wir ihn <b>einmal</b>. Jede Zeile <code>[InlineData(…)]</code> liefert die Parameter für einen Durchlauf.</p>
+<p><code>Assert.Equal(erwartet, tatsaechlich)</code>: zuerst die Erwartung, dann das Ergebnis.</p>
+<p><b>Default-Parameter:</b> <code>SollHeizen(double grenze = 20)</code> testen wir <b>einmal ohne</b> und <b>einmal mit</b> Wert. Sonst wissen wir nicht, ob die Grenze überhaupt verwendet wird.</p>`,
+  render(st) {
+    const t = el('table', 't', '<tr><th>grad</th><th>erwartet</th><th>SollHeizen()</th><th></th></tr>' +
+      [[15, 'True'], [25, 'False'], [22, 'False']].map((r, i) => `<tr id="r${i}" style="opacity:.25"><td>${r[0]}</td><td>${r[1]}</td><td>${r[1]}</td><td>✅</td></tr>`).join('') +
+      '<tr id="r3" style="opacity:.25"><td>22, Grenze 23</td><td>True</td><td>True</td><td>✅</td></tr>');
+    st.appendChild(wrap('col', [t, infoBox()]));
+    const code = steps[cur].code;
+    const an = i => { $('r' + i).style.opacity = '1'; $('r' + i).classList.add('pop'); };
+    return seq([
+      () => { H(code, '[Theory]', 'public void SollHeizen_OhneGrenze(double grad, bool erwartet)'); say('Der Test hat <b>Parameter</b>.'); },
+      () => { H(code, '[InlineData(15, true)]'); an(0); say('Durchlauf 1: grad = 15, erwartet = true.'); },
+      () => { H(code, '[InlineData(25, false)]', '[InlineData(22, false)]'); an(1); an(2); say('Jede Zeile ist ein eigener Test im Test-Explorer.'); },
+      () => { H(code, 'Assert.Equal(erwartet, heizung.SollHeizen());'); say('<code>Assert.Equal</code>: erst <b>erwartet</b>, dann <b>tatsächlich</b>.'); },
+      () => { H(code, 'public void SollHeizen_MitGrenze23()', 'Assert.True(heizung.SollHeizen(23));'); an(3); say('Und einmal <b>mit</b> Wert für den Default-Parameter.'); },
+    ]);
+  } },
+
+{ ch: 5, title: 'Testbar durch Dependency Injection', code: uDI, hl: [],
+  text: `<p>Ohne DI erzeugt die Heizung ihr <code>Thermometer</code> selbst. Es misst <b>immer</b> 21,5 °C – wir können nie prüfen, was bei 15 °C passiert.</p>
+<p>Mit DI geben wir einen <b>FakeSensor</b> hinein und bestimmen den Messwert selbst. Darum gehören <b>gegen ein Interface programmieren</b>, <b>DI</b> und <b>Unit Tests</b> zusammen: Erst die Abhängigkeit von außen macht eine Klasse testbar.</p>`,
+  render(st) {
+    const a = el('div', 'errbox', '❌ ohne DI: Heizung → new Thermometer() → immer 21,5 °C'); a.id = 'a'; a.style.opacity = '.25';
+    const b = el('div', 'okbox', '✅ mit DI: Test → new Heizung(fake) → fake.Wert = 15, 25, 20 …'); b.id = 'b'; b.style.opacity = '.25';
+    st.appendChild(wrap('col', [a, b, infoBox()]));
+    const code = steps[cur].code;
+    return seq([
+      () => { H(code, 'private Thermometer _sensor = new Thermometer();', '// Wie testen wir 15 Grad?'); $('a').style.opacity = '1'; say('Fest eingebaut – kein Test für kalte Tage möglich.'); },
+      () => { H(code, 'public Heizung(ISensor sensor)', 'fake.Wert = 15;', 'Heizung heizung = new Heizung(fake);'); $('b').style.opacity = '1'; say('Der Test steckt einen Fake hinein und kontrolliert jede Situation.'); },
+    ]);
+  } },
+
+{ ch: 6, title: 'Zusammenfassung', code: C(`
+[Fact]                                   // ein Test
+public void Methode_Situation_Erwartung()
+{
+    // Arrange   vorbereiten
+    // Act       genau EIN Aufruf
+    // Assert    Assert.Equal(erwartet, tatsaechlich);
+}
+[Theory] [InlineData(15, true)]          // ein Test, viele Daten`), hl: [],
+  text: `<p><b>Merksätze:</b></p>
+<p>1. Ein <b>Unit Test</b> prüft eine kleine Einheit automatisch. Der Computer vergleicht – nicht wir.<br>
+2. Tests liegen in einem <b>eigenen Projekt</b> mit <code>reference</code> auf das Programm.<br>
+3. Aufbau: <b>Arrange – Act – Assert</b>. Name: <code>Methode_Situation_Erwartung</code>.<br>
+4. <b>Rot</b>: Code oder Erwartung ist falsch. Grenzfälle immer testen.<br>
+5. <code>[Theory]</code> + <code>[InlineData]</code> für viele Daten. Default-Parameter mit und ohne Wert testen.<br>
+6. Erst <b>DI</b> macht eine Klasse testbar: Wir geben einen <b>Fake</b> hinein.</p>`,
+  render(st) {
+    st.appendChild(el('table', 't pop', `<tr><th>Assert</th><th>prüft</th></tr>
+<tr><td><code>Assert.Equal(erwartet, tatsaechlich)</code></td><td>gleicher Wert</td></tr>
+<tr><td><code>Assert.True(x)</code> / <code>Assert.False(x)</code></td><td>Bedingung</td></tr>
+<tr><td><code>Assert.Null(x)</code> / <code>Assert.NotNull(x)</code></td><td>null oder nicht</td></tr>
+<tr><td><code>Assert.Contains(x, liste)</code></td><td>ist in der Liste</td></tr>`));
+  } },
+];
+
+// ===================== Navigation =====================
+let cur = 0, ctrl = null;
+function buildTabs() {
+  chapters.forEach((c, i) => {
+    const b = el('button', '', (i + 1) + '. ' + c);
+    b.onclick = () => show(steps.findIndex(s => s.ch === i));
+    $('tabs').appendChild(b);
+  });
+}
+function show(i) {
+  clearTimers();
+  cur = Math.max(0, Math.min(steps.length - 1, i));
+  const s = steps[cur];
+  document.querySelectorAll('#tabs button').forEach((b, k) => b.classList.toggle('active', k === s.ch));
+  $('title').textContent = s.title;
+  $('counter').textContent = `Schritt ${cur + 1} / ${steps.length}`;
+  $('text').innerHTML = s.text;
+  renderCode(s.code, s.hl);
+  if (s.split) splitCode(s.code, s.split);
+  const st = $('stage'); st.innerHTML = ''; st.style.flexDirection = ''; st.style.gap = '';
+  ctrl = s.render(st) || null;
+  $('autoBtn').disabled = !(ctrl && ctrl.auto);
+}
+function go(d) { if (d > 0 && ctrl && ctrl.next && ctrl.next()) return; show(cur + d); }
+function runAuto() { if (ctrl && ctrl.auto) { $('autoBtn').disabled = true; ctrl.auto(); } }
+function replay() { show(cur); }
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); go(1); }
+  if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(-1); }
+  if (e.key === 'r' || e.key === 'R') replay();
+  if (e.key === 'p' || e.key === 'P') togglePresenter();
+  if (e.key === '1' || e.key === '2' || e.key === '3') setView(Number(e.key) - 1);
+});
+// ===================== Trennlinien mit der Maus verschieben =====================
+function dragger(handle, onMove) {
+  handle.addEventListener('pointerdown', e => {
+    e.preventDefault(); handle.setPointerCapture(e.pointerId); handle.classList.add('drag'); document.body.classList.add('dragging');
+    const mv = ev => onMove(ev);
+    const up = () => { handle.removeEventListener('pointermove', mv); handle.removeEventListener('pointerup', up); handle.classList.remove('drag'); document.body.classList.remove('dragging'); redrawAll(); };
+    handle.addEventListener('pointermove', mv); handle.addEventListener('pointerup', up);
+  });
+}
+dragger($('sv'), e => {
+  const r = $('content').getBoundingClientRect();
+  const pct = Math.max(15, Math.min(75, (e.clientX - r.left) / r.width * 100));
+  $('left').style.width = pct + '%'; $('right').style.width = 'auto'; $('right').style.flex = '1';
+  redrawAll();
+});
+dragger($('sh'), e => {
+  const r = $('right').getBoundingClientRect();
+  const y = Math.max(80, Math.min(r.height - 60, e.clientY - r.top));
+  $('stage').parentElement.style.flex = String(y); $('text').parentElement.style.flex = String(r.height - y);
+  redrawAll();
+});
+function redrawAll() { document.querySelectorAll('.scene').forEach(redraw); }
+// ===================== Presenter-Modus und Ansicht =====================
+let presenter = false, view = 0;   // 0 = Code + Animation, 1 = nur Animation, 2 = nur Code
+function applyLayout() {
+  const L = $('left'), R = $('right'), sp = $('stage').parentElement, tp = $('text').parentElement;
+  if (presenter) { L.style.width = '30%'; R.style.width = '70%'; R.style.flex = 'none'; sp.style.flex = '1'; }
+  else { L.style.width = '40%'; R.style.width = '60%'; R.style.flex = ''; sp.style.flex = '1.9'; tp.style.flex = '1'; }
+  tp.style.display = presenter ? 'none' : ''; $('sh').style.display = presenter ? 'none' : '';
+  L.style.display = view === 1 ? 'none' : ''; $('sv').style.display = view === 0 ? '' : 'none'; R.style.display = view === 2 ? 'none' : '';
+  if (view === 1) { R.style.width = '100%'; R.style.flex = '1'; }
+  if (view === 2) { L.style.width = '100%'; }
+  $('presBtn').classList.toggle('on', presenter); [0, 1, 2].forEach(k => $('vb' + k).classList.toggle('on', view === k));
+  setTimeout(redrawAll, 50);
+}
+function togglePresenter() { presenter = !presenter; applyLayout(); }
+function setView(v) { view = v; applyLayout(); }
+window.addEventListener('resize', redrawAll);
+
+buildTabs();
+show(0);
+applyLayout();
+</script>
+</body>
+</html>

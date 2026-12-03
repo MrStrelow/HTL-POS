@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dependency Injection</title>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Keine Ligaturen: == und != sollen als zwei Zeichen erkennbar sein, nicht zusammengestaucht */
+  * { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+
+  :root {
+    --bg: #020617; --panel: #0f172a; --panel2: #1e293b; --line: #334155;
+    --text: #f8fafc; --muted: #94a3b8; --accent: #38bdf8; --x: #f59e0b; --y: #a855f7;
+    --ok: #10b981; --bad: #ef4444; --kw: #c084fc; --str: #fbbf24; --num: #34d399; --com: #64748b;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); display: flex; flex-direction: column; overflow: hidden; }
+  .mono { font-family: 'Fira Code', monospace; }
+  header { background: var(--panel); border-bottom: 1px solid var(--line); padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+  header h1 { margin: 0; font-size: 19px; color: var(--accent); }
+  header p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+  #tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+  #tabs button { background: var(--panel2); color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 700; cursor: pointer; }
+  #tabs button.active { background: #0284c7; color: #fff; border-color: var(--accent); }
+  main { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 12px 16px; overflow: hidden; min-height: 0; }
+  #titlebar { display: flex; align-items: baseline; gap: 12px; }
+  #title { font-size: 22px; font-weight: 700; margin: 0; }
+  #counter { color: var(--muted); font-size: 13px; }
+  #content { flex: 1; min-height: 0; display: flex; gap: 12px; }
+  .pane { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; min-height: 0; }
+  .panehead { background: #020617; border-bottom: 1px solid var(--line); padding: 6px 14px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  #left { width: 40%; }
+  #right { width: 60%; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+  #codebox { flex: 1; overflow: auto; padding: 10px 0; font-size: 14px; line-height: 1.65; }
+  #stage { flex: 1.9; min-height: 0; background: radial-gradient(circle at center, #0b1430 0%, #020617 75%); display: flex; position: relative; overflow: auto; padding: 16px; }
+  #stage > * { margin: auto; }
+  #text { flex: 1; min-height: 0; overflow: auto; padding: 10px 16px; font-size: 15px; line-height: 1.55; }
+  #text p { margin: 6px 0; }
+  #text code { font-family: 'Fira Code', monospace; background: var(--panel2); padding: 1px 5px; border-radius: 4px; font-size: 13px; }
+  .cl { padding: 0 14px; border-left: 4px solid transparent; white-space: pre; }
+  mark.m-neu { background: rgba(250,204,21,.35); color: inherit; border-radius: 3px; outline: 1px solid #facc15; }
+  mark.m-weg { background: rgba(248,113,113,.25); color: inherit; text-decoration: line-through 2px #f87171; border-radius: 3px; }
+  .splitgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 0; font-size: 12px; }
+  .splitcol { overflow-x: auto; min-width: 0; }
+  .splitgrid .splitcol + .splitcol { border-left: 1px dashed rgba(148,163,184,.4); }
+  .splitrest { font-size: 12px; border-top: 1px dashed rgba(148,163,184,.4); margin-top: 6px; padding-top: 6px; }
+  .cl.hl { background: rgba(56,189,248,.18); border-left-color: var(--accent); }
+  .tk-kw { color: var(--kw); } .tk-str { color: var(--str); } .tk-num { color: var(--num); } .tk-com { color: var(--com); font-style: italic; } .tk-ty { color: #38bdf8; } .tk-tp { color: var(--x); font-weight: 600; }
+  nav { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; }
+  nav button { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 7px 18px; font-size: 15px; cursor: pointer; }
+  nav button:hover { border-color: var(--accent); }
+  nav button:disabled { opacity: .35; cursor: default; }
+  nav button#autoBtn:not(:disabled) { border-color: var(--ok); color: var(--ok); }
+  nav button.on { border-color: var(--accent); color: var(--accent); background: rgba(56,189,248,.15); }
+  nav span { color: var(--muted); font-size: 12px; }
+  .split-v { flex: none; width: 8px; margin: 0 -6px; cursor: col-resize; border-radius: 4px; position: relative; z-index: 2; }
+  .split-h { flex: none; height: 8px; margin: -6px 0; cursor: row-resize; border-radius: 4px; position: relative; z-index: 2; }
+  .split-v:hover, .split-h:hover, .split-v.drag, .split-h.drag { background: var(--accent); }
+  body.dragging { user-select: none; }
+
+  /* ---- Bausteine ---- */
+  .col { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  .row { display: flex; align-items: center; justify-content: center; gap: 18px; flex-wrap: wrap; }
+  .row.top { align-items: flex-start; }
+  .lbl { color: var(--muted); font-size: 13px; }
+  .scene { position: relative; }
+  .ov { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 5; }
+  .vb { display: flex; flex-direction: column; align-items: center; gap: 2px; background: var(--panel); border: 2px solid var(--y); border-radius: 8px; padding: 6px 12px; min-width: 84px; }
+  .vb .vn { color: var(--y); font-size: 13px; } .vb .vv { font-size: 20px; border-radius: 4px; padding: 0 4px; }
+  .vb.ref { border-style: dashed; }
+  .flash { animation: flash 1s ease; } @keyframes flash { 0% { background: rgba(245,158,11,.8); } 100% { background: transparent; } }
+  .obj { background: var(--panel2); border: 2px solid var(--ok); border-radius: 10px; min-width: 200px; overflow: hidden; }
+  .objhead { background: rgba(16,185,129,.18); padding: 6px 12px; font-weight: 600; text-align: center; }
+  .frow { display: flex; gap: 8px; padding: 3px 12px; font-size: 14px; }
+  .frow .fn { color: var(--x); min-width: 70px; } .frow .eq { color: var(--muted); }
+  .fv { border-radius: 4px; padding: 0 4px; }
+  .msec { border-top: 1px solid var(--line); padding: 3px 0; }
+  .mrow { padding: 2px 10px; font-size: 13px; color: var(--ok); border-radius: 4px; }
+  .mrow.mblink { animation: mblink .9s ease; } @keyframes mblink { 0%, 60% { background: rgba(16,185,129,.55); color: #fff; } 100% { background: transparent; } }
+  .tpc { font-family: 'Fira Code', monospace; background: rgba(245,158,11,.12); border: 2px solid var(--x); color: var(--x); border-radius: 8px; padding: 4px 12px; font-size: 16px; font-weight: 600; }
+  .tpc.b { border-color: var(--y); color: var(--y); background: rgba(168,85,247,.12); }
+  .badge { padding: 6px 14px; border-radius: 999px; font-weight: 700; font-size: 14px; }
+  .badge.rt { background: rgba(239,68,68,.15); color: #fca5a5; border: 1px solid var(--bad); }
+  .badge.ct { background: rgba(16,185,129,.15); color: #6ee7b7; border: 1px solid var(--ok); }
+  .errbox { border: 2px solid var(--bad); background: rgba(239,68,68,.12); color: #fca5a5; border-radius: 8px; padding: 8px 12px; font-family: 'Fira Code', monospace; font-size: 14px; max-width: 520px; }
+  .okbox { border: 2px solid var(--ok); background: rgba(16,185,129,.12); color: #a7f3d0; border-radius: 8px; padding: 8px 12px; font-family: 'Fira Code', monospace; font-size: 14px; max-width: 520px; }
+  .card { background: var(--panel2); border: 2px solid var(--accent); border-radius: 10px; padding: 8px 14px; font-family: 'Fira Code', monospace; font-size: 14px; }
+  .card.gen { border-color: var(--x); }
+  .card.ghost { border-style: dashed; opacity: .55; }
+  .arr { display: flex; gap: 4px; }
+  .cell { min-width: 54px; height: 50px; padding: 0 6px; border: 2px solid var(--line); border-radius: 8px; background: var(--panel); display: flex; align-items: center; justify-content: center; font-size: 22px; font-family: 'Fira Code', monospace; transition: all .4s; }
+  .cell.hot { border-color: var(--ok); background: rgba(16,185,129,.25); }
+  .cell.dim { opacity: .35; }
+  .cell.bad { border-color: var(--bad); background: rgba(239,68,68,.25); }
+  .cell.a { border-color: var(--x); } .cell.b { border-color: var(--y); }
+  .idx { font-family: 'Fira Code', monospace; font-size: 11px; color: var(--muted); text-align: center; }
+  .console { background: #000; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; min-height: 54px; min-width: 200px; font-size: 14px; color: #d1fae5; font-family: 'Fira Code', monospace; }
+  .frame { border: 2px dashed var(--accent); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .frame .fh { font-family: 'Fira Code', monospace; font-size: 13px; color: var(--accent); }
+  .chip { font-family: 'Fira Code', monospace; font-size: 15px; padding: 4px 10px; border-radius: 6px; background: var(--panel2); border: 1px solid var(--line); transition: all .5s; }
+  .chip.no { opacity: .35; text-decoration: line-through; border-color: var(--bad); color: #fca5a5; }
+  .chip.yes { border-color: var(--ok); color: #6ee7b7; }
+  .hier { display: grid; grid-template-columns: auto 80px auto; align-items: center; gap: 10px 6px; }
+  .hier .ar { text-align: center; font-size: 26px; font-weight: 700; }
+  .ar.ok { color: var(--ok); } .ar.bad { color: var(--bad); } .ar.k { color: var(--accent); }
+  table.t { border-collapse: collapse; font-size: 14px; max-width: 100%; }
+  table.t th, table.t td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+  table.t th { color: var(--muted); font-weight: 600; font-size: 12px; background: #020617; }
+  table.t td code { font-family: 'Fira Code', monospace; font-size: 13px; color: var(--accent); }
+  .pop { animation: pop .45s cubic-bezier(.2,.8,.3,1.3) both; }
+  @keyframes pop { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: scale(1); } }
+  .shake { animation: shake .5s ease; } @keyframes shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+  .hidden { visibility: hidden; }
+  .tree { font-family: 'Fira Code', monospace; font-size: 13px; line-height: 1.75; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; }
+  .tree .tl { white-space: pre; border-radius: 4px; padding: 0 6px; transition: all .4s; }
+  .tree .tl.i { color: var(--accent); } .tree .tl.c { color: #6ee7b7; } .tree .tl.h { color: var(--muted); font-size: 11px; letter-spacing: .08em; }
+  .tree .tl.hot { background: rgba(245,158,11,.3); color: #fff; }
+  /* ---- L03: Listen und Dictionaries ---- */
+  .grid { display: grid; gap: 4px; }
+  .cell.small { min-width: 42px; width: 42px; height: 42px; font-size: 20px; }
+  .cell.null { min-width: 54px; font-size: 13px; color: var(--com); }
+  .cell.colhot { border-color: var(--x); background: rgba(245,158,11,.2); }
+  .bucket { border: 2px dashed var(--line); border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 6px; align-items: center; transition: border-color .4s; }
+  .bucket .bh { font-weight: 700; font-size: 14px; color: var(--accent); }
+  .pill { font-family: 'Fira Code', monospace; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; font-size: 15px; }
+  .pill b { color: var(--x); }
+  .story { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; font-size: 16px; line-height: 1.5; max-width: 640px; min-height: 52px; }
+  .tree { font-size: 14px; }
+  .cls { background: var(--panel2); border: 2px solid var(--accent); border-radius: 10px; min-width: 220px; overflow: hidden; }
+  .clshead { background: rgba(56,189,248,.2); padding: 8px 12px; font-weight: 700; text-align: center; font-size: 16px; font-family: 'Fira Code', monospace; }
+  .clssec { border-top: 1px solid var(--line); padding: 6px 12px; font-size: 14px; line-height: 1.6; font-family: 'Fira Code', monospace; }
+  .pill.hat { border-color: var(--x); color: var(--x); text-align: center; }
+  .pill.konstr { border-color: var(--accent); color: var(--accent); text-align: center; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>🔌 Gegen ein Interface, Dependency Injection und IoC</h1>
+    <p>Weiter: Pfeiltasten ← → oder Leertaste · gegen ein Interface programmieren, Dependency Injection, Inversion of Control, IoC durch Rückruf (Zeitschaltuhr)</p>
+  </div>
+  <div id="tabs"></div>
+</header>
+<main>
+  <div id="titlebar"><h2 id="title"></h2><span id="counter"></span></div>
+  <div id="content">
+    <section id="left" class="pane"><div class="panehead">📄 Code</div><div id="codebox" class="mono"></div></section>
+    <div class="split-v" id="sv" title="ziehen: Breite von Code / Animation"></div>
+    <div id="right">
+      <section class="pane" style="flex:1.9"><div class="panehead">🎬 Animation</div><div id="stage"></div></section>
+      <div class="split-h" id="sh" title="ziehen: Höhe von Animation / Erklärung"></div>
+      <section class="pane" style="flex:1"><div class="panehead">💡 Erklärung</div><div id="text"></div></section>
+    </div>
+  </div>
+  <nav>
+    <button onclick="go(-1)">◀ zurück</button>
+    <button onclick="replay()">↻ nochmal</button>
+    <button onclick="go(1)">weiter ▶</button>
+    <button id="autoBtn" onclick="runAuto()" disabled>⏩ automatisch</button>
+    <button id="presBtn" onclick="togglePresenter()" title="Taste P">🎤 Presenter</button>
+    <button class="vbtn" id="vb0" onclick="setView(0)" title="Taste 1">📄🎬 Code + Animation</button>
+    <button class="vbtn" id="vb1" onclick="setView(1)" title="Taste 2">🎬 nur Animation</button>
+    <button class="vbtn" id="vb2" onclick="setView(2)" title="Taste 3">📄 nur Code</button>
+    <span>R = nochmal · P = Presenter · 1/2/3 = Ansicht</span>
+  </nav>
+</main>
+
+<script>
+// ===================== kleine Helfer =====================
+const $ = (id) => document.getElementById(id);
+const SVGNS = 'http://www.w3.org/2000/svg';
+let timers = [];
+function clearTimers() { timers.forEach(t => { clearTimeout(t); clearInterval(t); }); timers = []; }
+function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; }
+const C = s => s.replace(/^\n/, '').replace(/\n$/, '').split('\n');
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+function highlight(line) {
+  const re = /(\/\/.*$)|("(?:[^"\\]|\\.)*"|'.')|(\b(?:new|foreach|for|in|out|ref|while|if|else|return|int|string|double|bool|char|void|object|class|interface|abstract|override|public|private|where|struct|var|null|true|false|get|set|init|field|value)\b)|(\b(?:T|TA|TB|TName|TPunkte)\b)|(\b(?:Console|Form|Kreis|Quadrat|Stapel|ObjektStapel|Rangliste|Tier|Hund|Katze|List|IEnumerable|IEnumerator|IComparer|IComparable|NachAlter|IQuelle|IAblage|IFalsch|HundeZucht|TierHeim|Hamster|IHatName|Roboter|IList|ICollection|Array|Dictionary|IDictionary|IReadOnlyDictionary|IReadOnlyCollection|KeyValuePair|LinkedList|Queue|Stack|HashSet|ISet|SortedSet|SortedDictionary|Seedling|Wiese|Feld|Pos|Math|FeldK|FeldE|FeldR|FeldM|MacAdresse|Geraet|HashCode|ISensor|Thermometer|Rauchmelder|FakeSensor|Alarmanlage|Logdatei|StreamWriter|IDisposable|IComparer|IComparable|NachName|Fahrzeug|EAuto|IAufladbar|IVernetzt|ServiceCollection|InvalidOperationException)\b)|(\b\d+(?:\.\d+)?\b)/g;
+  let out = '', last = 0, m;
+  while ((m = re.exec(line)) !== null) {
+    out += esc(line.slice(last, m.index));
+    const cls = m[1] ? 'tk-com' : m[2] ? 'tk-str' : m[3] ? 'tk-kw' : m[4] ? 'tk-tp' : m[5] ? 'tk-ty' : 'tk-num';
+    out += `<span class="${cls}">${esc(m[0])}</span>`;
+    last = re.lastIndex;
+  }
+  return out + esc(line.slice(last));
+}
+function renderCode(lines, hl) {
+  const box = $('codebox'); box.innerHTML = '';
+  (lines || []).forEach((l, i) => {
+    const d = el('div', 'cl' + ((hl || []).includes(i) ? ' hl' : ''), highlight(l) || ' ');
+    d.id = 'code-' + i; box.appendChild(d);
+  });
+}
+// Code in zwei Spalten (links/rechts) + Rest darunter
+function splitCode(lines, [rechts, unten]) {
+  const box = $('codebox'), r = at(lines, rechts), u = at(lines, unten);
+  const kids = [...box.children];
+  const sp = (a, b) => { const d = el('div', 'splitcol'); kids.slice(a, b).forEach(k => d.appendChild(k)); return d; };
+  const grid = el('div', 'splitgrid'); grid.appendChild(sp(0, r)); grid.appendChild(sp(r, u < 0 ? kids.length : u));
+  box.innerHTML = ''; box.appendChild(grid);
+  if (u >= 0) { const rest = sp(u, kids.length); rest.classList.add('splitrest'); box.appendChild(rest); }
+}
+function setHl(hl) {
+  document.querySelectorAll('.cl').forEach((d, i) => d.classList.toggle('hl', hl.includes(i)));
+  const f = $('code-' + hl[0]); if (f) f.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+function vbox(id, name, val, cls) {
+  const v = el('div', 'vb mono ' + (cls || '')); v.id = id;
+  v.innerHTML = `<span class="vn">${name}</span><span class="vv" id="${id}-v">${val}</span>`;
+  return v;
+}
+function setV(id, val) { const e = $(id + '-v') || $(id); if (!e) return; e.innerHTML = val; e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); }
+function objCard(id, head, fields, methods) {
+  const c = el('div', 'obj'); c.id = id;
+  c.appendChild(el('div', 'objhead mono', head));
+  fields.forEach(([f, v]) => c.appendChild(el('div', 'frow mono', `<span class="fn">${f}</span><span class="eq">=</span><span class="fv" id="${id}-${f}">${v}</span>`)));
+  if (methods) {
+    const sec = el('div', 'msec');
+    methods.forEach(m => { const r = el('div', 'mrow mono', '+ ' + m); r.id = id + '-m-' + m.split('(')[0]; sec.appendChild(r); });
+    c.appendChild(sec);
+  }
+  return c;
+}
+function setF(id, f, v) { setV(id + '-' + f, v); }
+function blinkM(id, m) { const e = $(id + '-m-' + m); if (!e) return; e.classList.remove('mblink'); void e.offsetWidth; e.classList.add('mblink'); }
+function cells(id, vals, labels) {
+  const w = el('div', 'col'); w.style.gap = '2px';
+  const a = el('div', 'arr');
+  vals.forEach((v, i) => { const c = el('div', 'cell', v); c.id = id + '-' + i; a.appendChild(c); });
+  w.appendChild(a);
+  if (labels !== false) { const ix = el('div', 'arr'); vals.forEach((_, i) => { const d = el('div', 'idx', '[' + i + ']'); d.style.minWidth = '54px'; ix.appendChild(d); }); w.appendChild(ix); }
+  return w;
+}
+function setCell(id, v, cls) { const c = $(id); if (!c) return; c.innerHTML = v; c.className = 'cell pop' + (cls ? ' ' + cls : ''); }
+function konsole(id) { const k = el('div', 'console'); k.id = id; return k; }
+function print(id, t) { const k = $(id); if (k) k.innerHTML += esc(t) + '<br>'; }
+function show_(id) { const e = $(id); if (e) { e.classList.remove('hidden'); e.classList.add('pop'); } }
+function shake(id) { const e = $(id); if (!e) return; e.classList.remove('shake'); void e.offsetWidth; e.classList.add('shake'); }
+function lab(t) { return el('div', 'lbl', t); }
+function wrap(cls, kids) { const d = el('div', cls); kids.forEach(k => d.appendChild(k)); return d; }
+function hid(e) { e.classList.add('hidden'); return e; }
+function hide_(id) { const e = $(id); if (e) e.classList.add('hidden'); }
+function grid(n, kids, gap) { const g = wrap('', kids); g.style.cssText = `display:grid;grid-template-columns:repeat(${n},auto);gap:${gap || '22px 60px'};align-items:center;justify-items:center`; return g; }
+function arrBox(id, label, v) { const w = wrap('col', [lab(label), cells(id, [v], false)]); w.style.gap = '2px'; w.id = id + 'box'; return w; }
+function say(t) { const c = $('info'); if (!c) return; c.classList.remove('hidden'); c.innerHTML = t; c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); }
+function infoBox() { const i = hid(el('div', 'okbox', '')); i.id = 'info'; i.style.fontFamily = 'Inter, sans-serif'; i.style.maxWidth = '640px'; return i; }
+function relink(sc, from, to, opts) { unlink(sc, from); link(sc, from, to, opts); }
+
+// Szene für Tausche ohne ref: Hauptprogramm, Methode, Arrays im Speicher
+function swapScene(st, head, withInt, isRef) {
+  const pa = isRef ? 'ref a' : 'a  (Kopie)', pb = isRef ? 'ref b' : 'b  (Kopie)';
+  const sc = scene();
+  const tp = el('div', 'tpc', 'T = ?'); tp.id = 'tp';
+  const main = el('div', 'frame'); main.appendChild(el('div', 'fh', 'Hauptprogramm'));
+  main.appendChild(withInt
+    ? grid(2, [vbox('x', 'int x', '?'), vbox('s1', 'string[] s1', '?', 'ref'), vbox('y', 'int y', '?'), vbox('s2', 'string[] s2', '?', 'ref')], '14px 30px')
+    : grid(1, [vbox('s1', 'string[] s1', '?', 'ref'), vbox('s2', 'string[] s2', '?', 'ref')], '14px 30px'));
+  const fr = el('div', 'frame'); fr.appendChild(el('div', 'fh', head));
+  fr.appendChild(grid(2, [vbox('a', pa, '–', 'ref'), vbox('tmp', 'T temp', '–'), vbox('b', pb, '–', 'ref'), el('div')], '14px 30px'));
+  const arrs = wrap('col', [hid(arrBox('A', 'Array', '🐶')), hid(arrBox('B', 'Array', '🐱'))]); arrs.style.gap = '20px';
+  const row = wrap('row', [main, arrs, fr]); row.style.gap = '70px'; row.style.flexWrap = 'nowrap';
+  if (isRef) { row.style.margin = '40px 0'; }
+  sc.appendChild(wrap('col', [tp, row, infoBox(), konsole('k')])); st.appendChild(sc);
+  return sc;
+}
+function setT(t) { const e = $('tp'); if (!e) return; e.textContent = 'T = ' + t; e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); }
+
+// Schritte innerhalb einer Folie
+function seq(acts, delay) {
+  let i = 0;
+  return {
+    next() { if (i >= acts.length) return false; acts[i++](); return true; },
+    auto() { const t = () => { if (this.next()) timers.push(setTimeout(t, delay || 1300)); }; t(); }
+  };
+}
+
+// ---------- Szene mit SVG-Pfeilen ----------
+function scene() {
+  const s = el('div', 'scene');
+  const svg = document.createElementNS(SVGNS, 'svg'); svg.setAttribute('class', 'ov');
+  svg.innerHTML = '<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>';
+  s.appendChild(svg); s._svg = svg; s._links = [];
+  return s;
+}
+function link(sc, fromId, toId, opts = {}) { sc._links.push({ fromId, toId, opts }); redraw(sc); setTimeout(() => redraw(sc), 450); }
+function unlink(sc, fromId) { sc._links = sc._links.filter(l => l.fromId !== fromId); redraw(sc); }
+function anchor(r, side, base) {
+  const cx = r.left - base.left + r.width / 2, cy = r.top - base.top + r.height / 2;
+  if (side === 'bottom') return [cx, r.bottom - base.top];
+  if (side === 'top') return [cx, r.top - base.top];
+  if (side === 'left') return [r.left - base.left, cy];
+  if (side === 'right') return [r.right - base.left, cy];
+  return [cx, cy];
+}
+function redraw(sc) {
+  if (!sc || !sc._svg) return;
+  const base = sc.getBoundingClientRect();
+  sc._svg.querySelectorAll('.ln').forEach(e => e.remove());
+  sc._links.forEach(({ fromId, toId, opts }) => {
+    const a = $(fromId), b = $(toId); if (!a || !b) return;
+    const [x1, y1] = anchor(a.getBoundingClientRect(), opts.from || 'right', base);
+    let [x2, y2] = anchor(b.getBoundingClientRect(), opts.to || 'left', base);
+    const cx = (x1 + x2) / 2, cy = opts.down ? Math.max(y1, y2) + opts.curve : Math.min(y1, y2) - (opts.curve || 0);
+    { const [px, py] = opts.curve ? [cx, cy] : [x1, y1]; const d = Math.hypot(x2 - px, y2 - py) || 1; x2 -= (x2 - px) / d * 16; y2 -= (y2 - py) / d * 16; }
+    const g = document.createElementNS(SVGNS, 'g'); g.setAttribute('class', 'ln'); g.style.color = opts.color || 'var(--accent)';
+    let l;
+    if (opts.curve) { l = document.createElementNS(SVGNS, 'path'); l.setAttribute('d', `M${x1},${y1} Q${cx},${cy} ${x2},${y2}`); l.setAttribute('fill', 'none'); }
+    else { l = document.createElementNS(SVGNS, 'line'); l.setAttribute('x1', x1); l.setAttribute('y1', y1); l.setAttribute('x2', x2); l.setAttribute('y2', y2); }
+    l.setAttribute('stroke', 'currentColor'); l.setAttribute('stroke-width', opts.width || '2.5'); l.setAttribute('marker-end', 'url(#ah)');
+    if (opts.dash) l.setAttribute('stroke-dasharray', '6 5');
+    g.appendChild(l);
+    if (opts.label) { const t = document.createElementNS(SVGNS, 'text'); t.setAttribute('x', x1 + (x2 - x1) * (opts.at || 0.3)); t.setAttribute('y', y1 + (y2 - y1) * (opts.at || 0.3) + (y2 < y1 ? -10 : 20)); t.setAttribute('text-anchor', 'middle'); t.setAttribute('stroke', 'var(--bg, #0b1020)'); t.setAttribute('stroke-width', '5'); t.setAttribute('paint-order', 'stroke'); t.setAttribute('font-weight', '600'); t.setAttribute('fill', 'currentColor'); t.setAttribute('font-size', '13'); t.setAttribute('font-family', 'Fira Code, monospace'); t.textContent = opts.label; g.appendChild(t); }
+    sc._svg.appendChild(g);
+  });
+}
+
+// ===================== Helfer für diese Folien =====================
+const at = (code, s) => code.findIndex(l => l.includes(s));
+const H = (code, ...subs) => setHl(subs.map(s => at(code, s)));
+// Code tauschen + einzelne Wörter markieren: marks = [[zeilenTeil, wort, 'neu'|'weg'], ...]
+function setCode(code, marks) {
+  renderCode(code, []);
+  (marks || []).forEach(([teil, wort, art]) => {
+    const d = $('code-' + at(code, teil)); if (!d) return;
+    const k = d.textContent.indexOf(wort); if (k < 0) return;
+    const w = document.createTreeWalker(d, NodeFilter.SHOW_TEXT), teile = [];
+    let n, pos = 0;
+    while ((n = w.nextNode())) {
+      const von = Math.max(k, pos), bis = Math.min(k + wort.length, pos + n.data.length);
+      if (von < bis) teile.push([n, von - pos, bis - pos]);
+      pos += n.data.length;
+    }
+    teile.forEach(([t, x, y]) => { const r = document.createRange(); r.setStart(t, x); r.setEnd(t, y); r.surroundContents(el('mark', 'm-' + art)); });
+  });
+}
+function tree(nodes) {
+  const t = el('div', 'tree');
+  nodes.forEach(([k, txt, d, id]) => { const l = el('div', 'tl ' + k, esc((d ? '   '.repeat(d - 1) + '└─ ' : '') + txt)); l.id = id; t.appendChild(l); });
+  return t;
+}
+const hot = ids => document.querySelectorAll('.tree .tl').forEach(l => l.classList.toggle('hot', ids.includes(l.id)));
+const legend = () => el('div', 'lbl', '<span style="color:var(--accent)">■ Interface</span> &nbsp; <span style="color:#6ee7b7">■ Klasse</span>');
+function counter(id, label) { const c = el('div', 'pill', `${label}: <b id="${id}">0</b>`); return c; }
+function setCount(id, n) { const e = $(id); if (e) { e.textContent = n; e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); } }
+function arrRow(id, vals, cap) {
+  const w = el('div', 'col'); w.style.gap = '2px';
+  const a = el('div', 'arr');
+  for (let i = 0; i < cap; i++) { const c = el('div', 'cell' + (i < vals.length ? '' : ' dim'), i < vals.length ? vals[i] : ''); c.id = id + '-' + i; a.appendChild(c); }
+  const ix = el('div', 'arr'); for (let i = 0; i < cap; i++) { const d = el('div', 'idx', '[' + i + ']'); d.style.minWidth = '54px'; ix.appendChild(d); }
+  w.appendChild(a); w.appendChild(ix); return w;
+}
+function setArr(id, vals, cap, cls = {}) {
+  for (let i = 0; i < cap; i++) { const c = $(id + '-' + i); if (!c) continue; c.textContent = i < vals.length ? vals[i] : ''; c.className = 'cell' + (i < vals.length ? '' : ' dim') + (cls[i] ? ' ' + cls[i] : ''); }
+}
+// Linked List: Knoten mit Pfeilen
+function llView(id, vals, marks = {}) {
+  const r = el('div', 'row'); r.style.gap = '4px'; r.id = id;
+  r.appendChild(el('div', 'pill', 'head'));
+  vals.forEach((v, i) => {
+    r.appendChild(el('div', 'ar k', '→'));
+    const n = el('div', 'cell' + (marks[i] ? ' ' + marks[i] : ''), v); n.style.borderRadius = '14px'; r.appendChild(n);
+  });
+  r.appendChild(el('div', 'ar k', '→')); r.appendChild(el('div', 'cell null', 'null'));
+  return r;
+}
+function setLL(id, vals, marks = {}) { const o = $(id); if (o) o.replaceWith(llView(id, vals, marks)); }
+// Hash-Buckets
+function bucketsView(id, n, entries, marks = {}) {
+  const g = el('div', 'row'); g.id = id; g.style.alignItems = 'flex-start'; g.style.gap = '8px';
+  for (let b = 0; b < n; b++) {
+    const col = el('div', 'col'); col.style.gap = '4px';
+    col.appendChild(el('div', 'idx', 'Bucket ' + b));
+    const box = el('div', 'bucket' + (marks['b' + b] ? ' ' : '')); box.style.minWidth = '120px'; box.style.minHeight = '70px'; box.style.borderColor = marks['b' + b] === 'hot' ? 'var(--ok)' : marks['b' + b] === 'bad' ? 'var(--bad)' : 'var(--line)';
+    entries.filter(e => e.b === b).forEach(e => box.appendChild(el('div', 'chip' + (marks[e.k] ? ' ' + marks[e.k] : ''), esc(e.k + ' → ' + e.v))));
+    col.appendChild(box); g.appendChild(col);
+  }
+  return g;
+}
+function setBuckets(id, n, entries, marks) { const o = $(id); if (o) o.replaceWith(bucketsView(id, n, entries, marks)); }
+// Wiese für den Hamster
+function wieseView(id, w, h, seeds, ham, marks = {}) {
+  const g = el('div', 'grid'); g.id = id; g.style.gridTemplateColumns = `repeat(${w}, auto)`;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let t = '🟫'; if (seeds.some(s => s[0] === x && s[1] === y)) t = '🌱'; if (ham && ham[0] === x && ham[1] === y) t = '🐹';
+    const c = el('div', 'cell small' + (marks[x + ',' + y] ? ' ' + marks[x + ',' + y] : ''), t); c.title = `(${x}, ${y})`; g.appendChild(c);
+  }
+  return g;
+}
+function setWiese(id, w, h, seeds, ham, marks) { const o = $(id); if (o) o.replaceWith(wieseView(id, w, h, seeds, ham, marks)); }
+const chipRow = (id, items) => { const r = el('div', 'row'); r.id = id; r.style.flexWrap = 'wrap'; r.style.justifyContent = 'center'; items.forEach((t, i) => { const c = el('div', 'chip', esc(t)); c.id = id + '-' + i; r.appendChild(c); }); return r; };
+const markChip = (id, i, cls) => { const c = $(id + '-' + i); if (c) { c.classList.remove('yes', 'no'); if (cls) c.classList.add(cls); } };
+
+// ===================== Code der Folien =====================
+const cGegen = C(`
+// ---- 1) ❌ gegen die KLASSE Thermometer ----
+public class Alarmanlage
+{
+    private Thermometer _sensor;
+    public Alarmanlage(Thermometer sensor) { _sensor = sensor; }
+    public bool Pruefen() { return _sensor.Messen() > 30; }
+}
+
+// ---- 2) ein neuer Sensor kommt dazu ----
+public class Rauchmelder { public double Messen() { return 55; } }
+new Alarmanlage(new Rauchmelder());   // ❌ CS1503: Rauchmelder ist kein Thermometer
+
+// ---- 3) ❌ Alarmanlage umschreiben (austauschen) ----
+public class Alarmanlage
+{
+    private Rauchmelder _sensor;                         // geändert
+    public Alarmanlage(Rauchmelder sensor) { _sensor = sensor; }   // geändert
+}
+new Alarmanlage(new Thermometer());   // ❌ jetzt geht das Thermometer nicht mehr!
+
+// ---- 4) ✅ gegen das INTERFACE ----
+public interface ISensor { double Messen(); }
+public class Thermometer : ISensor { ... }
+public class Rauchmelder : ISensor { ... }
+
+public class Alarmanlage
+{
+    private ISensor _sensor;
+    public Alarmanlage(ISensor sensor) { _sensor = sensor; }
+    public bool Pruefen() { return _sensor.Messen() > 30; }
+}
+new Alarmanlage(new Thermometer());   // ✅
+new Alarmanlage(new Rauchmelder());   // ✅ – Alarmanlage nie mehr ändern`);
+
+const cDI = C(`
+// ---- 1) ohne DI: die Alarmanlage erzeugt ihren Sensor SELBST ----
+public class Alarmanlage
+{
+    private ISensor _sensor = new Thermometer();   // fest eingebaut
+    public bool Pruefen() { return _sensor.Messen() > 30; }
+}
+
+Alarmanlage kueche = new Alarmanlage();   // ❌ Küche braucht einen Rauchmelder
+Console.WriteLine(kueche.Pruefen());      // False – immer 21,5 °C
+// Test: Löst der Alarm bei 99 °C aus?  → nicht testbar
+
+// ---- 2) mit DI: der Sensor kommt von AUSSEN ----
+public class Alarmanlage
+{
+    private ISensor _sensor;
+    public Alarmanlage(ISensor sensor) { _sensor = sensor; }   // hineingeben
+    public bool Pruefen() { return _sensor.Messen() > 30; }
+}
+
+Alarmanlage a1 = new Alarmanlage(new Thermometer());
+Alarmanlage a2 = new Alarmanlage(new Rauchmelder());
+
+public class FakeSensor : ISensor           // nur zum Testen
+{
+    public double Wert { get; set; }
+    public string Name { get { return "Fake"; } }
+    public double Messen() { return Wert; }
+}
+Alarmanlage test = new Alarmanlage(new FakeSensor { Wert = 99 });
+
+Console.WriteLine(a1.Pruefen() + " " + a2.Pruefen() + " " + test.Pruefen());`);
+
+const cIoC = C(`
+// ---- 1) ohne IoC: die KLASSE steuert ----
+public class Alarmanlage
+{
+    private ISensor _sensor;
+    public Alarmanlage() { _sensor = new Thermometer(); }   // wählt + erzeugt selbst
+}
+Alarmanlage anlage = new Alarmanlage();      // Program hat keine Wahl
+
+// ---- 2) IoC durch Dependency Injection: PROGRAM steuert ----
+public class Alarmanlage
+{
+    private ISensor _sensor;
+    public Alarmanlage(ISensor sensor) { _sensor = sensor; }   // bekommt ihn
+}
+ISensor sensor = new Rauchmelder();          // Composition Root: hier wird
+Alarmanlage anlage2 = new Alarmanlage(sensor);   // alles zusammengesteckt
+
+// ---- 3) IoC durch Rückruf: das FRAMEWORK steuert den Ablauf ----
+geraete.Sort();                              // WIR rufen Sort auf ...
+public int CompareTo(Geraet? other)          // ... SORT ruft UNS zurück
+{
+    return PingMs.CompareTo(other.PingMs);
+}`);
+
+// ===================== IoC ohne DI: Code =====================
+const cOhneIoC = C(`
+// ---- ohne IoC: WIR halten die Schleife ----
+Licht licht = new Licht();
+Rollo rollo = new Rollo();
+for (int stunde = 0; stunde < 24; stunde++)   // WIR bestimmen, WANN
+{
+    licht.Takt(stunde);                       // WIR rufen jedes Gerät auf
+    rollo.Takt(stunde);                       // neues Gerät? → Schleife ändern
+}
+
+public class Licht
+{
+    public void Takt(int stunde)
+    {
+        if (stunde == 18) { Console.WriteLine("18:00 Licht an"); }
+        if (stunde == 23) { Console.WriteLine("23:00 Licht aus"); }
+    }
+}`);
+
+const cUhr = C(`
+public interface IGesteuert                   // „ruf mich auf, wenn es so weit ist“
+{
+    void Takt(int stunde);
+}
+public class Licht : IGesteuert
+{
+    public void Takt(int stunde)              // sagt nur, WAS passiert
+    {
+        if (stunde == 18) { Console.WriteLine("18:00 Licht an"); }
+        if (stunde == 23) { Console.WriteLine("23:00 Licht aus"); }
+    }
+}
+public class Rollo : IGesteuert
+{
+    public void Takt(int stunde)
+    {
+        if (stunde == 7) { Console.WriteLine("07:00 Rollo hoch"); }
+        if (stunde == 20) { Console.WriteLine("20:00 Rollo runter"); }
+    }
+}
+public class Zeitschaltuhr                    // das „Framework“
+{
+    private List<IGesteuert> _geraete = new List<IGesteuert>();
+
+    public void Anmelden(IGesteuert geraet)
+    {
+        _geraete.Add(geraet);
+    }
+
+    public void Starten(int stunden = 24)
+    {
+        for (int stunde = 0; stunde < stunden; stunde++)   // die Schleife ist HIER
+        {
+            foreach (IGesteuert geraet in _geraete)
+            {
+                geraet.Takt(stunde);          // die UHR ruft UNS
+            }
+        }
+    }
+}
+
+Zeitschaltuhr uhr = new Zeitschaltuhr();
+uhr.Anmelden(new Licht());
+uhr.Anmelden(new Rollo());
+uhr.Starten();                                // ab hier steuert die Uhr`);
+
+const cIoCVergleich = C(`
+// ---- A) IoC durch DI: umgedreht ist, WER ERZEUGT ----
+Heizung h = new Heizung(new Thermometer());   // Program wählt den Sensor
+h.SollHeizen();                               // aber WIR rufen auf
+// in Heizung:
+return _sensor.Messen() < grenze;             // Heizung ruft den Sensor SELBST
+
+// ---- B) IoC durch Rückruf: umgedreht ist, WER RUFT WANN ----
+uhr.Anmelden(new Licht());                    // wir melden nur an ...
+uhr.Starten();                                // ... ab hier ruft die UHR
+// in Licht:
+public void Takt(int stunde)                  // wird gerufen – ruft nie selbst`);
+
+// ===================== Folien =====================
+const chapters = ['Gegen ein Interface', 'Dependency Injection', 'Inversion of Control', 'IoC ohne DI', 'Zusammenfassung'];
+
+const steps = [
+{ ch: 0, title: 'Gegen ein Interface programmieren', code: cGegen.slice(0, cGegen.findIndex((l, i) => i > 0 && l.startsWith('// ---- 2)')) - 1), hl: [],
+  text: `<p><b>1) Gegen eine Klasse:</b> Die Alarmanlage kennt die <b>Klasse</b> <code>Thermometer</code> – im Feld und im Konstruktor. Das funktioniert, solange es nur Thermometer gibt.</p>
+<p><b>2) Ein neuer Sensor:</b> Ein <code>Rauchmelder</code> kann auch <code>Messen()</code>. Trotzdem lehnt der Compiler ihn ab (<b>CS1503</b>): Die Alarmanlage will genau ein <code>Thermometer</code>.</p>
+<p><b>3) Austauschen:</b> Wir müssen in der <b>anderen Klasse</b> – der Alarmanlage – den Typ ändern. Damit geht aber das Thermometer nicht mehr. Bei jedem neuen Sensor dasselbe Spiel: fremde Klasse öffnen, ändern, neu testen. 😩</p>
+<p><b>4) Lösung mit Interface:</b> Wir schreiben auf, was <b>alle</b> Sensoren gemeinsam können: <code>ISensor</code>. Die Alarmanlage kennt nur noch diesen <b>Vertrag</b>. Jeder neue Sensor unterschreibt ihn – die Alarmanlage wird <b>nie mehr</b> angefasst.</p>
+<p><b>Merksatz:</b> Programmiere gegen das <b>Was</b> (Interface), nicht gegen das <b>Wie</b> (Klasse).</p>`,
+  render(st) {
+    const sc = scene();
+    const mk = (id, t, cls) => { const p = el('div', cls || 'pill'); p.id = id; p.innerHTML = t; return p; };
+    const al = mk('al', 'Alarmanlage<br><small id="alt">_sensor : Thermometer</small>');
+    const th = mk('th', 'Thermometer');
+    const rm = hid(mk('rm', 'Rauchmelder'));
+    const is = hid(mk('is', '«interface»<br>ISensor', 'pill hat'));
+    const right = wrap('col', [is, wrap('row', [th, rm])]); right.style.gap = '60px';
+    const row = wrap('row', [al, right]); row.style.gap = '120px'; row.style.flexWrap = 'nowrap';
+    const err = hid(el('div', 'errbox', '')); err.id = 'err';
+    sc.appendChild(wrap('col', [row, err, infoBox()])); st.appendChild(sc);
+    // jeder Teil 1) 2) 3) 4) bekommt einen eigenen Übergang im Code
+    const teile = []; cGegen.forEach(l => { if (l.startsWith('// ---- ')) teile.push([l]); else if (teile.length) teile[teile.length - 1].push(l); });
+    teile.forEach(t => { while (t.length && t[t.length - 1] === '') t.pop(); });
+    let akt = 0;
+    const HH = (...subs) => { const k = teile.findIndex(t => at(t, subs[0]) >= 0); if (k !== akt) { akt = k; setCode(teile[k]); } H(teile[k], ...subs); };
+    const fehler = t => { const e = $('err'); e.className = 'errbox pop'; e.textContent = t; shake('err'); };
+    const typ = t => { $('alt').textContent = '_sensor : ' + t; };
+    return seq([
+      () => { HH('private Thermometer _sensor', 'public Alarmanlage(Thermometer'); link(sc, 'al', 'th', { color: 'var(--bad)', label: 'kennt die Klasse' }); say('Die Alarmanlage hängt direkt an <b>einer</b> konkreten Klasse.'); },
+      () => { HH('public class Rauchmelder {'); show_('rm'); say('Ein neuer Sensor wird geschrieben. Er kann auch <code>Messen()</code>.'); },
+      () => { HH('new Alarmanlage(new Rauchmelder());   // ❌'); fehler('❌ CS1503: cannot convert from Rauchmelder to Thermometer'); say('Die Alarmanlage nimmt ihn <b>nicht</b> – sie kennt nur Thermometer.'); },
+      () => { HH('private Rauchmelder _sensor', 'public Alarmanlage(Rauchmelder'); unlink(sc, 'al'); link(sc, 'al', 'rm', { color: 'var(--bad)', label: 'umgeschrieben' }); typ('Rauchmelder'); shake('al'); hide_('err'); say('Also <b>in der anderen Klasse</b> austauschen: Feld und Konstruktor ändern.'); },
+      () => { HH('new Alarmanlage(new Thermometer());   // ❌'); fehler('❌ CS1503: cannot convert from Thermometer to Rauchmelder'); say('Jetzt ist das Thermometer draußen. Jeder neue Sensor = Alarmanlage wieder umschreiben.'); },
+      () => { HH('public interface ISensor', 'class Thermometer : ISensor', 'class Rauchmelder : ISensor'); hide_('err'); unlink(sc, 'al'); show_('is'); link(sc, 'th', 'is', { color: 'var(--x)', dash: true, from: 'top', to: 'bottom', label: 'setzt um' }); link(sc, 'rm', 'is', { color: 'var(--x)', dash: true, from: 'top', to: 'bottom' }); say('Lösung: der gemeinsame <b>Vertrag</b>. Beide Sensoren unterschreiben ihn.'); },
+      () => { HH('private ISensor _sensor', 'public Alarmanlage(ISensor'); typ('ISensor'); link(sc, 'al', 'is', { color: 'var(--ok)', label: 'kennt nur den Vertrag' }); say('Die Alarmanlage kennt <b>keine</b> konkrete Klasse mehr – nur ISensor.'); },
+      () => { HH('new Alarmanlage(new Thermometer());   // ✅', 'new Alarmanlage(new Rauchmelder());   // ✅'); const e = $('err'); e.className = 'okbox pop'; e.textContent = '✅ beide Sensoren passen – Alarmanlage unverändert'; say('Ein dritter Sensor? Neue Klasse <code>: ISensor</code> – die Alarmanlage bleibt, wie sie ist.'); },
+    ]);
+  } },
+
+{ ch: 1, title: 'Dependency Injection: Abhängigkeiten hineingeben', code: cDI, hl: [],
+  text: `<p>Die Alarmanlage <b>braucht</b> einen Sensor – das ist ihre <b>Abhängigkeit</b> (Dependency).</p>
+<p><b>Ohne DI</b> erzeugt sie ihn selbst: <code>new Thermometer()</code> steht <b>in</b> der Klasse. Das hat drei Probleme:<br>
+• <b>nicht austauschbar</b>: Für die Küche mit Rauchmelder müssten wir die Klasse umschreiben.<br>
+• <b>nicht testbar</b>: Das Thermometer liefert immer 21,5. Ob der Alarm bei 99 °C auslöst, können wir nicht prüfen.<br>
+• <b>versteckt</b>: Von außen sieht niemand, dass die Alarmanlage ein Thermometer braucht.</p>
+<p><b>Mit DI</b> bekommt sie den Sensor von <b>außen</b> über den Konstruktor <b>hineingegeben</b> (injiziert). Dieselbe Klasse arbeitet dann mit Thermometer, Rauchmelder oder einem <code>FakeSensor</code> zum Testen – ohne eine Zeile in der Alarmanlage zu ändern. Am Konstruktor sieht man sofort, was sie braucht.</p>
+<p>Das ist <b>Konstruktor-Injection</b>, die häufigste Form.</p>`,
+  render(st) {
+    const sc = scene();
+    const mk = (id, txt, cls) => { const p = el('div', cls || 'pill'); p.id = id; p.innerHTML = txt; return p; };
+    // Teil 1: ohne DI
+    const alt = hid(wrap('col', [mk('alt', 'kueche : Alarmanlage<br><small>_sensor = new Thermometer()</small>'), mk('th0', ':Thermometer 21,5')])); alt.id = 'altbox'; alt.style.gap = '50px';
+    const probl = hid(el('div', 'errbox', '')); probl.id = 'probl';
+    // Teil 2: mit DI
+    const anl = wrap('col', [mk('a1', 'a1 : Alarmanlage'), mk('a2', 'a2 : Alarmanlage'), mk('a3', 'test : Alarmanlage')]); anl.style.gap = '30px';
+    const sens = wrap('col', [hid(mk('s1', ':Thermometer 21,5')), hid(mk('s2', ':Rauchmelder 55')), hid(mk('s3', ':FakeSensor 99'))]); sens.style.gap = '30px';
+    const neu = hid(wrap('row', [anl, sens])); neu.id = 'neubox'; neu.style.gap = '120px'; neu.style.flexWrap = 'nowrap';
+    sc.appendChild(wrap('col', [alt, neu, probl, konsole('k'), infoBox()])); st.appendChild(sc);
+    const code = steps[cur].code;
+    const problem = t => { const x = $('probl'); x.className = 'errbox pop'; x.innerHTML = t; };
+    return seq([
+      () => { H(code, 'public class Alarmanlage', 'private ISensor _sensor = new Thermometer();'); show_('altbox'); link(sc, 'alt', 'th0', { color: 'var(--bad)', label: 'new – fest eingebaut' }); say('Die Alarmanlage erzeugt ihren Sensor <b>selbst</b>. Das Thermometer ist fest eingebaut.'); },
+      () => { H(code, 'Alarmanlage kueche = new Alarmanlage();'); problem('❌ nicht austauschbar: Die Küche braucht einen Rauchmelder – dafür müssten wir die Klasse Alarmanlage umschreiben.'); shake('alt'); say('Problem 1: Program kann <b>nicht wählen</b>, welcher Sensor hineinkommt.'); },
+      () => { H(code, 'Console.WriteLine(kueche.Pruefen());', '// Test: Löst der Alarm'); print('k', 'False'); problem('❌ nicht testbar: Das Thermometer misst immer 21,5 → Pruefen() ist immer False. Den Alarmfall (99 °C) können wir nicht ausprobieren.'); say('Problem 2: Den wichtigsten Fall – <b>Alarm!</b> – können wir nicht testen.'); },
+      () => { H(code, 'public Alarmanlage(ISensor sensor) { _sensor = sensor; }'); hide_('probl'); sc._links = []; redraw(sc); hide_('altbox'); $('k').innerHTML = ''; show_('neubox'); say('Lösung: Das <code>new</code> wandert <b>aus der Klasse hinaus</b>. Die Alarmanlage verlangt im Konstruktor <b>irgendeinen</b> <code>ISensor</code>.'); },
+      () => { H(code, 'Alarmanlage a1 = new Alarmanlage(new Thermometer());', 'Alarmanlage a2 = new Alarmanlage(new Rauchmelder());'); show_('s1'); show_('s2'); link(sc, 'a1', 's1', { label: 'ISensor' }); link(sc, 'a2', 's2', { label: 'ISensor' }); say('Program erzeugt den Sensor und <b>gibt ihn hinein</b>. Gleiche Klasse – anderer Sensor. Problem 1 gelöst.'); },
+      () => { H(code, 'public class FakeSensor', 'Alarmanlage test = new Alarmanlage(new FakeSensor'); show_('s3'); link(sc, 'a3', 's3', { label: 'ISensor', color: 'var(--ok)' }); say('Zum Testen ein <b>Fake</b>: Wir bestimmen den Messwert selbst – 99 °C ohne Feuer. Problem 2 gelöst.'); },
+      () => { H(code, 'Console.WriteLine(a1.Pruefen()'); print('k', 'False True True'); say('21,5 &gt; 30? nein · 55 &gt; 30? ja · 99 &gt; 30? ja – der Alarmfall ist jetzt testbar.'); },
+    ]);
+  } },
+
+{ ch: 2, title: 'Inversion of Control: die Kontrolle umdrehen', code: cIoC, hl: [],
+  text: `<p><b>Inversion of Control</b> (IoC, „Umkehr der Kontrolle“) ist ein <b>Prinzip</b>: Eine Klasse gibt die Kontrolle ab – darüber, <b>womit</b> sie arbeitet, oder darüber, <b>wann</b> ihr Code läuft. Rechts in drei Stufen:</p>
+<table class="t"><tr><th></th><th>wer wählt den Sensor?</th><th>wer ruft wen?</th></tr>
+<tr><td>1) ohne IoC</td><td>die <b>Klasse</b> selbst (<code>new</code> innen)</td><td>unser Code ruft alles</td></tr>
+<tr><td>2) IoC durch DI</td><td><b>Program</b> (Composition Root)</td><td>unser Code ruft alles</td></tr>
+<tr><td>3) IoC durch Rückruf</td><td>–</td><td><b>Sort</b> ruft unser <code>CompareTo</code></td></tr></table>
+<p><b>Wie hängt IoC mit Dependency Injection zusammen?</b> IoC ist der <b>Oberbegriff</b> (das <i>Was</i>: Kontrolle abgeben), DI ist eine <b>Technik</b> dafür (das <i>Wie</i>: Abhängigkeiten von außen hineingeben). Jede DI ist IoC – aber nicht jede IoC ist DI: Auch <b>Rückrufe</b> (<code>CompareTo</code>, <code>Dispose</code> durch <code>using</code>, Events) sind IoC – „Don't call us, we call you“.</p>
+<p>In großen Programmen (ASP.NET, MAUI) steckt ein <b>DI-Container</b> alles zusammen: <code>services.AddSingleton&lt;ISensor, Thermometer&gt;()</code> – das ist Stufe 2, nur automatisch.</p>`,
+  render(st) {
+    const sp = (id, titel, teile) => { const c = wrap('col', [lab(titel), ...teile]); c.id = id; c.style.opacity = '.2'; c.style.transition = 'opacity .4s'; return c; };
+    const mk = (html, cls) => el('div', cls || 'pill', html);
+    const wer = (id, t) => { const d = el('div', 'story', t); d.id = id; d.style.visibility = 'hidden'; return d; };
+    const s1 = sp('s1', '1) ohne IoC', [mk('Program'), el('div', 'ar k', '↓ new Alarmanlage()'), mk('Alarmanlage'), el('div', 'ar bad', '↓ new Thermometer()'), mk('Thermometer'), wer('w1', '🎛️ Alarmanlage steuert')]);
+    const s2 = sp('s2', '2) IoC durch DI', [mk('Program.cs<br><small>Composition Root</small>', 'pill hat'), el('div', 'ar ok', '↓ new Rauchmelder()'), mk('Rauchmelder'), el('div', 'ar ok', '↓ hineingeben'), mk('Alarmanlage(ISensor)'), wer('w2', '🎛️ Program steuert')]);
+    const s3 = sp('s3', '3) IoC durch Rückruf', [mk('Program'), el('div', 'ar k', '↓ Sort()'), mk('List&lt;T&gt;.Sort'), el('div', 'ar ok', '↓ ruft zurück'), mk('Geraet.CompareTo', 'pill hat'), wer('w3', '🎛️ Sort steuert den Ablauf')]);
+    const row = wrap('row top', [s1, s2, s3]); row.style.gap = '40px';
+    const ober = el('div', 'okbox', '<b>IoC</b> (Prinzip: Kontrolle abgeben) ⊃ <b>Dependency Injection</b> (Stufe 2, auch per DI-Container) · <b>Rückruf</b> (Stufe 3: CompareTo, using → Dispose, Events)'); ober.id = 'ober'; ober.style.visibility = 'hidden';
+    st.appendChild(wrap('col', [row, ober, infoBox()]));
+    const code = steps[cur].code;
+    const an = id => { $(id).style.opacity = '1'; };
+    const sicht = id => { $(id).style.visibility = 'visible'; $(id).classList.add('pop'); };
+    return seq([
+      () => { H(code, 'public Alarmanlage() { _sensor = new Thermometer(); }'); an('s1'); say('Start: Die Alarmanlage <b>wählt und erzeugt</b> ihren Sensor selbst.'); },
+      () => { H(code, 'Alarmanlage anlage = new Alarmanlage();'); sicht('w1'); say('Program kann nur „Alarmanlage“ sagen – <b>welcher</b> Sensor, entscheidet die Klasse. Die Kontrolle liegt <b>innen</b>.'); },
+      () => { H(code, 'public Alarmanlage(ISensor sensor) { _sensor = sensor; }'); an('s2'); say('Umprogrammieren: Das <code>new</code> wandert <b>aus der Klasse hinaus</b>. Die Alarmanlage bekommt den Sensor nur noch.'); },
+      () => { H(code, 'ISensor sensor = new Rauchmelder();', 'new Alarmanlage(sensor)'); sicht('w2'); say('Jetzt entscheidet <b>Program</b> (Composition Root). Die Kontrolle ist <b>umgedreht</b> – das ist <b>Dependency Injection</b>.'); },
+      () => { H(code, 'geraete.Sort();'); an('s3'); say('Andere Art von IoC: <b>Wir</b> rufen Sort auf …'); },
+      () => { H(code, 'public int CompareTo', 'return PingMs.CompareTo'); sicht('w3'); say('… aber <b>Sort</b> entscheidet, wann und wie oft <b>unser</b> CompareTo läuft. „Don’t call us, we call you.“'); },
+      () => { sicht('ober'); say('IoC ist der Oberbegriff. DI ist eine Technik dafür, der Rückruf eine andere.'); },
+    ]);
+  } },
+
+{ ch: 3, title: 'Tiefer: ohne IoC – wir halten die Schleife', code: cOhneIoC, hl: [],
+  text: `<p>Eine Haussteuerung schaltet über den Tag <b>Licht</b> und <b>Rollo</b>. Jedes Gerät weiß, <b>was</b> es zu welcher Stunde tut (<code>Takt</code>).</p>
+<p>Aber <b>wann</b> <code>Takt</code> läuft, bestimmt <b>unser</b> Hauptprogramm: Es hat die Schleife, es ruft jedes Gerät einzeln auf, es legt die Reihenfolge fest.</p>
+<p>Hier gibt es keine Abhängigkeit, die man hineingeben könnte – <b>DI hilft hier nicht</b>. Das Problem ist ein anderes: Wer hat die <b>Kontrolle über den Ablauf</b>?</p>`,
+  render(st) {
+    const mk = (id, t, cls) => { const p = el('div', cls || 'pill', t); p.id = id; return p; };
+    const prog = mk('prog', '🔁 Program<br><small>for (stunde 0 … 23)</small>', 'pill hat');
+    const row = wrap('row', [mk('licht', '💡 Licht'), mk('rollo', '🪟 Rollo'), hid(mk('kaffee', '☕ Kaffeemaschine'))]); row.style.gap = '30px';
+    const k = konsole('k1');
+    st.appendChild(wrap('col', [prog, el('div', 'ar k', '↓ ruft jedes Gerät selbst auf'), row, k, infoBox()]));
+    const code = steps[cur].code;
+    return seq([
+      () => { H(code, 'for (int stunde = 0'); shake('prog'); say('Die Schleife steht in <b>unserem</b> Code. Wir bestimmen den Takt.'); },
+      () => { H(code, 'licht.Takt(stunde);', 'rollo.Takt(stunde);'); ['licht', 'rollo'].forEach(shake); say('Und <b>wir</b> rufen jedes Gerät einzeln auf.'); },
+      () => { H(code, 'Console.WriteLine("18:00'); ['07:00 Rollo hoch', '18:00 Licht an', '20:00 Rollo runter', '23:00 Licht aus'].forEach(t => print('k1', t)); say('Die Geräte liefern nur das <b>Was</b>.'); },
+      () => { H(code, '// neues Gerät? → Schleife ändern'); show_('kaffee'); say('Eine <b>Kaffeemaschine</b> kommt dazu → wir müssen die <b>Schleife im Hauptprogramm</b> ändern. Jedes Programm, das Geräte steuert, schreibt diese Schleife neu. 😩'); },
+    ]);
+  } },
+
+{ ch: 3, title: 'IoC ohne DI: die Zeitschaltuhr ruft uns', code: cUhr, hl: [],
+  text: `<p>Jetzt drehen wir die Kontrolle um: Die Schleife wandert in eine eigene Klasse <code>Zeitschaltuhr</code> – das ist unser kleines <b>Framework</b>.</p>
+<p>Die Geräte unterschreiben den Vertrag <code>IGesteuert</code>: „Ruf mich auf, wenn es so weit ist.“ Das Hauptprogramm <b>meldet nur an</b> und startet. Ab <code>uhr.Starten()</code> ruft <b>die Uhr</b> unseren Code auf – nie umgekehrt.</p>
+<p><b>„Don't call us, we call you“</b> (Hollywood-Prinzip). Genauso arbeiten <code>Sort</code> (ruft <code>CompareTo</code>), <code>using</code> (ruft <code>Dispose</code>), Unit-Test-Frameworks (rufen jede <code>[Fact]</code>-Methode) und später Events und ASP.NET.</p>`,
+  render(st) {
+    const mk = (id, t, cls) => { const p = el('div', cls || 'pill', t); p.id = id; return p; };
+    const uhr = mk('uhr', '⏰ Zeitschaltuhr<br><b id="zeit">--:00</b>', 'pill hat');
+    const ger = wrap('row', [hid(mk('licht', '💡 Licht')), hid(mk('rollo', '🪟 Rollo')), hid(mk('kaffee', '☕ Kaffee'))]); ger.style.gap = '30px';
+    const k = konsole('k2');
+    st.appendChild(wrap('col', [mk('prog', 'Program: <small>Anmelden + Starten</small>'), el('div', 'ar k', '↓ einmal starten'), uhr, el('div', 'ar ok', '↓ ruft jede Stunde Takt(stunde)'), ger, k, infoBox()]));
+    const code = steps[cur].code;
+    const lauf = (geraete, fertig) => {
+      let h = 0;
+      const ev = { 7: '07:00 Rollo hoch', 18: '18:00 Licht an', 20: '20:00 Rollo runter', 23: '23:00 Licht aus' };
+      const t = setInterval(() => {
+        $('zeit').textContent = String(h).padStart(2, '0') + ':00';
+        geraete.forEach(id => { const e = $(id); e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); });
+        if (ev[h]) { print('k2', ev[h]); }
+        if (h === 6 && geraete.includes('kaffee')) { print('k2', '06:00 Kaffee kochen'); }
+        h++;
+        if (h === 24) { clearInterval(t); if (fertig) { fertig(); } }
+      }, 180);
+      timers.push(t);
+    };
+    return seq([
+      () => { H(code, 'public interface IGesteuert', 'void Takt(int stunde);'); say('Der Vertrag: Wer gesteuert werden will, hat ein <code>Takt(stunde)</code>.'); },
+      () => { H(code, 'public class Licht : IGesteuert', 'public class Rollo : IGesteuert'); say('Die Geräte sagen nur, <b>was</b> sie tun. Keine Schleife, kein Aufruf von irgendwas.'); },
+      () => { H(code, 'public class Zeitschaltuhr', 'for (int stunde = 0; stunde < stunden', 'geraet.Takt(stunde);'); shake('uhr'); say('Die <b>Schleife</b> und der <b>Aufruf</b> stehen jetzt in der Uhr – nicht mehr bei uns.'); },
+      () => { H(code, 'uhr.Anmelden(new Licht());', 'uhr.Anmelden(new Rollo());'); show_('licht'); show_('rollo'); say('Wir <b>melden nur an</b>. Hier wird noch nichts aufgerufen.'); },
+      () => { H(code, 'uhr.Starten();'); $('k2').innerHTML = ''; lauf(['licht', 'rollo']); say('<code>Starten()</code> – ab jetzt hat die <b>Uhr</b> die Kontrolle. Sie ruft jede Stunde <b>unser</b> <code>Takt</code> auf.'); },
+      () => { H(code, 'geraet.Takt(stunde);'); show_('kaffee'); $('k2').innerHTML = ''; lauf(['licht', 'rollo', 'kaffee']); say('Neues Gerät? Neue Klasse <code>: IGesteuert</code> + <code>Anmelden</code>. Die Schleife wird <b>nie mehr</b> geschrieben – weder bei uns noch in der Uhr.'); },
+    ]);
+  } },
+
+{ ch: 3, title: 'DI oder Rückruf – was ist umgedreht?', code: cIoCVergleich, hl: [],
+  text: `<p>Beides ist <b>Inversion of Control</b> – aber es wird <b>etwas anderes</b> umgedreht:</p>
+<table class="t"><tr><th></th><th>IoC durch DI</th><th>IoC durch Rückruf</th></tr>
+<tr><td>was ist umgedreht?</td><td><b>wer erzeugt</b> die Abhängigkeit</td><td><b>wer ruft wann</b> auf (Ablauf)</td></tr>
+<tr><td>wer ruft auf?</td><td>unsere Klasse ruft <code>_sensor.Messen()</code> <b>selbst</b></td><td>die Uhr ruft <b>unser</b> <code>Takt</code></td></tr>
+<tr><td>wo ist die Schleife / der Ablauf?</td><td>bei uns</td><td>im Framework</td></tr>
+<tr><td>Beispiele</td><td><code>new Heizung(new Thermometer())</code>, DI-Container</td><td><code>Sort → CompareTo</code>, <code>using → Dispose</code>, <code>[Fact]</code>, Events</td></tr></table>
+<p>Oft kommt beides <b>zusammen</b> vor: <code>uhr.Anmelden(new Licht())</code> gibt das Gerät von außen hinein (DI), und danach ruft die Uhr es auf (Rückruf).</p>`,
+  render(st) {
+    const box = (id, titel, zeilen, farbe) => { const c = wrap('col', [lab(titel), ...zeilen.map(z => el('div', 'pill', z))]); c.id = id; c.style.opacity = '.2'; c.style.transition = 'opacity .4s'; c.style.border = '2px solid ' + farbe; c.style.borderRadius = '12px'; c.style.padding = '12px'; return c; };
+    const a = box('A', 'A) DI: wer erzeugt?', ['Program', '↓ new Thermometer() hineingeben', 'Heizung', '↓ ruft selbst Messen()', 'Thermometer'], 'var(--accent)');
+    const b = box('B', 'B) Rückruf: wer ruft wann?', ['Program', '↓ Anmelden + Starten', 'Zeitschaltuhr 🔁', '↓ ruft Takt(stunde)', 'Licht'], 'var(--x)');
+    const row = wrap('row top', [a, b]); row.style.gap = '50px';
+    st.appendChild(wrap('col', [row, infoBox()]));
+    const code = steps[cur].code;
+    const an = id => { $(id).style.opacity = '1'; };
+    return seq([
+      () => { H(code, 'Heizung h = new Heizung(new Thermometer());'); an('A'); say('<b>A:</b> Program wählt und erzeugt den Sensor. Umgedreht ist die <b>Erzeugung</b>.'); },
+      () => { H(code, 'h.SollHeizen();', 'return _sensor.Messen() < grenze;'); say('Aber der <b>Ablauf</b> ist normal: Wir rufen <code>SollHeizen</code>, und die Heizung ruft selbst <code>Messen()</code>.'); },
+      () => { H(code, 'uhr.Anmelden(new Licht());', 'uhr.Starten();'); an('B'); say('<b>B:</b> Wir starten nur. Den <b>Ablauf</b> bestimmt die Uhr.'); },
+      () => { H(code, 'public void Takt(int stunde)'); say('<code>Licht</code> ruft <b>nie</b> selbst – es wird gerufen. Umgedreht ist der <b>Kontrollfluss</b>.'); },
+      () => { say('<b>Merksatz:</b> IoC ist der Oberbegriff. <b>DI</b> dreht um, <b>wer erzeugt</b>. Ein <b>Rückruf</b> dreht um, <b>wer wann aufruft</b>.'); },
+    ]);
+  } },
+
+{ ch: 4, title: 'Zusammenfassung', code: C(`
+private ISensor _sensor;                    // gegen ein Interface
+public Heizung(ISensor sensor) { ... }      // Dependency Injection
+new Heizung(new Thermometer());             // Composition Root wählt
+uhr.Anmelden(new Licht()); uhr.Starten();   // Rückruf: die Uhr ruft uns`), hl: [],
+  text: `<p><b>Merksätze:</b></p>
+<p>1. Programmiere <b>gegen ein Interface</b>, nicht gegen eine Klasse: Neue Klassen kommen dazu, ohne dass wir alte umschreiben.<br>
+2. <b>Dependency Injection</b>: Abhängigkeiten nicht selbst mit <code>new</code> erzeugen, sondern über den Konstruktor hineingeben.<br>
+3. <b>Inversion of Control</b> ist das Prinzip: Eine Klasse gibt Kontrolle ab.<br>
+4. <b>DI</b> dreht um, <b>wer erzeugt</b>. Ein <b>Rückruf</b> dreht um, <b>wer wann aufruft</b> (Zeitschaltuhr, <code>Sort</code>, <code>using</code>, Unit Tests).<br>
+5. Zusammengesteckt wird an <b>einer</b> Stelle: dem <b>Composition Root</b> (<code>Program.cs</code>).</p>
+<p>Weiter geht es mit <a href="L03.4_UnitTesting.html" style="color:var(--accent)">Unit Testing</a>.</p>`,
+  render(st) {
+    st.appendChild(el('table', 't pop', `<tr><th></th><th>was ist umgedreht?</th><th>Beispiel</th></tr>
+<tr><td>gegen ein Interface</td><td>– (Voraussetzung)</td><td><code>private ISensor _sensor;</code></td></tr>
+<tr><td>IoC durch DI</td><td>wer erzeugt</td><td><code>new Heizung(new Thermometer())</code></td></tr>
+<tr><td>IoC durch Rückruf</td><td>wer ruft wann</td><td><code>uhr.Starten()</code> → <code>Takt</code></td></tr>`));
+  } },
+];
+
+// ===================== Navigation =====================
+let cur = 0, ctrl = null;
+function buildTabs() {
+  chapters.forEach((c, i) => {
+    const b = el('button', '', (i + 1) + '. ' + c);
+    b.onclick = () => show(steps.findIndex(s => s.ch === i));
+    $('tabs').appendChild(b);
+  });
+}
+function show(i) {
+  clearTimers();
+  cur = Math.max(0, Math.min(steps.length - 1, i));
+  const s = steps[cur];
+  document.querySelectorAll('#tabs button').forEach((b, k) => b.classList.toggle('active', k === s.ch));
+  $('title').textContent = s.title;
+  $('counter').textContent = `Schritt ${cur + 1} / ${steps.length}`;
+  $('text').innerHTML = s.text;
+  renderCode(s.code, s.hl);
+  if (s.split) splitCode(s.code, s.split);
+  const st = $('stage'); st.innerHTML = ''; st.style.flexDirection = ''; st.style.gap = '';
+  ctrl = s.render(st) || null;
+  $('autoBtn').disabled = !(ctrl && ctrl.auto);
+}
+function go(d) { if (d > 0 && ctrl && ctrl.next && ctrl.next()) return; show(cur + d); }
+function runAuto() { if (ctrl && ctrl.auto) { $('autoBtn').disabled = true; ctrl.auto(); } }
+function replay() { show(cur); }
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); go(1); }
+  if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(-1); }
+  if (e.key === 'r' || e.key === 'R') replay();
+  if (e.key === 'p' || e.key === 'P') togglePresenter();
+  if (e.key === '1' || e.key === '2' || e.key === '3') setView(Number(e.key) - 1);
+});
+// ===================== Trennlinien mit der Maus verschieben =====================
+function dragger(handle, onMove) {
+  handle.addEventListener('pointerdown', e => {
+    e.preventDefault(); handle.setPointerCapture(e.pointerId); handle.classList.add('drag'); document.body.classList.add('dragging');
+    const mv = ev => onMove(ev);
+    const up = () => { handle.removeEventListener('pointermove', mv); handle.removeEventListener('pointerup', up); handle.classList.remove('drag'); document.body.classList.remove('dragging'); redrawAll(); };
+    handle.addEventListener('pointermove', mv); handle.addEventListener('pointerup', up);
+  });
+}
+dragger($('sv'), e => {
+  const r = $('content').getBoundingClientRect();
+  const pct = Math.max(15, Math.min(75, (e.clientX - r.left) / r.width * 100));
+  $('left').style.width = pct + '%'; $('right').style.width = 'auto'; $('right').style.flex = '1';
+  redrawAll();
+});
+dragger($('sh'), e => {
+  const r = $('right').getBoundingClientRect();
+  const y = Math.max(80, Math.min(r.height - 60, e.clientY - r.top));
+  $('stage').parentElement.style.flex = String(y); $('text').parentElement.style.flex = String(r.height - y);
+  redrawAll();
+});
+function redrawAll() { document.querySelectorAll('.scene').forEach(redraw); }
+// ===================== Presenter-Modus und Ansicht =====================
+let presenter = false, view = 0;   // 0 = Code + Animation, 1 = nur Animation, 2 = nur Code
+function applyLayout() {
+  const L = $('left'), R = $('right'), sp = $('stage').parentElement, tp = $('text').parentElement;
+  if (presenter) { L.style.width = '30%'; R.style.width = '70%'; R.style.flex = 'none'; sp.style.flex = '1'; }
+  else { L.style.width = '40%'; R.style.width = '60%'; R.style.flex = ''; sp.style.flex = '1.9'; tp.style.flex = '1'; }
+  tp.style.display = presenter ? 'none' : ''; $('sh').style.display = presenter ? 'none' : '';
+  L.style.display = view === 1 ? 'none' : ''; $('sv').style.display = view === 0 ? '' : 'none'; R.style.display = view === 2 ? 'none' : '';
+  if (view === 1) { R.style.width = '100%'; R.style.flex = '1'; }
+  if (view === 2) { L.style.width = '100%'; }
+  $('presBtn').classList.toggle('on', presenter); [0, 1, 2].forEach(k => $('vb' + k).classList.toggle('on', view === k));
+  setTimeout(redrawAll, 50);
+}
+function togglePresenter() { presenter = !presenter; applyLayout(); }
+function setView(v) { view = v; applyLayout(); }
+window.addEventListener('resize', redrawAll);
+
+buildTabs();
+show(0);
+applyLayout();
+</script>
+</body>
+</html>

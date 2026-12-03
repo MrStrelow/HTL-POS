@@ -139,7 +139,7 @@
 <header>
   <div>
     <h1>🔌 Interfaces: Verträge statt Klassen</h1>
-    <p>Weiter: Pfeiltasten ← → oder Leertaste · Klasse → Interface, abstrakte Klasse, hat-Beziehungen, IComparable + Sortieren, IComparer, IDisposable, gegen ein Interface programmieren, Dependency Injection, Inversion of Control</p>
+    <p>Weiter: Pfeiltasten ← → oder Leertaste · Klasse → Interface, abstrakte Klasse, hat-Beziehungen, IComparable + Sortieren, IComparer, IDisposable</p>
   </div>
   <div id="tabs"></div>
 </header>
@@ -691,91 +691,10 @@ finally
 // noch kürzer: gilt bis zum Ende des Blocks / der Methode
 using Logdatei log2 = new Logdatei("log2.txt");`);
 
-const cGegen = C(`
-// ---- 1) ❌ gegen die KLASSE Thermometer ----
-public class Alarmanlage
-{
-    private Thermometer _sensor;
-    public Alarmanlage(Thermometer sensor) { _sensor = sensor; }
-    public bool Pruefen() { return _sensor.Messen() > 30; }
-}
-
-// ---- 2) ein neuer Sensor kommt dazu ----
-public class Rauchmelder { public double Messen() { return 55; } }
-new Alarmanlage(new Rauchmelder());   // ❌ CS1503: Rauchmelder ist kein Thermometer
-
-// ---- 3) ❌ Alarmanlage umschreiben (austauschen) ----
-public class Alarmanlage
-{
-    private Rauchmelder _sensor;                         // geändert
-    public Alarmanlage(Rauchmelder sensor) { _sensor = sensor; }   // geändert
-}
-new Alarmanlage(new Thermometer());   // ❌ jetzt geht das Thermometer nicht mehr!
-
-// ---- 4) ✅ gegen das INTERFACE ----
-public interface ISensor { double Messen(); }
-public class Thermometer : ISensor { ... }
-public class Rauchmelder : ISensor { ... }
-
-public class Alarmanlage
-{
-    private ISensor _sensor;
-    public Alarmanlage(ISensor sensor) { _sensor = sensor; }
-    public bool Pruefen() { return _sensor.Messen() > 30; }
-}
-new Alarmanlage(new Thermometer());   // ✅
-new Alarmanlage(new Rauchmelder());   // ✅ – Alarmanlage nie mehr ändern`);
-
-const cDI = C(`
-public class Rauchmelder : ISensor
-{
-    public string Name { get { return "Rauchmelder"; } }
-    public double Messen() { return 55; }
-}
-
-public class FakeSensor : ISensor           // zum Testen
-{
-    public double Wert { get; set; }
-    public string Name { get { return "Fake"; } }
-    public double Messen() { return Wert; }
-}
-
-// Dependency Injection: die Abhängigkeit wird von AUSSEN hineingegeben
-Alarmanlage a1 = new Alarmanlage(new Thermometer());
-Alarmanlage a2 = new Alarmanlage(new Rauchmelder());
-Alarmanlage test = new Alarmanlage(new FakeSensor { Wert = 99 });
-Console.WriteLine(a1.Pruefen() + " " + a2.Pruefen() + " " + test.Pruefen());`);
-
-const cIoC = C(`
-// ---- 1) ohne IoC: die KLASSE steuert ----
-public class Alarmanlage
-{
-    private ISensor _sensor;
-    public Alarmanlage() { _sensor = new Thermometer(); }   // wählt + erzeugt selbst
-}
-Alarmanlage anlage = new Alarmanlage();      // Program hat keine Wahl
-
-// ---- 2) IoC durch Dependency Injection: PROGRAM steuert ----
-public class Alarmanlage
-{
-    private ISensor _sensor;
-    public Alarmanlage(ISensor sensor) { _sensor = sensor; }   // bekommt ihn
-}
-ISensor sensor = new Rauchmelder();          // Composition Root: hier wird
-Alarmanlage anlage2 = new Alarmanlage(sensor);   // alles zusammengesteckt
-
-// ---- 3) IoC durch Rückruf: das FRAMEWORK steuert den Ablauf ----
-geraete.Sort();                              // WIR rufen Sort auf ...
-public int CompareTo(Geraet? other)          // ... SORT ruft UNS zurück
-{
-    return PingMs.CompareTo(other.PingMs);
-}`);
-
 // ===================== Folien =====================
-const chapters = ['Was ist ein Interface?', 'Interface vs. abstrakte Klasse', 'Hat-Beziehung', 'IComparable', 'IComparer','IDisposable', 'Gegen ein Interface', 'Dependency Injection', 'Inversion of Control', 'Zusammenfassung'];
+const chapters = ['Was ist ein Interface?', 'Interface vs. abstrakte Klasse', 'Hat-Beziehung', 'IComparable', 'IComparer', 'IDisposable', 'Zusammenfassung'];
 
 const steps = [
-// ---------- 0 ----------
 { ch: 0, title: 'Von der Klasse zum Interface', code: cKlasseZuIf, hl: [],
   text: `<p>Wir starten mit einer <b>ganz normalen Klasse</b> <code>Sensor</code>. Jede Unterklasse überschreibt ohnehin <code>Name</code> und <code>Messen()</code>. Die Inhalte in <code>Sensor</code> sind nur <b>Platzhalter</b> – „?“ und 0 sind keine echten Messwerte.</p>
 <p><b>Schritt 2:</b> Wir machen daraus eine <b>abstrakte Klasse</b>: Die Methoden verlieren ihren Inhalt und werden <code>abstract</code>. Jetzt kann niemand mehr einen sinnlosen „Sensor an sich“ erzeugen.</p>
@@ -804,6 +723,7 @@ const steps = [
       () => { setCode(kzFertig, [['class Thermometer', 'ISensor', 'neu'], ['ISensor s', 'ISensor', 'neu']]); H(kzFertig, 'public class Thermometer : ISensor', 'ISensor s', 'Console.WriteLine'); box('kind', 'Thermometer', ['+ Name : string', '+ Messen() : double']); unlink(sc, 'kind'); link(sc, 'kind', 'typ', { color: 'var(--x)', dash: true, label: 'setzt um' }); $('k').innerHTML = ''; print('k', '21,5'); say('Die Klasse <b>setzt</b> das Interface <b>um</b>: nur <code>public</code>, kein <code>override</code>. Und ihre einzige Basisklasse ist noch frei.'); },
     ], 1500);
   } },
+
 { ch: 0, title: 'Ein Interface ist ein Vertrag', code: cWas, hl: [],
   text: `<p>Ein <b>Interface</b> beschreibt, was eine Klasse <b>kann</b> – aber nicht, <b>wie</b>. Es enthält nur die <b>Köpfe</b> von Methoden und Properties. Eine Klasse, die das Interface umsetzt, <b>muss</b> alle diese Mitglieder schreiben, sonst gibt es einen Compilerfehler.</p>
 <p>Man kann von einem Interface <b>kein Objekt</b> erzeugen. Aber man kann es als <b>Typ einer Variable</b> verwenden: <code>ISensor s</code> darf auf <b>jedes</b> Objekt zeigen, das den Vertrag erfüllt. Über <code>s</code> sieht man nur, was im Vertrag steht.</p>
@@ -826,9 +746,6 @@ const steps = [
     ]);
   } },
 
-
-// ---------- 1: IComparable ----------
-// ---------- 1: Interface vs. abstrakte Klasse ----------
 { ch: 1, title: 'Interface oder abstrakte Klasse? Schritt für Schritt', code: cVergleich, split: ['// ---------- Interface', '// ---------- erben'], hl: [],
   text: `<p>Beide sind „unfertige“ Typen. Wir vergleichen Punkt für Punkt, was <b>geht</b> und was <b>nicht</b> – alle Fehler sind echte Compilerfehler.</p>
 <table class="t"><tr><th></th><th>abstrakte Klasse</th><th>Interface</th></tr>
@@ -860,7 +777,6 @@ const steps = [
     return seq(Z.map((z, i) => () => { H(code, z[3], z[4]); for (let k = 0; k < Z.length; k++) { const r = $('z' + k); r.style.opacity = k < i ? '.6' : k === i ? '1' : '.15'; r.style.background = k === i ? 'rgba(56,189,248,.15)' : ''; } say(z[5]); }), 1600);
   } },
 
-// ---------- 2: Hat-Beziehung ----------
 { ch: 2, title: 'Hat-Beziehungen mit Interfaces: Zustand vorschreiben', code: cHat, hl: [],
   text: `<p>Eine <b>hat-Beziehung</b> ist <b>Zustand</b>: Die Alarmanlage <b>hat</b> einen Sensor. Kann ein Interface vorschreiben, dass jede Klasse diesen Zustand hat?</p>
 <p><b>Mit einem Feld: nein.</b> Felder im Interface sind verboten (<b>CS0525</b>). In <b>Java</b> ist es genauso: Felder im Interface sind dort nur Konstanten (<code>static final</code>). Zustand kann man in Java nur indirekt über ein Methodenpaar <code>getSensor()</code>/<code>setSensor()</code> verlangen.</p>
@@ -941,6 +857,7 @@ const steps = [
     acts.push(() => { setArr('L', fmt(A), 4, { 0: 'hot', 1: 'hot', 2: 'hot', 3: 'hot' }); wide(); hide_('cmp'); say(`Sortiert – mit ${n} Fragen an <b>unser</b> CompareTo.`); });
     return seq(acts, 1100);
   } },
+
 { ch: 3, title: 'Erweiterung: verschiedene Geräte vergleichen – IComparable<IGeraet>', code: ciIf, hl: [],
   text: `<p>Bisher konnte ein <code>Geraet</code> sich nur mit einem <code>Geraet</code> vergleichen. Jetzt haben wir <b>verschiedene</b> Klassen – <code>Router</code>, <code>Drucker</code> – und alle sollen in <b>einer</b> Liste <code>List&lt;IGeraet&gt;</code> sortiert werden.</p>
 <p><b>Idee:</b> Statt <code>IComparable&lt;Router&gt;</code> schreiben wir <code>IComparable&lt;IGeraet&gt;</code>. Dann bekommt <code>CompareTo</code> ein <code>IGeraet</code> – also <b>jedes</b> beliebige Gerät. Das geht, weil im Interface <code>PingMs</code> vorgeschrieben ist.</p>
@@ -967,6 +884,7 @@ const steps = [
       () => { H(ciLoesung, 'geraete.Sort();'); setArr('L', ['Plotter 80', 'Switch 95', 'Router 110', 'Drucker 120'], 4, { 0: 'hot', 1: 'hot', 2: 'hot', 3: 'hot' }); wide(); zeig('ok', '✅ Plotter 80 · Switch 95 · Router 110 · Drucker 120'); say('Sort fragt <code>a.CompareTo(b)</code> – egal ob Router oder Drucker. Gemischt sortiert!'); },
     ], 1500);
   } },
+
 { ch: 4, title: 'IComparer<T>: die austauschbare Regel', code: cComparer, hl: [],
   text: `<p>Ein Gerät kann nur <b>ein</b> <code>CompareTo</code> haben – die „natürliche“ Ordnung. Für jede weitere Sortierung schreiben wir eine kleine Klasse, die <code>IComparer&lt;Geraet&gt;</code> umsetzt. Sie vergleicht zwei <b>fremde</b> Objekte <code>a</code> und <code>b</code>.</p>
 <table class="t"><tr><th></th><th>IComparable&lt;T&gt;</th><th>IComparer&lt;T&gt;</th></tr>
@@ -987,7 +905,6 @@ const steps = [
     ]);
   } },
 
-// ---------- 3: IDisposable ----------
 { ch: 5, title: 'IDisposable: Ressourcen sicher freigeben', code: cDispose, hl: [],
   text: `<p>Manche Objekte halten etwas fest, das <b>nicht</b> der Garbage Collector verwaltet: eine offene <b>Datei</b>, eine <b>Netzwerk-</b> oder <b>Datenbankverbindung</b>. Solange sie offen ist, kann z. B. kein anderes Programm die Datei verwenden.</p>
 <p>Wer so etwas festhält, setzt <code>IDisposable</code> um und gibt es in <code>Dispose()</code> wieder frei. Mit <code>using</code> ruft C# <code>Dispose()</code> <b>automatisch</b> am Ende des Blocks auf – <b>auch dann, wenn eine Exception fliegt</b>.</p>
@@ -1004,6 +921,7 @@ const steps = [
       () => { H(code, '}   // Dispose()', 'public void Dispose()'); d('🔒 zu', 'hot'); print('k', '🔒 Datei geschlossen'); say('… aber <code>using</code> ruft <b>trotzdem</b> Dispose() auf, bevor die Exception weiterfliegt.'); },
     ]);
   } },
+
 { ch: 5, title: 'Was macht using eigentlich?', code: cUsing, hl: [],
   text: `<p><code>using</code> ist keine Magie, sondern eine <b>Kurzschreibweise</b> für <code>try</code> / <code>finally</code>. Der <code>finally</code>-Block läuft <b>immer</b> – nach normalem Ende, nach <code>return</code> und nach einer Exception.</p>
 <p>Darum funktioniert <code>using</code> nur mit Typen, die <code>IDisposable</code> umsetzen: Der Compiler muss sich darauf verlassen können, dass es eine Methode <code>Dispose()</code> gibt. Genau das garantiert der <b>Vertrag</b>.</p>
@@ -1012,121 +930,24 @@ const steps = [
     st.appendChild(wrap('col', [wrap('row', [el('div', 'pill', 'using (x) { … }'), el('div', 'ar k', '='), el('div', 'pill', 'try { … } finally { x.Dispose(); }')]), el('div', 'lbl', 'using setzt IDisposable voraus – sonst Compilerfehler CS1674')]));
   } },
 
-// ---------- 4: Gegen ein Interface programmieren ----------
-{ ch: 6, title: 'Gegen ein Interface programmieren', code: cGegen.slice(0, cGegen.findIndex((l, i) => i > 0 && l.startsWith('// ---- 2)')) - 1), hl: [],
-  text: `<p><b>1) Gegen eine Klasse:</b> Die Alarmanlage kennt die <b>Klasse</b> <code>Thermometer</code> – im Feld und im Konstruktor. Das funktioniert, solange es nur Thermometer gibt.</p>
-<p><b>2) Ein neuer Sensor:</b> Ein <code>Rauchmelder</code> kann auch <code>Messen()</code>. Trotzdem lehnt der Compiler ihn ab (<b>CS1503</b>): Die Alarmanlage will genau ein <code>Thermometer</code>.</p>
-<p><b>3) Austauschen:</b> Wir müssen in der <b>anderen Klasse</b> – der Alarmanlage – den Typ ändern. Damit geht aber das Thermometer nicht mehr. Bei jedem neuen Sensor dasselbe Spiel: fremde Klasse öffnen, ändern, neu testen. 😩</p>
-<p><b>4) Lösung mit Interface:</b> Wir schreiben auf, was <b>alle</b> Sensoren gemeinsam können: <code>ISensor</code>. Die Alarmanlage kennt nur noch diesen <b>Vertrag</b>. Jeder neue Sensor unterschreibt ihn – die Alarmanlage wird <b>nie mehr</b> angefasst.</p>
-<p><b>Merksatz:</b> Programmiere gegen das <b>Was</b> (Interface), nicht gegen das <b>Wie</b> (Klasse).</p>`,
-  render(st) {
-    const sc = scene();
-    const mk = (id, t, cls) => { const p = el('div', cls || 'pill'); p.id = id; p.innerHTML = t; return p; };
-    const al = mk('al', 'Alarmanlage<br><small id="alt">_sensor : Thermometer</small>');
-    const th = mk('th', 'Thermometer');
-    const rm = hid(mk('rm', 'Rauchmelder'));
-    const is = hid(mk('is', '«interface»<br>ISensor', 'pill hat'));
-    const right = wrap('col', [is, wrap('row', [th, rm])]); right.style.gap = '60px';
-    const row = wrap('row', [al, right]); row.style.gap = '120px'; row.style.flexWrap = 'nowrap';
-    const err = hid(el('div', 'errbox', '')); err.id = 'err';
-    sc.appendChild(wrap('col', [row, err, infoBox()])); st.appendChild(sc);
-    // jeder Teil 1) 2) 3) 4) bekommt einen eigenen Übergang im Code
-    const teile = []; cGegen.forEach(l => { if (l.startsWith('// ---- ')) teile.push([l]); else if (teile.length) teile[teile.length - 1].push(l); });
-    teile.forEach(t => { while (t.length && t[t.length - 1] === '') t.pop(); });
-    let akt = 0;
-    const HH = (...subs) => { const k = teile.findIndex(t => at(t, subs[0]) >= 0); if (k !== akt) { akt = k; setCode(teile[k]); } H(teile[k], ...subs); };
-    const fehler = t => { const e = $('err'); e.className = 'errbox pop'; e.textContent = t; shake('err'); };
-    const typ = t => { $('alt').textContent = '_sensor : ' + t; };
-    return seq([
-      () => { HH('private Thermometer _sensor', 'public Alarmanlage(Thermometer'); link(sc, 'al', 'th', { color: 'var(--bad)', label: 'kennt die Klasse' }); say('Die Alarmanlage hängt direkt an <b>einer</b> konkreten Klasse.'); },
-      () => { HH('public class Rauchmelder {'); show_('rm'); say('Ein neuer Sensor wird geschrieben. Er kann auch <code>Messen()</code>.'); },
-      () => { HH('new Alarmanlage(new Rauchmelder());   // ❌'); fehler('❌ CS1503: cannot convert from Rauchmelder to Thermometer'); say('Die Alarmanlage nimmt ihn <b>nicht</b> – sie kennt nur Thermometer.'); },
-      () => { HH('private Rauchmelder _sensor', 'public Alarmanlage(Rauchmelder'); unlink(sc, 'al'); link(sc, 'al', 'rm', { color: 'var(--bad)', label: 'umgeschrieben' }); typ('Rauchmelder'); shake('al'); hide_('err'); say('Also <b>in der anderen Klasse</b> austauschen: Feld und Konstruktor ändern.'); },
-      () => { HH('new Alarmanlage(new Thermometer());   // ❌'); fehler('❌ CS1503: cannot convert from Thermometer to Rauchmelder'); say('Jetzt ist das Thermometer draußen. Jeder neue Sensor = Alarmanlage wieder umschreiben.'); },
-      () => { HH('public interface ISensor', 'class Thermometer : ISensor', 'class Rauchmelder : ISensor'); hide_('err'); unlink(sc, 'al'); show_('is'); link(sc, 'th', 'is', { color: 'var(--x)', dash: true, from: 'top', to: 'bottom', label: 'setzt um' }); link(sc, 'rm', 'is', { color: 'var(--x)', dash: true, from: 'top', to: 'bottom' }); say('Lösung: der gemeinsame <b>Vertrag</b>. Beide Sensoren unterschreiben ihn.'); },
-      () => { HH('private ISensor _sensor', 'public Alarmanlage(ISensor'); typ('ISensor'); link(sc, 'al', 'is', { color: 'var(--ok)', label: 'kennt nur den Vertrag' }); say('Die Alarmanlage kennt <b>keine</b> konkrete Klasse mehr – nur ISensor.'); },
-      () => { HH('new Alarmanlage(new Thermometer());   // ✅', 'new Alarmanlage(new Rauchmelder());   // ✅'); const e = $('err'); e.className = 'okbox pop'; e.textContent = '✅ beide Sensoren passen – Alarmanlage unverändert'; say('Ein dritter Sensor? Neue Klasse <code>: ISensor</code> – die Alarmanlage bleibt, wie sie ist.'); },
-    ]);
-  } },
-
-// ---------- 5: Dependency Injection ----------
-{ ch: 7, title: 'Dependency Injection: Abhängigkeiten hineingeben', code: cDI, hl: [],
-  text: `<p>Die Alarmanlage <b>braucht</b> einen Sensor – das ist ihre <b>Abhängigkeit</b> (Dependency). Statt sie selbst mit <code>new</code> zu erzeugen, bekommt sie sie von <b>außen</b> über den Konstruktor <b>hineingegeben</b> (injiziert).</p>
-<p>Vorteile:<br>
-• <b>austauschbar</b>: dieselbe Alarmanlage mit Thermometer, Rauchmelder, …<br>
-• <b>testbar</b>: Ein <code>FakeSensor</code> liefert genau den Wert, den wir testen wollen – ohne echte Hardware, ohne auf 30 °C zu warten.<br>
-• <b>klar</b>: Am Konstruktor sieht man sofort, was eine Klasse braucht.</p>
-<p>Das ist <b>Konstruktor-Injection</b>, die häufigste Form.</p>`,
-  render(st) {
-    const sc = scene();
-    const mk = (id, txt) => { const p = el('div', 'pill'); p.id = id; p.innerHTML = txt; return p; };
-    const anl = wrap('col', [mk('a1', 'a1 : Alarmanlage'), mk('a2', 'a2 : Alarmanlage'), mk('a3', 'test : Alarmanlage')]); anl.style.gap = '30px';
-    const sens = wrap('col', [hid(mk('s1', ':Thermometer 21,5')), hid(mk('s2', ':Rauchmelder 55')), hid(mk('s3', ':FakeSensor 99'))]); sens.style.gap = '30px';
-    const row = wrap('row', [anl, sens]); row.style.gap = '120px'; row.style.flexWrap = 'nowrap';
-    sc.appendChild(wrap('col', [row, konsole('k'), infoBox()])); st.appendChild(sc);
-    const code = steps[cur].code;
-    return seq([
-      () => { H(code, 'a1 = new Alarmanlage'); show_('s1'); link(sc, 'a1', 's1', { label: 'ISensor' }); say('Program erzeugt den Sensor und <b>gibt ihn hinein</b>.'); },
-      () => { H(code, 'a2 = new Alarmanlage'); show_('s2'); link(sc, 'a2', 's2', { label: 'ISensor' }); say('Gleiche Klasse Alarmanlage – anderer Sensor. Keine Zeile in Alarmanlage geändert.'); },
-      () => { H(code, 'test = new Alarmanlage', 'class FakeSensor'); show_('s3'); link(sc, 'a3', 's3', { label: 'ISensor', color: 'var(--ok)' }); say('Zum Testen ein <b>Fake</b>: Wir bestimmen den Messwert selbst.'); },
-      () => { H(code, 'a1.Pruefen()'); print('k', 'False True True'); say('21,5 &gt; 30? nein · 55 &gt; 30? ja · 99 &gt; 30? ja.'); },
-    ]);
-  } },
-
-// ---------- 6: Inversion of Control ----------
-{ ch: 8, title: 'Inversion of Control: die Kontrolle umdrehen', code: cIoC, hl: [],
-  text: `<p><b>Inversion of Control</b> (IoC, „Umkehr der Kontrolle“) ist ein <b>Prinzip</b>: Eine Klasse gibt die Kontrolle ab – darüber, <b>womit</b> sie arbeitet, oder darüber, <b>wann</b> ihr Code läuft. Rechts in drei Stufen:</p>
-<table class="t"><tr><th></th><th>wer wählt den Sensor?</th><th>wer ruft wen?</th></tr>
-<tr><td>1) ohne IoC</td><td>die <b>Klasse</b> selbst (<code>new</code> innen)</td><td>unser Code ruft alles</td></tr>
-<tr><td>2) IoC durch DI</td><td><b>Program</b> (Composition Root)</td><td>unser Code ruft alles</td></tr>
-<tr><td>3) IoC durch Rückruf</td><td>–</td><td><b>Sort</b> ruft unser <code>CompareTo</code></td></tr></table>
-<p><b>Wie hängt IoC mit Dependency Injection zusammen?</b> IoC ist der <b>Oberbegriff</b> (das <i>Was</i>: Kontrolle abgeben), DI ist eine <b>Technik</b> dafür (das <i>Wie</i>: Abhängigkeiten von außen hineingeben). Jede DI ist IoC – aber nicht jede IoC ist DI: Auch <b>Rückrufe</b> (<code>CompareTo</code>, <code>Dispose</code> durch <code>using</code>, Events) sind IoC – „Don't call us, we call you“.</p>
-<p>In großen Programmen (ASP.NET, MAUI) steckt ein <b>DI-Container</b> alles zusammen: <code>services.AddSingleton&lt;ISensor, Thermometer&gt;()</code> – das ist Stufe 2, nur automatisch.</p>`,
-  render(st) {
-    const sp = (id, titel, teile) => { const c = wrap('col', [lab(titel), ...teile]); c.id = id; c.style.opacity = '.2'; c.style.transition = 'opacity .4s'; return c; };
-    const mk = (html, cls) => el('div', cls || 'pill', html);
-    const wer = (id, t) => { const d = el('div', 'story', t); d.id = id; d.style.visibility = 'hidden'; return d; };
-    const s1 = sp('s1', '1) ohne IoC', [mk('Program'), el('div', 'ar k', '↓ new Alarmanlage()'), mk('Alarmanlage'), el('div', 'ar bad', '↓ new Thermometer()'), mk('Thermometer'), wer('w1', '🎛️ Alarmanlage steuert')]);
-    const s2 = sp('s2', '2) IoC durch DI', [mk('Program.cs<br><small>Composition Root</small>', 'pill hat'), el('div', 'ar ok', '↓ new Rauchmelder()'), mk('Rauchmelder'), el('div', 'ar ok', '↓ hineingeben'), mk('Alarmanlage(ISensor)'), wer('w2', '🎛️ Program steuert')]);
-    const s3 = sp('s3', '3) IoC durch Rückruf', [mk('Program'), el('div', 'ar k', '↓ Sort()'), mk('List&lt;T&gt;.Sort'), el('div', 'ar ok', '↓ ruft zurück'), mk('Geraet.CompareTo', 'pill hat'), wer('w3', '🎛️ Sort steuert den Ablauf')]);
-    const row = wrap('row top', [s1, s2, s3]); row.style.gap = '40px';
-    const ober = el('div', 'okbox', '<b>IoC</b> (Prinzip: Kontrolle abgeben) ⊃ <b>Dependency Injection</b> (Stufe 2, auch per DI-Container) · <b>Rückruf</b> (Stufe 3: CompareTo, using → Dispose, Events)'); ober.id = 'ober'; ober.style.visibility = 'hidden';
-    st.appendChild(wrap('col', [row, ober, infoBox()]));
-    const code = steps[cur].code;
-    const an = id => { $(id).style.opacity = '1'; };
-    const sicht = id => { $(id).style.visibility = 'visible'; $(id).classList.add('pop'); };
-    return seq([
-      () => { H(code, 'public Alarmanlage() { _sensor = new Thermometer(); }'); an('s1'); say('Start: Die Alarmanlage <b>wählt und erzeugt</b> ihren Sensor selbst.'); },
-      () => { H(code, 'Alarmanlage anlage = new Alarmanlage();'); sicht('w1'); say('Program kann nur „Alarmanlage“ sagen – <b>welcher</b> Sensor, entscheidet die Klasse. Die Kontrolle liegt <b>innen</b>.'); },
-      () => { H(code, 'public Alarmanlage(ISensor sensor) { _sensor = sensor; }'); an('s2'); say('Umprogrammieren: Das <code>new</code> wandert <b>aus der Klasse hinaus</b>. Die Alarmanlage bekommt den Sensor nur noch.'); },
-      () => { H(code, 'ISensor sensor = new Rauchmelder();', 'new Alarmanlage(sensor)'); sicht('w2'); say('Jetzt entscheidet <b>Program</b> (Composition Root). Die Kontrolle ist <b>umgedreht</b> – das ist <b>Dependency Injection</b>.'); },
-      () => { H(code, 'geraete.Sort();'); an('s3'); say('Andere Art von IoC: <b>Wir</b> rufen Sort auf …'); },
-      () => { H(code, 'public int CompareTo', 'return PingMs.CompareTo'); sicht('w3'); say('… aber <b>Sort</b> entscheidet, wann und wie oft <b>unser</b> CompareTo läuft. „Don’t call us, we call you.“'); },
-      () => { sicht('ober'); say('IoC ist der Oberbegriff. DI ist eine Technik dafür, der Rückruf eine andere.'); },
-    ]);
-  } },
-
-// ---------- 7: Zusammenfassung ----------
-{ ch: 9, title: 'Zusammenfassung', code: C(`
+{ ch: 6, title: 'Zusammenfassung', code: C(`
 interface ISensor { double Messen(); }               // Vertrag
 interface IHatSensor { ISensor Sensor { get; } }     // hat-Beziehung im Vertrag
+interface IGeraet : IComparable<IGeraet> { }         // gemischt sortieren
 class Geraet : IComparable<Geraet>, IDisposable { }  // Sort() + using
-class NachName : IComparer<Geraet> { }               // Sort(new NachName())
-private ISensor _sensor;                             // gegen ein Interface
-new Alarmanlage(new Thermometer());                  // Dependency Injection = IoC`), hl: [],
+class NachName : IComparer<Geraet> { }               // Sort(new NachName())`), hl: [],
   text: `<p><b>Merksätze:</b></p>
-<p>1. Ein Interface ist ein <b>Vertrag</b>: was eine Klasse <b>kann</b>, nicht wie. Eine Klasse kann <b>viele</b> Interfaces umsetzen. Ein Interface hat <b>keine Felder</b> – eine hat-Beziehung kann es nur über Property oder Methode verlangen.<br>
-2. <b>IComparable</b> = sich selbst vergleichen (eine Ordnung), <b>IComparer</b> = austauschbare Vergleichsregel (viele).<br>
-3. <b>IDisposable</b> + <code>using</code> = Ressourcen freigeben, auch bei Exceptions.<br>
-4. Programmiere <b>gegen ein Interface</b>, nicht gegen eine Klasse.<br>
-5. <b>Dependency Injection</b>: Abhängigkeiten über den Konstruktor hineingeben.<br>
-6. <b>Inversion of Control</b> ist das Prinzip (Kontrolle abgeben), <b>DI</b> eine Technik dafür, der <b>Rückruf</b> (Sort → CompareTo) eine andere.</p>`,
+<p>1. Ein Interface ist ein <b>Vertrag</b>: was eine Klasse <b>kann</b>, nicht wie. Eine Klasse kann <b>viele</b> Interfaces umsetzen.<br>
+2. Ein Interface hat <b>keine Felder</b> – eine hat-Beziehung kann es nur über eine <b>Property</b> verlangen.<br>
+3. <b>IComparable</b> = sich selbst vergleichen (eine Ordnung), <b>IComparer</b> = austauschbare Vergleichsregel (viele).<br>
+4. Verschiedene Klassen gemischt sortieren: das <b>Interface</b> erbt <code>IComparable&lt;IGeraet&gt;</code>.<br>
+5. <b>IDisposable</b> + <code>using</code> = Ressourcen freigeben, auch bei Exceptions.</p>
+<p>Weiter geht es mit <a href="L03.3_DependencyInjection.html" style="color:var(--accent)">Gegen ein Interface, DI und IoC</a>.</p>`,
   render(st) {
     st.appendChild(el('table', 't pop', `<tr><th>Interface</th><th>Methode(n)</th><th>wer ruft auf?</th></tr>
 <tr><td><code>IComparable&lt;T&gt;</code></td><td><code>CompareTo(other)</code></td><td><code>Sort()</code>, <code>Max</code>, <code>Min</code></td></tr>
 <tr><td><code>IComparer&lt;T&gt;</code></td><td><code>Compare(a, b)</code></td><td><code>Sort(comparer)</code></td></tr>
-<tr><td><code>IDisposable</code></td><td><code>Dispose()</code></td><td><code>using</code></td></tr>
-<tr><td><code>ISensor</code> (eigenes)</td><td><code>Messen()</code></td><td>die Klasse, der er injiziert wurde</td></tr>`));
+<tr><td><code>IDisposable</code></td><td><code>Dispose()</code></td><td><code>using</code></td></tr>`));
   } },
 ];
 
