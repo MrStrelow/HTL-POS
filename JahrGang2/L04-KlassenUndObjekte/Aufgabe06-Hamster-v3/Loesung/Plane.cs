@@ -1,129 +1,92 @@
-﻿namespace Hamster;
-
-public class Plane
+// Das Spielfeld: ein 2D-Array zum Zeichnen, Hamster im Array, Seedlings im Dictionary.
+class Plane
 {
+    // Felder
     private string[,] _plane;
-    private static string _earthRepresentation = "🟫";
+    private string _earthRepresentation = "🟫";
+    private Hamster[] _hamsters;
 
-    public int Size { get; }
+    // hat-Beziehung: viele Seedlings, schnell über ihre Position zu finden -> Dictionary
+    private Dictionary<(int x, int y), Seedling> _seedlings = new Dictionary<(int x, int y), Seedling>();
 
-    private Dictionary<(int x, int y), Seedling> _seedlings = new();
+    // Properties
+    public int Size { get; private set; }
 
-    // Hamster sind nun ein Dictionary
-    private Dictionary<(int x, int y), Hamster> _hamsters = new();
-
-    public Plane(int size)
+    // Konstruktor: der Startzustand
+    public Plane(int size, Hamster[] hamsters, Seedling[] seedlings)
     {
-        var random = new Random();
         Size = size;
         _plane = new string[size, size];
+        _hamsters = hamsters;
 
-        for (int i = 0; i < size; i++)
+        foreach (Seedling seedling in seedlings)
         {
-            for (int j = 0; j < size; j++)
+            _seedlings[seedling.Position] = seedling;
+        }
+    }
+
+    // Methoden: das Verhalten
+    public void Simulate(string direction)
+    {
+        foreach (Hamster hamster in _hamsters)
+        {
+            hamster.Move(direction);
+
+            // Guard: hier liegt kein Seedling ❌
+            if (!_seedlings.ContainsKey(hamster.Position))
             {
-                _plane[i, j] = _earthRepresentation;
+                continue;
             }
-        }
 
-        int numberOfSeedlings = random.Next(1, size * size);
-        for (int i = 0; i < numberOfSeedlings; i++)
-        {
-            var Seedling = new Seedling(this);
-            _seedlings[Seedling.Position] = Seedling;
-        }
-
-        int numberOfHamster = random.Next(1, size * size - numberOfSeedlings + 1);
-        for (int i = 0; i < numberOfHamster; i++)
-        {
-            var hamster = new Hamster(this);
-            // Einfügen in das Dictionary über die Position
-            _hamsters[hamster.Position] = hamster;
+            // gewünschter Zustand ✅: der Hamster frisst, der Seedling verschwindet vom Spielfeld
+            hamster.Eat(_seedlings[hamster.Position]);
+            _seedlings.Remove(hamster.Position);
         }
     }
 
-    public void SimulateHamster()
+    public void Print()
     {
-        foreach (var hamster in _hamsters.Values)
-        {
-            hamster.Move();
-        }
-    }
+        AssignRepresentations();
 
-    public void Print(int timeToSleep = 500)
-    {
-        AssignElementsToPlane();
-        Console.SetCursorPosition(0, 0);
-
-        for (int i = 0; i < Size; i++)
+        for (int y = 0; y < Size; y++)
         {
-            for (int j = 0; j < Size; j++)
+            for (int x = 0; x < Size; x++)
             {
-                Console.Write(_plane[i, j]);
+                Console.Write(_plane[y, x]);
             }
             Console.WriteLine();
         }
 
-        Thread.Sleep(timeToSleep);
-    }
-
-    public (int x, int y) Position(Hamster hamster, Direction direction)
-    {
-        var futurePosition = hamster.Position;
-
-        switch (direction)
+        foreach (Hamster hamster in _hamsters)
         {
-            case Direction.UP:
-                if (futurePosition.y > 0) futurePosition.y--; break;
-            case Direction.DOWN:
-                if (futurePosition.y < Size - 1) futurePosition.y++; break;
-            case Direction.LEFT:
-                if (futurePosition.x > 0) futurePosition.x--; break;
-            case Direction.RIGHT:
-                if (hamster.Position.x < Size - 1) futurePosition.x++; break;
-        }
-
-        return futurePosition;
-    }
-
-    public void AssignElementsToPlane()
-    {
-        for (int i = 0; i < Size; i++)
-        {
-            for (int j = 0; j < Size; j++)
+            string mund = "";
+            foreach (Seedling seedling in hamster.Mouth)
             {
-                _plane[i, j] = _earthRepresentation;
+                mund += seedling.Representation;
+            }
+            Console.WriteLine($"{hamster.Representation} {hamster.GetHashCode()} auf {hamster.Position} – im Mund: {mund}");
+        }
+    }
+
+    // Zuerst überall Erde, dann die Seedlings, dann die Hamster ins 2D-Array schreiben
+    private void AssignRepresentations()
+    {
+        for (int y = 0; y < Size; y++)
+        {
+            for (int x = 0; x < Size; x++)
+            {
+                _plane[y, x] = _earthRepresentation;
             }
         }
 
-        foreach (var Seedling in _seedlings.Values)
+        foreach (Seedling seedling in _seedlings.Values)
         {
-            _plane[Seedling.Position.y, Seedling.Position.x] = Seedling.Representation;
+            _plane[seedling.Position.y, seedling.Position.x] = seedling.Representation;
         }
 
-        foreach (var hamster in _hamsters.Values)
+        foreach (Hamster hamster in _hamsters)
         {
             _plane[hamster.Position.y, hamster.Position.x] = hamster.Representation;
         }
-    }
-
-    public bool AssignInitialPosition(Hamster hamster, (int x, int y) key)
-    {
-        if (!_seedlings.ContainsKey(key) && !_hamsters.ContainsKey(key))
-        {
-            _plane[key.y, key.x] = hamster.Representation;
-            return true;
-        }
-        return false;
-    }
-
-    public bool AssignInitialPosition(Seedling Seedling, (int x, int y) key)
-    {
-        if (!_seedlings.ContainsKey(key) && !_hamsters.ContainsKey(key))
-        {
-            _plane[key.y, key.x] = Seedling.Representation;
-            return true;
-        }
-        return false;
     }
 }

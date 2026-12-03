@@ -1,46 +1,49 @@
-// Ein Hamster läuft über das Spielfeld und sammelt Seedlings in seinem Mund.
+// Ein Hamster trägt immer einen Seedling herum (hat-Beziehung).
 class Hamster
 {
-    // Properties: der Zustand
-    public (int x, int y) Position { get; private set; }
-    public string Representation { get; } = "🐹";
+    // Felder: der Zustand
+    private Seedling _mouth;          // hat-Beziehung
 
-    // hat-Beziehung: 1 Hamster hat viele Seedlings im Mund -> Liste
-    public List<Seedling> Mouth { get; } = new List<Seedling>();
+    // Properties: Zustand und Verhalten
+    public string Representation { get; } = "🐹";      // Variante 5: nur lesen
+    public (int x, int y) Position { get; private set; } // Variante 4: ändern nur die Klasse
+    public Plane Plane { get; set; }                     // Variante 3: der Hamster kennt sein Spielfeld (hat-Beziehung)
+
+    public Seedling Mouth                               // Variante 6: nur get, eigenes Feld _mouth
+    {
+        get
+        {
+            return _mouth;
+        }
+    }
 
     // Konstruktor: der Startzustand
-    public Hamster((int x, int y) position)
+    public Hamster((int x, int y) position, Seedling mouth)
     {
         Position = position;
+        _mouth = mouth;
     }
 
     // Methoden: das Verhalten
-    public void Move(string direction)
+    public void Move()
     {
-        (int x, int y) ziel = Position;
+        // der Seedling, den er herumträgt, kommt mit
+        _mouth.Position = Position;
 
-        if (direction == "oben")
+        // ganz oben angekommen? -> unten wieder hinein
+        int y = Position.y;
+        if (y == 0)
         {
-            ziel.y--;
-        }
-        if (direction == "unten")
-        {
-            ziel.y++;
-        }
-        if (direction == "links")
-        {
-            ziel.x--;
-        }
-        if (direction == "rechts")
-        {
-            ziel.x++;
+            y = Plane.Size;
         }
 
-        Position = ziel;
+        y--;
+        Position = (Position.x, y);
     }
 
-    public void Eat(Seedling seedling)
+    public void Take(Seedling seedling)
     {
-        Mouth.Add(seedling);
+        _mouth = seedling;
+        Console.WriteLine($"{Representation} {GetHashCode()} trägt jetzt {seedling.Representation} {seedling.GetHashCode()} herum");
     }
 }

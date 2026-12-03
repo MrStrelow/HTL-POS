@@ -1,58 +1,46 @@
-﻿namespace Hamster;
-
-public class Hamster
+// Ein Hamster läuft über das Spielfeld und sammelt Seedlings in seinem Mund.
+class Hamster
 {
-    // Felder
-    private static string _hungryRepresentation = "😡";
-    private static string _fedRepresentation = "🐹";
-
-    // Eigenschaften (Properties)
+    // Properties: der Zustand
     public (int x, int y) Position { get; private set; }
-    public string Representation { get; private set; }
-    public bool IsHungry { get; private set; }
+    public string Representation { get; } = "🐹";
 
-    // Beziehungen
-    private Plane plane;
+    // hat-Beziehung: 1 Hamster hat viele Seedlings im Mund -> Liste
+    public List<Seedling> Mouth { get; } = new List<Seedling>();
 
-    // Konstruktor
-    public Hamster(Plane plane)
+    // Konstruktor: der Startzustand
+    public Hamster((int x, int y) position)
     {
-        IsHungry = false;
-        Representation = _fedRepresentation;
-        this.plane = plane;
-
-        PositionAndManageHamster();
+        Position = position;
     }
 
-    // Methoden
-    private void PositionAndManageHamster()
+    // Methoden: das Verhalten
+    public void Move(string direction)
     {
-        var random = new Random();
-        bool done;
-        int x, y;
+        (int x, int y) ziel = Position;
 
-        do
+        if (direction == "oben")
         {
-            x = random.Next(plane.Size);
-            y = random.Next(plane.Size);
+            ziel.y--;
+        }
+        if (direction == "unten")
+        {
+            ziel.y++;
+        }
+        if (direction == "links")
+        {
+            ziel.x--;
+        }
+        if (direction == "rechts")
+        {
+            ziel.x++;
+        }
 
-            done = plane.AssignInitialPosition(this, (x, y));
-        } while (!done);
-
-        Position = (x, y);
+        Position = ziel;
     }
 
-    public void Move()
+    public void Eat(Seedling seedling)
     {
-        var random = new Random();
-        int index = random.Next(Enum.GetValues<Direction>().Length);
-        var direction = Enum.GetValues<Direction>()[index];
-
-        Position = plane.Position(this, direction);
-    }
-
-    public override string ToString()
-    {
-        return Representation;
+        Mouth.Add(seedling);
     }
 }

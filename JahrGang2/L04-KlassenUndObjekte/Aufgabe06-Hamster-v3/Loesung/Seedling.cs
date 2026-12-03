@@ -1,32 +1,13 @@
-﻿namespace Hamster;
-
-public class Seedling
+// Ein Seedling (Keimling) liegt auf dem Spielfeld, bis ihn ein Hamster frisst.
+class Seedling
 {
-    // Felder
-    // Eigenschaften (Properties)
+    // Properties: der Zustand
     public (int x, int y) Position { get; private set; }
-    public static string Representation => "🌱";
+    public string Representation { get; } = "🌱";
 
-    public Plane Plane { get; set; }
-
-    // Konstruktor
-    public Seedling(Plane plane)
+    // Konstruktor: der Startzustand
+    public Seedling((int x, int y) position)
     {
-        Plane = plane;
-
-        // position and manage Seedlingling
-        var random = new Random();
-        bool done;
-        int x, y;
-
-        do
-        {
-            x = random.Next(Plane.Size);
-            y = random.Next(Plane.Size);
-
-            done = Plane.AssignInitialPosition(this, (x, y));
-        } while (!done);
-
-        Position = (x, y);
+        Position = position;
     }
 }

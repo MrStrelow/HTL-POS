@@ -1,13 +1,13 @@
-// Ein Seedling (Keimling) liegt auf dem Spielfeld, bis ihn ein Hamster frisst.
+// Ein Seedling (Keimling). Er hat nur Felder – keinen Konstruktor.
 class Seedling
 {
-    // Properties: der Zustand
-    public (int x, int y) Position { get; private set; }
-    public string Representation { get; } = "🌱";
+    // Felder: der Zustand
+    public string _representation = "🌱";
+    public (int x, int y) _position;
 
     // Konstruktor: der Startzustand
-    public Seedling((int x, int y) position)
-    {
-        // TODO Schritt 1: Position setzen
-    }
+    // (keiner – die Felder werden im Hauptprogramm mit dem Punkt gesetzt)
+
+    // Methoden: das Verhalten
+    // (keine)
 }

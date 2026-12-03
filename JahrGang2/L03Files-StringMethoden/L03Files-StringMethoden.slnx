@@ -1,6 +1,10 @@
 <Solution>
-  <Project Path="Aufgabe01-Stempeluhr/Aufgabe01-Stempeluhr.csproj"/>
-  <Project Path="Aufgabe03-Lagerroboter/Aufgabe03-Lagerroboter.csproj"/>
-  <Project Path="Skripten/Skripten.csproj" Id="58beb644-0279-49d9-9443-5ecf1a672f6c" />
-  <Project Path="ZettelUebungen/ZettelUebungen.csproj" Id="ca802ff0-1750-41c1-9556-d79da689cefa" />
+  <Folder Name="/Material/">
+    <Project Path="Skripten/Skripten.csproj" Id="58beb644-0279-49d9-9443-5ecf1a672f6c" />
+    <Project Path="ZettelUebungen/ZettelUebungen.csproj" Id="ca802ff0-1750-41c1-9556-d79da689cefa" />
+    <Project Path="SMUe/SMUe.csproj" />
+  </Folder>
+  <Folder Name="/Aufgaben/">
+    <Project Path="Aufgabe01-Stempeluhr/Aufgabe01-Stempeluhr.csproj" />
+  </Folder>
 </Solution>

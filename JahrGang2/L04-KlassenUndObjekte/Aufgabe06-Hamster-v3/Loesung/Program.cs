@@ -1,33 +1,41 @@
-﻿using Hamster;
 using System.Text;
 
-// User Input:
 Console.OutputEncoding = Encoding.UTF8;
-
-string promptForUser = "Wie groß soll die Wiese sein?: ";
-Console.Write(promptForUser);
-
-int sizeOfPlane;
-
-while (!int.TryParse(Console.ReadLine(), out sizeOfPlane))
-{
-    Console.Clear();
-
-    Console.ForegroundColor = ConsoleColor.Red;
-    Console.WriteLine("Input is not an integer number. Please try again.");
-    Console.ResetColor();
-
-    Console.Write(promptForUser);
-}
-
-Console.Clear();
 Console.CursorVisible = false;
 
-// Erstelle das Feld und simuliere Hamster und Seedling dort drinnen.
-Plane spielfeld = new Plane(sizeOfPlane);
+// Dieses Hauptprogramm ist FERTIG.
 
-while (true)
+Hamster[] hamsters =
 {
-    spielfeld.SimulateHamster();
-    spielfeld.Print();
+    new Hamster((0, 0)),
+    new Hamster((2, 3)),
+    new Hamster((3, 0))
+};
+
+Seedling[] seedlings =
+{
+    new Seedling((2, 0)),
+    new Seedling((4, 4)),
+    new Seedling((5, 1)),
+    new Seedling((1, 2)),
+    new Seedling((0, 5))
+};
+
+Plane plane = new Plane(6, hamsters, seedlings);
+
+// Alle Hamster gehen denselben festen Weg – ohne Zufall
+string[] weg = { "rechts", "rechts", "unten", "unten", "links", "oben" };
+
+Console.Clear();
+plane.Print();
+Thread.Sleep(1000);
+
+foreach (string direction in weg)
+{
+    plane.Simulate(direction);
+
+    Console.Clear();
+    Console.WriteLine($"alle gehen nach {direction}");
+    plane.Print();
+    Thread.Sleep(1000);
 }

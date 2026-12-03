@@ -2,8 +2,58 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
+<script>
+/* LANGSAMES-SCROLLEN: Springt die Animation zu einer anderen Code-Stelle, wird langsam
+   dorthin gescrollt (sanft an- und abbremsen), damit man mit den Augen folgen kann. */
+(function () {
+  function langsam(box, ziel, ms) {
+    const start = box.scrollTop, max = box.scrollHeight - box.clientHeight;
+    ziel = Math.max(0, Math.min(max, ziel));
+    const weg = ziel - start;
+    if (Math.abs(weg) < 2) { return; }
+    const dauer = Math.min(1400, ms + Math.abs(weg) * 0.6);
+    const t0 = performance.now(), id = (box._scrollId || 0) + 1;
+    box._scrollId = id;
+    const schritt = (t) => {
+      if (box._scrollId !== id) { return; }
+      const x = Math.min(1, (t - t0) / dauer);
+      const e = x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
+      box.scrollTop = start + weg * e;
+      if (x < 1) { requestAnimationFrame(schritt); }
+    };
+    requestAnimationFrame(schritt);
+  }
+  function scrollBox(e) {
+    let p = e.parentElement;
+    while (p && p !== document.body && p !== document.documentElement) {
+      const oy = getComputedStyle(p).overflowY;
+      if ((oy === 'auto' || oy === 'scroll') && p.scrollHeight > p.clientHeight) { return p; }
+      p = p.parentElement;
+    }
+    return document.scrollingElement || document.documentElement;
+  }
+  window.slowScroll = langsam;
+  Element.prototype.scrollIntoView = function (opt) {
+    const block = (opt && typeof opt === 'object' && opt.block) || (opt === false ? 'end' : 'start');
+    const box = scrollBox(this);
+    const r = this.getBoundingClientRect();
+    const seite = box === document.scrollingElement || box === document.documentElement;
+    const b = seite ? { top: 0, bottom: window.innerHeight, height: window.innerHeight } : box.getBoundingClientRect();
+    let d;
+    if (block === 'center') { d = r.top + r.height / 2 - (b.top + b.height / 2); }
+    else if (block === 'nearest') {
+      if (r.top < b.top) { d = r.top - b.top - 8; }
+      else if (r.bottom > b.bottom) { d = r.bottom - b.bottom + 8; }
+      else { return; }
+    }
+    else if (block === 'end') { d = r.bottom - b.bottom; }
+    else { d = r.top - b.top; }
+    langsam(box, box.scrollTop + d, 700);
+  };
+})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Properties und Data Hiding</title>
+<title>Eigenschaften und Data Hiding</title>
 <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root {
@@ -144,7 +194,7 @@
   .hm.big { font-size: 44px; } .hm.spin { animation: spin 1.2s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }
   .cell { overflow: visible; }
   .fv.bad { color: var(--bad); outline: 2px solid var(--bad); border-radius: 4px; }
-  .frow.locked .fn::before { content: "🔒 "; }
+  .lk { margin-right: 4px; }
   .clshead.on { background: rgba(245,158,11,.35); }
   .hlf { background: rgba(245,158,11,.25); color: var(--x); border-radius: 4px; }
   .obj.seed { border-color: #a78bfa; } .obj.seed .objhead { background: rgba(167,139,250,.18); }
@@ -173,15 +223,15 @@
 <body>
 <header>
   <div>
-    <h1>🔒 Properties und Data Hiding</h1>
-    <p>Weiter: Pfeiltasten ← → oder Leertaste · private, public, Data Hiding, get, set, Properties, + und -</p>
+    <h1>🔒 Eigenschaften und Data Hiding</h1>
+    <p>Weiter: Pfeiltasten ← → oder Leertaste · private, public, Data Hiding, get, set, Eigenschaften, + und -</p>
   </div>
   <div id="tabs"></div>
 </header>
 <main>
   <div id="titlebar"><h2 id="title"></h2><span id="counter"></span></div>
   <div id="content">
-    <section id="left" class="pane"><div class="panehead file" id="headMain">📄 Program.cs</div><div id="codebox" class="mono"></div><div class="panehead file" id="headKl">📄 Hamster.cs</div><div id="codebox2" class="mono"></div></section>
+    <section id="left" class="pane"><div class="panehead file" id="headMain">📄 Program.cs</div><div id="codebox" class="mono"></div><div class="split-h" id="sc" title="ziehen: Höhe der beiden Code-Dateien"></div><div class="panehead file" id="headKl">📄 Hamster.cs</div><div id="codebox2" class="mono"></div></section>
     <div class="split-v" id="sv" title="ziehen: Breite von Code / Animation"></div>
     <div id="right">
       <section class="pane" style="flex:1.9"><div class="panehead">🎬 Animation</div><div id="stage"></div></section>
@@ -244,6 +294,7 @@ function renderCode(lines, hl) {
   const zeigeMain = !leer(main) || leer(kl);
   $('headMain').style.display = main.style.display = zeigeMain ? '' : 'none';
   $('headKl').style.display = kl.style.display = leer(kl) ? 'none' : '';
+  $('sc').style.display = (zeigeMain && !leer(kl)) ? '' : 'none';   // Trennlinie nur, wenn beide Dateien sichtbar sind
 }
 function setHl(hl) { document.querySelectorAll('.cl').forEach((d, i) => { d.classList.toggle('hl', hl.includes(i)); if (!hl.includes(i)) d.classList.remove('blink'); }); const f = document.getElementById('code-' + Math.min(...hl)); if (f && hl.length) f.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
 // Schleifenkopf blinkt, wenn die Schleife (weiter)laeuft
@@ -423,7 +474,7 @@ function umlBox(id, name, felder, methoden, opts = {}) {
   return b;
 }
 const colorVis = x => x.startsWith('-') ? `<span style="color:var(--bad)">-</span>${x.slice(1)}` : `<span style="color:var(--ok)">+</span>${x.slice(1)}`;
-function lock(id, felder) { felder.forEach(f => { const e = $(id + '-' + f); if (e) e.parentElement.classList.add('locked'); }); }
+function lock(id, felder) { felder.forEach(f => { const e = $(id + '-' + f); if (!e) return; const fn = e.parentElement.querySelector('.fn'); fn.insertAdjacentHTML('afterbegin', `<span class="lk" id="${id}-lk-${f}">🔒</span>`); }); }
 function bad(id, f) { const e = $(id + '-' + f); if (e) e.classList.add('bad'); }
 function hinweis(st, html, farbe) { st.style.flexDirection = 'column'; const l = el('div', 'label fade', html); l.style.marginTop = '22px'; l.style.color = farbe || 'var(--x)'; l.style.fontSize = '17px'; st.appendChild(l); return l; }
 const hansKarte = (felder, opts = {}) => objCard('oh', '<u>#28016690</u> : Hamster', felder, Object.assign({ pop: true }, opts));
@@ -433,24 +484,55 @@ const codeOffen = [
   'Hamster hans = new Hamster((1, 5), s1);',
   'hans._position = (-5, 99);    // 😱',
   'hans._planeSize = 0;           // 😱',
+  'hans.SinusPause(25000000);     // 😱 interne Hilfsmethode von außen aufgerufen',
   '',
   'class Hamster',
   '{',
   '    // Felder: der Zustand',
   '    public (int x, int y) _position;',
   '    public int _planeSize = 10;',
-  '    ...',
+  '',
+  '    // Methoden: das Verhalten',
+  '    public void Move()',
+  '    {',
+  '        ...',
+  '        SinusPause();          // der Hamster verschnauft nach jedem Schritt',
+  '    }',
+  '',
+  '    // Hilfsmethode: rechnet ungefähr ms Millisekunden lang, damit der Hamster kurz wartet',
+  '    public void SinusPause(int ms = 500)',
+  '    {',
+  '        double summe = 0;',
+  '        for (long i = 0; i < ms * 5000L; i++)',
+  '        {',
+  '            summe += Math.Sin(i);',
+  '        }',
+  '    }',
   '}'
 ];
 const codePrivate = [
   'hans._position = (-5, 99);    // ❌ CS0122: nicht zugänglich',
+  'hans.SinusPause(25000000);     // ❌ CS0122: nicht zugänglich',
+  'hans.Move();                   // ✅ Move ruft SinusPause selbst auf',
   '',
   'class Hamster',
   '{',
   '    // Felder: der Zustand',
   '    private (int x, int y) _position;',
   '    private int _planeSize = 10;',
-  '    ...',
+  '',
+  '    // Methoden: das Verhalten',
+  '    public void Move()',
+  '    {',
+  '        ...',
+  '        SinusPause();          // ✅ innerhalb der Klasse erlaubt',
+  '    }',
+  '',
+  '    // Hilfsmethode: nur für die Klasse selbst',
+  '    private void SinusPause(int ms = 500)',
+  '    {',
+  '        ...',
+  '    }',
   '}'
 ];
 const codeGetSet = [
@@ -482,7 +564,7 @@ const codeGetSet = [
   '    }',
   '}'
 ];
-const codeProperty = [
+const codeEigenschaft = [
   'hans.Position = (-5, 99);             // set → wird ignoriert',
   'hans.Position = (2, 3);               // set ✅',
   'Console.WriteLine(hans.Position);     // get → (2, 3)',
@@ -493,7 +575,7 @@ const codeProperty = [
   '    private (int x, int y) _position;',
   '    private int _planeSize = 10;',
   '',
-  '    // Properties: Zugriff auf den Zustand',
+  '    // Eigenschaften: Zugriff auf den Zustand',
   '    public (int x, int y) Position',
   '    {',
   '        get { return _position; }',
@@ -517,7 +599,7 @@ const codeAuto = [
   '',
   'class Hamster',
   '{',
-  '    // Properties: der Zustand',
+  '    // Eigenschaften: Zustand und Verhalten',
   '    public (int x, int y) Position { get; private set; }',
   '    public string Representation { get; } = "🐹";',
   '',
@@ -529,38 +611,144 @@ const codeAuto = [
   '}'
 ];
 
+
+// liefert die Zeilennummern, die einen der Texte enthalten (damit hl nicht von Hand gezählt werden muss)
+function zeilen(code, ...teile) { const r = []; code.forEach((l, i) => { if (teile.some(t => l.includes(t))) r.push(i); }); return r; }
+const PROGRAM_GETSET = ['hans.SetPosition((2, 3));', 'Console.WriteLine(hans.GetPosition());', ''];
+const KLASSE_GETSET = [
+  'class Hamster',
+  '{',
+  '    // Felder: der Zustand',
+  '    private (int x, int y) _position;',
+  '',
+  '    // Methoden: das Verhalten',
+  '    public (int x, int y) GetPosition()',
+  '    {',
+  '        return _position;',
+  '    }',
+  '',
+  '    public void SetPosition((int x, int y) position)',
+  '    {',
+  '        _position = position;',
+  '    }',
+  '}'
+];
+const PROGRAM_PROP = ['hans.Position = (2, 3);', 'Console.WriteLine(hans.Position);', ''];
+const KLASSE_PROP = [
+  'class Hamster',
+  '{',
+  '    // Eigenschaften: Zustand und Verhalten',
+  '    public (int x, int y) Position',
+  '    {',
+  '        get',
+  '        {',
+  '            return field;',
+  '        }',
+  '        set',
+  '        {',
+  '            field = value;',
+  '        }',
+  '    }',
+  '}'
+];
+const codeVorher = PROGRAM_GETSET.concat(KLASSE_GETSET);
+const codeNachher = PROGRAM_PROP.concat(KLASSE_PROP);
+const KLASSE_AUTO = [
+  'class Hamster',
+  '{',
+  '    // Eigenschaften: Zustand und Verhalten',
+  '    public (int x, int y) Position { get; set; }',
+  '}'
+];
+const codeAutoKurz = PROGRAM_PROP.concat(KLASSE_AUTO);
+
+// ---------- die sechs Varianten: durchgehend dieselbe Eigenschaft Position ----------
+// Nummern 1–6 in der Reihenfolge der Folien
+const GUARD = ['            // Guard: außerhalb des Spielfelds ❌', '            if (value.x < 0 || value.y < 0 ||', '                value.x >= _planeSize || value.y >= _planeSize)', '            {', '                return;', '            }'];
+const V6 = ['hans.Position = (-5, 99);   // set → Guard ❌', 'hans.Position = (2, 3);     // set ✅', 'Console.WriteLine(hans.Position);   // get', '',
+  'class Hamster', '{', '    // Felder: der Zustand', '    private int _planeSize = 10;', '',
+  '    // Eigenschaften: Zustand und Verhalten', '    public (int x, int y) Position', '    {',
+  '        get', '        {', '            return field;', '        }',
+  '        set', '        {'].concat(GUARD, ['            field = value;   // gewünschter Zustand ✅', '        }', '    }', '}']);
+const V5 = ['hans.Position = (-5, 99);   // set → Guard ❌', 'hans.Position = (2, 3);     // set ✅', 'Console.WriteLine(hans.Position);   // get', '',
+  'class Hamster', '{', '    // Felder: der Zustand', '    private (int x, int y) _position;   // backing field', '    private int _planeSize = 10;', '',
+  '    // Eigenschaften: Zustand und Verhalten', '    public (int x, int y) Position', '    {',
+  '        get', '        {', '            return _position;', '        }',
+  '        set', '        {'].concat(GUARD, ['            _position = value;   // gewünschter Zustand ✅', '        }', '    }', '}']);
+const V4 = ['Console.WriteLine(hans.Position);   // ✅ lesen', 'hans.Position = (2, 3);             // ❌ kein set', '',
+  'class Hamster', '{', '    // Felder: der Zustand', '    private (int x, int y) _position;   // backing field', '',
+  '    // Eigenschaften: Zustand und Verhalten', '    public (int x, int y) Position', '    {', '        get', '        {', '            return _position;', '        }', '    }', '',
+  '    // Methoden: das Verhalten', '    public void Move()', '    {', '        _position.y--;   // die Klasse ändert das Feld selbst', '    }', '}'];
+const V1 = ['hans.Position = (-5, 99);           // ✅ – leider auch ungültige Werte', 'Console.WriteLine(hans.Position);   // ✅', '',
+  'class Hamster', '{', '    // Eigenschaften: Zustand und Verhalten', '    public (int x, int y) Position { get; set; }', '}'];
+const V2 = ['Console.WriteLine(hans.Position);   // ✅ lesen', 'hans.Position = (2, 3);             // ❌ set ist private', '',
+  'class Hamster', '{', '    // Eigenschaften: Zustand und Verhalten', '    public (int x, int y) Position { get; private set; }', '',
+  '    // Methoden: das Verhalten', '    public void Move()', '    {', '        Position = (Position.x, Position.y - 1);   // ✅ in der Klasse erlaubt', '    }', '}'];
+const V2init = ['Hamster hans = new Hamster((1, 5));   // ✅ beim Erstellen', 'Console.WriteLine(hans.Position);   // ✅ lesen', 'hans.Position = (2, 3);             // ❌ init: nur beim Erstellen', '',
+  'class Hamster', '{', '    // Eigenschaften: Zustand und Verhalten', '    public (int x, int y) Position { get; init; }', '',
+  '    // Konstruktor: der Startzustand', '    public Hamster((int x, int y) position)', '    {', '        Position = position;   // ✅ beim Erstellen erlaubt', '    }', '',
+  '    // Methoden: das Verhalten', '    public void Move()', '    {', '        Position = (Position.x, Position.y - 1);   // ❌ auch die Klasse darf nicht mehr', '    }', '}'];
+const V3 = ['Console.WriteLine(hans.Position);   // ✅ lesen', 'hans.Position = (2, 3);             // ❌ kein set', '',
+  'class Hamster', '{', '    // Eigenschaften: Zustand und Verhalten', '    public (int x, int y) Position { get; }', '',
+  '    // Konstruktor: der Startzustand', '    public Hamster((int x, int y) position)', '    {', '        Position = position;   // ✅ nur im Konstruktor', '    }', '}'];
+
+// eine Folie pro Variante: Signatur groß + was darf wer?
+function variante(nr, titel, code, teile, lesen, aendern, text, extra, zweit) {
+  return { title: `Eigenschaft – Variante ${nr}: ${titel}`, code, hl: zeilen(code, ...teile), dateiMain: 'Program.cs', dateiKl: 'Hamster.cs', text,
+    render(st) {
+      const c = el('div', 'col'); c.style.gap = '18px';
+      const nrEl = el('div', 'pill pop', `Variante ${nr}`); nrEl.style.fontSize = '18px'; c.appendChild(nrEl);
+      const r = el('div', 'row'); r.style.gap = '20px';
+      const b1 = el('div', 'pill ok pop', `lesen (get): ${lesen}`); b1.style.fontSize = '18px'; b1.style.animationDelay = '.3s';
+      const b2 = el('div', 'pill ' + (aendern.startsWith('✅') ? 'ok' : aendern.startsWith('🔒') ? 'x' : 'bad') + ' pop', `ändern (set): ${aendern}`); b2.style.fontSize = '18px'; b2.style.animationDelay = '.6s';
+      r.appendChild(b1); r.appendChild(b2); c.appendChild(r);
+      if (extra) { const e = el('div', 'label fade', extra); e.style.fontSize = '18px'; e.style.color = 'var(--x)'; e.style.animationDelay = '.9s'; c.appendChild(e); }
+      st.appendChild(c);
+      if (!zweit) return null;
+      return seq([() => {
+        renderCode(zweit.code, zeilen(zweit.code, ...zweit.teile));
+        b2.textContent = `ändern (${zweit.wort}): ${zweit.aendern}`; b2.className = 'pill x pop';
+        const e = el('div', 'label fade', zweit.hinweis); e.style.fontSize = '18px'; e.style.color = 'var(--ok)'; c.appendChild(e);
+      }], 1600);
+    } };
+}
+
 // ===================== Folien =====================
 const NEU = {
   ziele: { title: 'Heute lernst du …', code: [], hl: [],
     text: '<p>Bis jetzt waren alle unsere Felder <code>public</code>. Jeder durfte alles hineinschreiben – auch Unsinn.</p><p>Heute lernen wir, wie ein Objekt seinen <b>Zustand schützt</b>.</p>',
     render(st) {
       const c = el('div', 'col');
-      ['🔒 <b>private</b>: Felder verstecken (Data Hiding)', '🚪 Zugriff nur über <b>Methoden</b>, die prüfen', '🏷️ <b>Properties</b>: get und set in einem', '⚡ <b>Auto-Properties</b>: { get; private set; }', '📐 <b>+</b> und <b>-</b> im Klassendiagramm']
+      ['🔒 <b>private</b>: Felder und Hilfsmethoden verstecken (Data Hiding)', '🚪 Zugriff nur über <b>Methoden</b>, die prüfen', '🏷️ <b>Eigenschaften</b>: get und set in einem', '⚡ <b>Auto-Eigenschaften</b>: { get; private set; }', '📐 <b>+</b> und <b>-</b> im Klassendiagramm']
         .forEach((t, i) => { const p = el('div', 'pill pop', t); p.style.animationDelay = (i * .25) + 's'; p.style.fontSize = '18px'; c.appendChild(p); });
       st.appendChild(c);
     } },
 
   problem: { title: 'Was kann schiefgehen?', code: codeOffen, hl: [0], dateiMain: 'Program.cs', dateiKl: 'Hamster.cs',
-    text: '<p>Alle Felder sind <code>public</code>. Das Hauptprogramm darf <b>alles</b> hineinschreiben.</p><p>Weiter ▶: Der Hamster steht plötzlich auf <code>(-5, 99)</code> – außerhalb des Spielfelds. Und das Spielfeld ist auf einmal <code>0</code> groß.</p><p>Der Hamster kann sich <b>nicht wehren</b>. Niemand prüft, ob die Werte Sinn ergeben.</p>',
+    text: '<p>Alle Felder sind <code>public</code>. Das Hauptprogramm darf <b>alles</b> hineinschreiben.</p><p>Weiter ▶: Der Hamster steht plötzlich auf <code>(-5, 99)</code> – außerhalb des Spielfelds. Und das Spielfeld ist auf einmal <code>0</code> groß.</p><p>Der Hamster kann sich <b>nicht wehren</b>. Niemand prüft, ob die Werte Sinn ergeben.</p><p>Auch die <b>Hilfsmethode</b> <code>SinusPause</code> ist <code>public</code>. Sie ist nur für <code>Move()</code> gedacht – trotzdem ruft das Hauptprogramm sie mit <code>25000000</code> ms auf: Der Hamster würde fast <b>7 Stunden</b> stehen bleiben. Gedacht sind die <code>500</code> ms aus dem Default-Parameter.</p>',
     render(st) {
-      st.appendChild(hansKarte([['_position', '(1, 5)'], ['_planeSize', '10']]));
+      st.appendChild(hansKarte([['_position', '(1, 5)'], ['_planeSize', '10']], { methods: ['Move()', 'SinusPause(ms)'] }));
       return seq([
         () => { setHl([1]); setField('oh', '_position', '(-5, 99)'); bad('oh', '_position'); },
         () => { setHl([2]); setField('oh', '_planeSize', '0'); bad('oh', '_planeSize'); },
-        () => hinweis(st, '😱 Ein <b>ungültiger Zustand</b> – und keiner hat es gemerkt.', 'var(--bad)')
+        () => { setHl([3, 19]); blinkM('oh', 'SinusPause'); const m = $('oh-m-SinusPause'); if (m) m.style.color = 'var(--bad)'; },
+        () => hinweis(st, '😱 Ein <b>ungültiger Zustand</b> und eine Hilfsmethode, die von außen falsch benutzt wird – keiner hat es gemerkt.', 'var(--bad)')
       ], 1400);
     } },
 
-  private: { title: 'Data Hiding: private', code: codePrivate, hl: [5, 6], dateiMain: 'Program.cs', dateiKl: 'Hamster.cs',
-    text: '<p><code>private</code> heißt: Nur <b>innerhalb der Klasse</b> darf man das Feld lesen und ändern.</p><p>Das nennt man <b>Data Hiding</b>: Das Objekt <b>versteckt</b> seinen Zustand. Nur die Klasse selbst ändert ihn – und kann dabei aufpassen.</p><p>Weiter ▶: Das Hauptprogramm versucht es trotzdem → der <b>Compiler</b> meldet einen Fehler.</p><p>Jetzt passt auch unser <code>_</code>: Er steht vor <b>private</b> Feldern.</p>',
+  private: { title: 'Data Hiding: private', code: codePrivate, hl: [7, 8, 18], dateiMain: 'Program.cs', dateiKl: 'Hamster.cs',
+    text: '<p><code>private</code> heißt: Nur <b>innerhalb der Klasse</b> darf man das Feld lesen und ändern – oder die Methode aufrufen.</p><p>Das nennt man <b>Data Hiding</b>: Das Objekt <b>versteckt</b> seinen Zustand. Nur die Klasse selbst ändert ihn – und kann dabei aufpassen.</p><p>Weiter ▶: Das Hauptprogramm versucht es trotzdem → der <b>Compiler</b> meldet einen Fehler.</p><p>Auch <b>Hilfsmethoden</b> wie <code>SinusPause</code> machen wir <code>private</code>: Nur <code>Move()</code> darf sie aufrufen.</p><p>Jetzt passt auch unser <code>_</code>: Er steht vor <b>private</b> Feldern.</p>',
     render(st) {
       const sc = scene(); const r = el('div', 'row'); r.style.gap = '130px';
       const v = varBox('hans', 'vh'); v.querySelector('.vn').textContent = 'Program.cs: hans'; r.appendChild(v);
-      r.appendChild(hansKarte([['_position', '(1, 5)'], ['_planeSize', '10']]));
+      r.appendChild(hansKarte([['_position', '(1, 5)'], ['_planeSize', '10']], { methods: ['Move()', 'SinusPause(ms)'] }));
       sc.appendChild(r); st.appendChild(sc); lock('oh', ['_position', '_planeSize']);
+      const sp = $('oh-m-SinusPause'); if (sp) sp.innerHTML = '<span class="lk" id="oh-lk-SinusPause">🔒</span>- SinusPause(ms)';
       return seq([
-        () => { setHl([0]); $('vh-ref').textContent = '✋'; link(sc, 'vh', 'oh-_position', { from: 'right', to: 'left', color: 'var(--bad)', dash: true, label: '_position = …' }); },
+        () => { setHl([0]); $('vh-ref').textContent = '✋'; link(sc, 'vh', 'oh-lk-_position', { from: 'right', to: 'left', color: 'var(--bad)', dash: true, label: '_position = …' }); },
         () => hinweis(st, '❌ CS0122: „_position“ ist aufgrund des Schutzgrads <b>nicht zugänglich</b>.', 'var(--bad)'),
+        () => { setHl([1, 18]); link(sc, 'vh', 'oh-lk-SinusPause', { from: 'right', to: 'left', color: 'var(--bad)', dash: true, label: 'SinusPause(25000000)' }); hinweis(st, '❌ Auch die private Methode <b>SinusPause</b> ist von außen nicht aufrufbar.', 'var(--bad)'); },
+        () => { setHl([2, 11, 14]); blinkM('oh', 'Move'); later(500, () => blinkM('oh', 'SinusPause')); hinweis(st, '✅ <b>Move()</b> ist public und ruft SinusPause <b>selbst</b> auf – innerhalb der Klasse ist das erlaubt.', 'var(--ok)'); },
         () => hinweis(st, '🔒 Der Zustand ist <b>versteckt</b> – von außen kann ihn niemand kaputt machen.', 'var(--ok)')
       ], 1400);
     } },
@@ -579,42 +767,69 @@ const NEU = {
       ], 1500);
     } },
 
-  property: { title: 'Properties: get und set in einem', code: codeProperty, hl: [11], dateiMain: 'Program.cs', dateiKl: 'Hamster.cs',
-    text: '<p>Eine <b>Property</b> verbindet Get- und Set-Methode. Von außen sieht sie aus wie ein <b>Feld</b> – ohne Klammern: <code>hans.Position = (2, 3);</code></p><p>Drinnen hat sie zwei Teile:</p><ul><li><code>get</code> läuft beim <b>Lesen</b></li><li><code>set</code> läuft beim <b>Zuweisen</b>. Der zugewiesene Wert heißt dort <code>value</code>.</li></ul><p>Namen: <b>Feld</b> privat mit <code>_position</code>, <b>Property</b> öffentlich mit großem Anfangsbuchstaben: <code>Position</code>.</p>',
+  umwandeln: { title: 'Aus Feld + Get/Set wird eine Eigenschaft', code: codeVorher, hl: [], dateiMain: 'Program.cs', dateiKl: 'Hamster.cs',
+    text: '<p>Bisher: ein <b>private Feld</b> (Zustand) und zwei <b>Methoden</b> <code>GetPosition()</code> und <code>SetPosition(...)</code> (Verhalten).</p><p>Weiter ▶ fasst die drei zu <b>einer Eigenschaft</b> (englisch: <i>Property</i>) zusammen:</p><ul><li><code>GetPosition()</code> wird zu <code>get</code></li><li><code>SetPosition(position)</code> wird zu <code>set</code> – der Parameter heißt jetzt immer <code>value</code></li><li>das Feld <code>_position</code> fällt weg – an seiner Stelle steht <code>field</code>: das Feld, das der Compiler <b>selbst</b> für die Eigenschaft anlegt</li></ul><p>Zum Schluss ▶: Tun <code>get</code> und <code>set</code> nichts Besonderes, schreibt man nur <code>{ get; set; }</code> – eine <b>Auto-Eigenschaft</b>.</p><p>Eine Eigenschaft ist <b>Zustand und Verhalten gleichzeitig</b>: Von außen benutzt man sie wie ein <b>Feld</b>, drinnen laufen <b>Methoden</b>.</p>',
     render(st) {
-      const r = el('div', 'row'); r.style.gap = '40px'; r.style.alignItems = 'flex-start';
-      r.appendChild(hansKarte([['_position', '(1, 5)'], ['_planeSize', '10']], { methods: ['Position { get; set; }'] }));
-      const k = konsole('out'); k.style.minWidth = '240px'; r.appendChild(k); st.appendChild(r);
-      lock('oh', ['_position', '_planeSize']);
+      const sc = scene(); sc.style.width = '100%';
+      const r = el('div', 'row'); r.style.gap = '26px'; r.style.justifyContent = 'center';
+      const karte = (id, kopf, zeile, farbe) => { const k = el('div', 'obj pop'); k.id = id; k.style.borderColor = farbe; k.style.transition = 'transform .9s ease, opacity .9s ease'; k.innerHTML = `<div class="objhead mono" style="color:${farbe}">${kopf}</div><div class="frow mono">${zeile}</div>`; return k; };
+      r.appendChild(karte('kGet', 'Methode (Verhalten)', 'GetPosition()', 'var(--ok)'));
+      r.appendChild(karte('kFeld', 'Feld (Zustand)', '🔒 _position', 'var(--x)'));
+      r.appendChild(karte('kSet', 'Methode (Verhalten)', 'SetPosition(position)', 'var(--ok)'));
+      sc.appendChild(r); st.appendChild(sc); st.style.flexDirection = 'column';
+      const ziel = el('div', 'obj'); ziel.style.opacity = '0'; ziel.style.transition = 'opacity .8s'; ziel.style.borderColor = 'var(--accent)'; ziel.style.marginTop = '26px'; ziel.style.minWidth = '360px';
+      ziel.innerHTML = '<div class="objhead mono" style="color:var(--accent)">Eigenschaft = Zustand + Verhalten</div><div class="frow mono">Position { get; set; }</div><div class="frow mono" style="color:var(--ok)">get → wie GetPosition()</div><div class="frow mono" style="color:var(--ok)">set → wie SetPosition(value)</div><div class="frow mono" style="color:var(--x)">field → statt _position</div>';
+      st.appendChild(ziel);
       return seq([
-        () => { setHl([0, 14, 16, 17, 18, 20]); blinkM('oh', 'Position { get; set; }'.split('(')[0]); print('out', 'Position = (-5, 99) → set → Guard ❌'); },
-        () => { setHl([1, 14, 22]); setField('oh', '_position', '(2, 3)'); print('out', 'Position = (2, 3) → set → value = (2, 3) ✅'); },
-        () => { setHl([2, 13]); print('out', 'Position → get → (2, 3)'); }
-      ], 1500);
+        () => { setHl(zeilen(codeVorher, '_position;')); $('kFeld').classList.add('glow'); },
+        () => { setHl(zeilen(codeVorher, 'GetPosition()', 'SetPosition(')); $('kFeld').classList.remove('glow'); $('kGet').classList.add('glow'); $('kSet').classList.add('glow'); },
+        () => { $('kGet').style.transform = 'translateX(120px) scale(.6)'; $('kSet').style.transform = 'translateX(-120px) scale(.6)'; ['kGet', 'kSet', 'kFeld'].forEach(i => { $(i).style.opacity = '.45'; $(i).classList.remove('glow'); $(i).querySelectorAll('.objhead, .frow').forEach(e => { e.style.textDecoration = 'line-through'; e.style.textDecorationThickness = '3px'; e.style.textDecorationColor = 'var(--bad)'; }); }); later(700, () => { ziel.style.opacity = '1'; renderCode(codeNachher, zeilen(codeNachher, 'Position', 'get', 'set', 'field')); }); },
+        () => { setHl(zeilen(codeNachher, 'hans.Position')); const l = el('div', 'label fade', 'Von außen wie ein <b>Feld</b>: <code>hans.Position = (2, 3);</code> – keine Klammern, kein Get/Set im Namen.'); l.style.marginTop = '16px'; l.style.fontSize = '17px'; st.appendChild(l); },
+        () => {
+          renderCode(codeAutoKurz, zeilen(codeAutoKurz, '{ get; set; }'));
+          ziel.querySelectorAll('.frow').forEach((e, i) => { if (i > 0) e.style.display = 'none'; });
+          ziel.querySelector('.frow').innerHTML = 'Position { get; set; }  ← Auto-Eigenschaft';
+          const l = el('div', 'label fade', 'Unser <b>get</b> und <b>set</b> tun nichts Besonderes – nur <code>field</code> lesen und schreiben. Dann geht es kürzer: eine <b>Auto-Eigenschaft</b> <code>{ get; set; }</code>. Das Feld legt der Compiler selbst an.'); l.style.marginTop = '12px'; l.style.fontSize = '17px'; l.style.color = 'var(--ok)'; st.appendChild(l);
+        }
+      ], 1600);
     } },
 
-  auto: { title: 'Auto-Properties: { get; private set; }', code: codeAuto, hl: [7, 8], dateiMain: 'Program.cs', dateiKl: 'Hamster.cs',
-    text: '<p>Muss nichts geprüft werden, geht es kürzer: eine <b>Auto-Property</b>. Das private Feld legt der Compiler <b>selbst</b> an.</p><p>Vor <code>get</code> oder <code>set</code> kann ein eigener Zugriffsmodifizierer stehen:</p><ul><li><code>{ get; private set; }</code>: alle dürfen <b>lesen</b>, nur die Klasse darf <b>ändern</b> (z. B. in <code>Move()</code>)</li><li><code>{ get; }</code>: nur lesen – der Wert wird beim Erstellen festgelegt</li></ul><p>So sind die Hamster in <b>Variante 2</b> gebaut.</p>',
+  v6: variante(1, 'ohne backing field – mit field', V6, ['field', 'get', 'set', 'value', 'hans.'], '✅ alle', '✅ alle – aber nur gültige Werte',
+    '<p>Das kennen wir schon vom Übergang: <code>get</code> und <code>set</code> sind ausprogrammiert, das Feld heißt einfach <code>field</code>.</p><p>Neu ist die <b>Guard-Clause</b> im <code>set</code>: Liegt der neue Wert <code>value</code> außerhalb des Spielfelds, wird er ignoriert. So bleibt der Zustand immer gültig.</p><p><code>field</code> meint das Feld, das der Compiler <b>selbst</b> anlegt. Das gibt es ab C# 14 (.NET 10).</p>', 'Start: das Schlüsselwort <b>field</b>'),
+  v5: variante(2, 'ohne field – mit explizitem backing field', V5, ['_position', 'get', 'set', 'value', 'hans.'], '✅ alle', '✅ alle – aber nur gültige Werte',
+    '<p>Dasselbe wie Variante 1 – nur legen wir das Feld jetzt <b>selbst</b> an: <code>private (int x, int y) _position;</code></p><p>Dieses Feld heißt <b>backing field</b>: Es „steht hinter“ der Eigenschaft und speichert den Wert. <code>get</code> und <code>set</code> verwenden <code>_position</code> statt <code>field</code>.</p><p>So sieht man es in fast jedem C#-Code, der älter als C# 14 ist.</p>', 'das <b>backing field</b> wird sichtbar'),
+  v4: variante(6, 'ausprogrammiert, nur get, KEIN set', V4, ['_position', 'get', 'return _position', 'Move', 'hans.'], '✅ alle', '❌ von außen nicht',
+    '<p>Zum Schluss wieder <b>ausprogrammiert</b>: nur ein <code>get</code>, <b>kein</b> <code>set</code>. Von außen kann man die Position nur <b>lesen</b>.</p><p>Die Klasse selbst will sie aber in <code>Move()</code> ändern. Mit <code>field</code> geht das nicht – <code>field</code> gibt es <b>nur innerhalb</b> von <code>get</code> und <code>set</code>. Darum braucht es hier ein eigenes <b>backing field</b> <code>_position</code>.</p>'),
+  v1: variante(3, 'auto-implemented, public get und set', V1, ['{ get; set; }', 'hans.'], '✅ alle', '✅ alle – auch ungültige Werte',
+    '<p>Ab jetzt schreiben wir <code>get</code> und <code>set</code> <b>nicht</b> mehr aus – das Feld legt der Compiler selbst an. Das heißt <b>auto-implemented</b>.</p><p><code>{ get; set; }</code>: <b>alle</b> dürfen lesen und ändern. Es gibt <b>keine</b> Prüfung mehr – das schützt fast nichts, kaum besser als ein <code>public</code> Feld.</p>'),
+  v2: variante(4, 'auto-implemented, public get, private set bzw. init', V2, ['private set', 'Position = (Position', 'hans.'], '✅ alle', '🔒 nur die Klasse',
+    '<p><code>{ get; private set; }</code>: <b>alle</b> dürfen lesen, ändern darf <b>nur die Klasse selbst</b> – z. B. in <code>Move()</code>. Das ist die <b>häufigste</b> Art. So ist die Position in Hamster v2 und v3 gebaut.</p><p>Weiter ▶ zeigt <code>init</code> statt <code>private set</code>: Dann darf man den Wert <b>nur beim Erstellen</b> des Objekts setzen – im Konstruktor. Danach kann ihn <b>niemand</b> mehr ändern, auch die Klasse selbst nicht.</p>', '⭐ häufigste Art!',
+    { code: V2init, teile: ['init', 'Position = position', 'Position = (Position', 'hans.'], wort: 'init', aendern: '🔒 nur beim Erstellen', hinweis: '<b>init</b>: setzen nur beim Erstellen – auch <code>Move()</code> darf die Position danach nicht mehr ändern.' }),
+  v3: variante(5, 'auto-implemented, public get, KEIN set', V3, ['{ get; }', 'Position = position', 'hans.'], '✅ alle', '❌ niemand – nur im Konstruktor',
+    '<p><code>{ get; }</code> ohne <code>set</code>: Den Wert setzt man <b>nur im Konstruktor</b> (oder gleich bei der Deklaration). Danach kann ihn <b>niemand</b> mehr ändern – auch die Klasse nicht.</p>'),
+  ueberblick: { title: 'Alle sechs Varianten auf einen Blick', code: [], hl: [],
+    text: '<p>Merke: Vor <code>get</code> oder <code>set</code> kann ein eigener Zugriffsmodifizierer stehen. Fehlt <code>set</code>, kann von außen niemand ändern.</p>',
     render(st) {
-      const t = el('table', 'tbl'); t.style.fontSize = '17px'; t.style.borderCollapse = 'collapse';
-      const zeilen = [['{ get; set; }', '✅ alle', '✅ alle', 'fast wie ein public Feld'], ['{ get; private set; }', '✅ alle', '🔒 nur die Klasse', 'Position'], ['{ get; }', '✅ alle', '❌ niemand (nur beim Erstellen)', 'Representation']];
-      t.innerHTML = '<tr><th>Auto-Property</th><th>lesen</th><th>ändern</th><th>Beispiel</th></tr>' + zeilen.map((z, i) => `<tr id="ap-${i}" style="opacity:.12; transition:opacity .5s"><td class="mono" style="color:var(--accent)">${z[0]}</td><td>${z[1]}</td><td>${z[2]}</td><td class="mono">${z[3]}</td></tr>`).join('');
-      t.querySelectorAll('th, td').forEach(c => { c.style.border = '1px solid var(--line)'; c.style.padding = '8px 14px'; });
+      const t = el('table', 'tbl'); t.style.fontSize = '16px'; t.style.borderCollapse = 'collapse';
+      const z = [
+        ['1', 'mit field', 'get { … field … }  set { … }', '✅', '✅ geprüft'],
+        ['2', 'mit backing field', 'get { … _position … }  set { … }', '✅', '✅ geprüft'],
+        ['3', 'auto-implemented', '{ get; set; }', '✅', '✅ alle'],
+        ['4', 'auto-implemented ⭐', '{ get; private set; }  /  { get; init; }', '✅', '🔒 nur die Klasse / nur beim Erstellen'],
+        ['5', 'auto-implemented', '{ get; }', '✅', '❌ nur im Konstruktor'],
+        ['6', 'ausprogrammiert, kein set', 'get { return _position; }', '✅', '❌ von außen']];
+      t.innerHTML = '<tr><th>#</th><th>Art</th><th>Schreibweise</th><th>lesen</th><th>ändern</th></tr>' + z.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td class="mono" style="color:var(--accent)">${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td></tr>`).join('');
+      t.querySelectorAll('th, td').forEach(c => { c.style.border = '1px solid var(--line)'; c.style.padding = '7px 12px'; });
       st.appendChild(t);
-      return seq([
-        () => { $('ap-0').style.opacity = '1'; },
-        () => { $('ap-1').style.opacity = '1'; setHl([0, 1, 7, 13]); },
-        () => { $('ap-2').style.opacity = '1'; setHl([2, 8]); }
-      ], 1400);
     } },
 
   uml: { title: 'Im Klassendiagramm: + und -', code: codeAuto, hl: [7, 8], dateiMain: 'Program.cs', dateiKl: 'Hamster.cs',
-    text: '<p>Im Klassendiagramm steht vor jedem Mitglied, wer es sehen darf:</p><ul><li><b style="color:var(--ok)">+</b> = <code>public</code> – alle</li><li><b style="color:var(--bad)">-</b> = <code>private</code> – nur die Klasse selbst</li></ul><p>Typisch: <b>Felder</b> sind <code>-</code>, <b>Properties</b> und <b>Methoden</b> sind <code>+</code>. Bei einer Property schreiben wir dazu, was erlaubt ist: <code>{ get; private set; }</code>.</p>',
+    text: '<p>Im Klassendiagramm steht vor jedem Mitglied, wer es sehen darf:</p><ul><li><b style="color:var(--ok)">+</b> = <code>public</code> – alle</li><li><b style="color:var(--bad)">-</b> = <code>private</code> – nur die Klasse selbst</li></ul><p>Typisch: <b>Felder</b> sind <code>-</code>, <b>Eigenschaften</b> und <b>Methoden</b> sind <code>+</code>. Bei einer Eigenschaft schreiben wir dazu, was erlaubt ist: <code>{ get; private set; }</code>.</p>',
     render(st) {
       const r = el('div', 'row'); r.style.gap = '60px'; r.style.alignItems = 'flex-start';
       const c1 = el('div', 'col'); c1.appendChild(el('div', 'label', 'mit Get-/Set-Methoden'));
       c1.appendChild(umlBox('u1', 'Hamster', ['- _position : (int x, int y)', '- _planeSize : int = 10'], ['+ GetPosition() : (int x, int y)', '+ SetPosition(position)'], { pop: true }));
-      const c2 = el('div', 'col'); c2.appendChild(el('div', 'label', 'mit Auto-Properties'));
+      const c2 = el('div', 'col'); c2.appendChild(el('div', 'label', 'mit Auto-Eigenschaften'));
       c2.appendChild(umlBox('u2', 'Hamster', ['+ Position : (int x, int y) { get; private set; }', '+ Representation : string { get; }'], ['+ Move()'], { pop: true }));
       r.appendChild(c1); r.appendChild(c2); st.appendChild(r);
     } },
@@ -625,9 +840,9 @@ const NEU = {
       const c = el('div', 'col'); c.style.alignItems = 'flex-start'; c.style.maxWidth = '900px';
       ['<b>Data Hiding</b>: Ein Objekt versteckt seinen Zustand mit <code>private</code>. Nur die Klasse selbst darf ihn ändern – so kann er nicht ungültig werden.',
        '<code>private</code> = nur innerhalb der Klasse, <code>public</code> = alle. Ohne Angabe ist ein Mitglied <code>private</code>.',
-       'Private Felder schreiben wir mit <code>_</code>: <code>_position</code>. Properties und Methoden beginnen mit einem Großbuchstaben: <code>Position</code>, <code>Move()</code>.',
-       'Eine <b>Property</b> sieht von außen aus wie ein Feld. <code>get</code> läuft beim Lesen, <code>set</code> beim Zuweisen – der neue Wert heißt <code>value</code>. Im <code>set</code> kann eine Guard-Clause prüfen.',
-       '<b>Auto-Property</b>: <code>{ get; private set; }</code> – alle lesen, nur die Klasse ändert. <code>{ get; }</code> – nur lesen.',
+       'Private Felder schreiben wir mit <code>_</code>: <code>_position</code>. Eigenschaften und Methoden beginnen mit einem Großbuchstaben: <code>Position</code>, <code>Move()</code>.',
+       'Eine <b>Eigenschaft</b> sieht von außen aus wie ein Feld. <code>get</code> läuft beim Lesen, <code>set</code> beim Zuweisen – der neue Wert heißt <code>value</code>. Im <code>set</code> kann eine Guard-Clause prüfen.',
+       'Eine Eigenschaft ist <b>Zustand und Verhalten gleichzeitig</b>: von außen wie ein Feld, drinnen Methoden. Varianten: mit <code>field</code>, mit eigenem <b>backing field</b>, readonly ohne <code>set</code>, und auto-implemented <code>{ get; set; }</code>, <code>{ get; private set; }</code> (häufigste), <code>{ get; }</code>.',
        'Im Klassendiagramm: <b>+</b> = public, <b>-</b> = private.']
         .forEach((t, i) => { const p = el('div', 'story pop', `${i + 1}. ${t}`); p.style.animationDelay = (i * .3) + 's'; c.appendChild(p); });
       st.appendChild(c);
@@ -637,7 +852,7 @@ const NEU = {
 const PLAN = [
   ["Intro", [NEU.ziele]],
   ["Data Hiding", [NEU.problem, NEU.private, NEU.getset]],
-  ["Properties", [NEU.property, NEU.auto]],
+  ["Eigenschaften", [NEU.umwandeln, NEU.v6, NEU.v5, NEU.v1, NEU.v2, NEU.v3, NEU.v4, NEU.ueberblick]],
   ["Klassendiagramm", [NEU.uml]],
   ["Zusammenfassung", [NEU.merken]]
 ];
@@ -707,6 +922,13 @@ dragger($('sh'), e => {
   const y = Math.max(80, Math.min(r.height - 60, e.clientY - r.top));
   $('stage').parentElement.style.flex = String(y); $('text').parentElement.style.flex = String(r.height - y);
   userSplit = true;
+});
+// Trennlinie zwischen den beiden Code-Dateien (z. B. Program.cs / Hamster.cs)
+dragger($('sc'), e => {
+  const main = $('codebox'), kl = $('codebox2');
+  const top = main.getBoundingClientRect().top, bottom = kl.getBoundingClientRect().bottom;
+  const h = bottom - top, y = Math.max(40, Math.min(h - 40, e.clientY - top));
+  main.style.flex = String(y); kl.style.flex = String(h - y);
 });
 // ===================== Presenter-Modus und Ansicht =====================
 let presenter = false, view = 0, lastNoCode = null;   // 0 = Code + Animation, 1 = nur Animation, 2 = nur Code

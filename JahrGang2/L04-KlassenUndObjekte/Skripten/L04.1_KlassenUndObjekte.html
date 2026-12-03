@@ -2,6 +2,56 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
+<script>
+/* LANGSAMES-SCROLLEN: Springt die Animation zu einer anderen Code-Stelle, wird langsam
+   dorthin gescrollt (sanft an- und abbremsen), damit man mit den Augen folgen kann. */
+(function () {
+  function langsam(box, ziel, ms) {
+    const start = box.scrollTop, max = box.scrollHeight - box.clientHeight;
+    ziel = Math.max(0, Math.min(max, ziel));
+    const weg = ziel - start;
+    if (Math.abs(weg) < 2) { return; }
+    const dauer = Math.min(1400, ms + Math.abs(weg) * 0.6);
+    const t0 = performance.now(), id = (box._scrollId || 0) + 1;
+    box._scrollId = id;
+    const schritt = (t) => {
+      if (box._scrollId !== id) { return; }
+      const x = Math.min(1, (t - t0) / dauer);
+      const e = x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
+      box.scrollTop = start + weg * e;
+      if (x < 1) { requestAnimationFrame(schritt); }
+    };
+    requestAnimationFrame(schritt);
+  }
+  function scrollBox(e) {
+    let p = e.parentElement;
+    while (p && p !== document.body && p !== document.documentElement) {
+      const oy = getComputedStyle(p).overflowY;
+      if ((oy === 'auto' || oy === 'scroll') && p.scrollHeight > p.clientHeight) { return p; }
+      p = p.parentElement;
+    }
+    return document.scrollingElement || document.documentElement;
+  }
+  window.slowScroll = langsam;
+  Element.prototype.scrollIntoView = function (opt) {
+    const block = (opt && typeof opt === 'object' && opt.block) || (opt === false ? 'end' : 'start');
+    const box = scrollBox(this);
+    const r = this.getBoundingClientRect();
+    const seite = box === document.scrollingElement || box === document.documentElement;
+    const b = seite ? { top: 0, bottom: window.innerHeight, height: window.innerHeight } : box.getBoundingClientRect();
+    let d;
+    if (block === 'center') { d = r.top + r.height / 2 - (b.top + b.height / 2); }
+    else if (block === 'nearest') {
+      if (r.top < b.top) { d = r.top - b.top - 8; }
+      else if (r.bottom > b.bottom) { d = r.bottom - b.bottom + 8; }
+      else { return; }
+    }
+    else if (block === 'end') { d = r.bottom - b.bottom; }
+    else { d = r.top - b.top; }
+    langsam(box, box.scrollTop + d, 700);
+  };
+})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Klassen und Objekte – Stunde</title>
 <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -176,7 +226,7 @@
 <main>
   <div id="titlebar"><h2 id="title"></h2><span id="counter"></span></div>
   <div id="content">
-    <section id="left" class="pane"><div class="panehead file" id="headMain">📄 Program.cs</div><div id="codebox" class="mono"></div><div class="panehead file" id="headKl">📄 Hamster.cs</div><div id="codebox2" class="mono"></div></section>
+    <section id="left" class="pane"><div class="panehead file" id="headMain">📄 Program.cs</div><div id="codebox" class="mono"></div><div class="split-h" id="sc" title="ziehen: Höhe der beiden Code-Dateien"></div><div class="panehead file" id="headKl">📄 Hamster.cs</div><div id="codebox2" class="mono"></div></section>
     <div class="split-v" id="sv" title="ziehen: Breite von Code / Animation"></div>
     <div id="right">
       <section class="pane" style="flex:1.9"><div class="panehead">🎬 Animation</div><div id="stage"></div></section>
@@ -239,6 +289,7 @@ function renderCode(lines, hl) {
   const zeigeMain = !leer(main) || leer(kl);
   $('headMain').style.display = main.style.display = zeigeMain ? '' : 'none';
   $('headKl').style.display = kl.style.display = leer(kl) ? 'none' : '';
+  $('sc').style.display = (zeigeMain && !leer(kl)) ? '' : 'none';   // Trennlinie nur, wenn beide Dateien sichtbar sind
 }
 function setHl(hl) { document.querySelectorAll('.cl').forEach((d, i) => { d.classList.toggle('hl', hl.includes(i)); if (!hl.includes(i)) d.classList.remove('blink'); }); const f = document.getElementById('code-' + Math.min(...hl)); if (f && hl.length) f.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
 // Schleifenkopf blinkt, wenn die Schleife (weiter)laeuft
@@ -954,6 +1005,13 @@ dragger($('sh'), e => {
   const y = Math.max(80, Math.min(r.height - 60, e.clientY - r.top));
   $('stage').parentElement.style.flex = String(y); $('text').parentElement.style.flex = String(r.height - y);
   userSplit = true;
+});
+// Trennlinie zwischen den beiden Code-Dateien (z. B. Program.cs / Hamster.cs)
+dragger($('sc'), e => {
+  const main = $('codebox'), kl = $('codebox2');
+  const top = main.getBoundingClientRect().top, bottom = kl.getBoundingClientRect().bottom;
+  const h = bottom - top, y = Math.max(40, Math.min(h - 40, e.clientY - top));
+  main.style.flex = String(y); kl.style.flex = String(h - y);
 });
 // ===================== Presenter-Modus und Ansicht =====================
 let presenter = false, view = 0, lastNoCode = null;   // 0 = Code + Animation, 1 = nur Animation, 2 = nur Code

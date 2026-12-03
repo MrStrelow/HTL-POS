@@ -32,6 +32,12 @@ Hamster[] hamsters =
 
 Plane plane = new Plane(hamsters, seedlings);
 
+// Jeder Hamster bekommt sein Spielfeld (hat-Beziehung)
+foreach (Hamster hamster in hamsters)
+{
+    hamster._plane = plane;
+}
+
 // Hash-IDs zum Vergleichen
 Console.WriteLine($"s2 hat die Hash-ID {s2.GetHashCode()}");
 Console.WriteLine($"hamsters hat die Hash-ID {hamsters.GetHashCode()}");

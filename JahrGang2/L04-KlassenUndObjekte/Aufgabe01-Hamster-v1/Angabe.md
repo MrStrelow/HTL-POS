@@ -14,7 +14,7 @@ Aufwand: ca. 1–2 Stunden. Eine Lösung findest du im Ordner [Loesung](Loesung/
 
 >🎬 **Animation:** Die Animation zeigt, welche ``Objekte`` entstehen und wer wen kennt: [Animated-Slides-Hamster-v1.html](Animated-Slides-Hamster-v1.html) (im Browser öffnen).
 
->🐹 **Die Hamster-Reihe:** Das ist **Variante 1**: Wir bauen nur das **Gerüst** – die drei ``Klassen`` und wie ihre ``Objekte`` zusammenhängen. In [Variante 2](../Aufgabe05-Hamster-v2/Angabe.md) laufen die Hamster über ein gezeichnetes Spielfeld, in [Variante 3](../Aufgabe06-Hamster-v3/Angabe.md) laufen sie zufällig.
+>🐹 **Die Hamster-Reihe:** Das ist **Variante 1**: Wir bauen nur das **Gerüst** – die drei ``Klassen`` und wie ihre ``Objekte`` zusammenhängen. In [Variante 2](../Aufgabe05-Hamster-v2/Angabe.md) schützen wir den ``Zustand`` mit ``Properties``, in [Variante 3](../Aufgabe06-Hamster-v3/Angabe.md) laufen die Hamster über ein gezeichnetes Spielfeld, in [Variante 4](../Aufgabe07-Hamster-v4/Angabe.md) zufällig.
 
 ## Hamster v1
 Drei Hamster 🐹 laufen auf einem 10 × 10 Spielfeld immer nach **Norden**. Oben angekommen, kommen sie unten wieder herein. Auf dem Spielfeld liegen acht Seedlings 🌱. Jeder Hamster trägt immer **genau einen** Seedling herum. Läuft er auf einen anderen Seedling, **tauscht** er: Ab jetzt trägt er den neuen herum, den alten lässt er **direkt hinter sich** liegen – auf dem Feld, von dem er gerade kommt.
@@ -46,7 +46,7 @@ class Hamster {
   + _representation : string
   + _position : (int x, int y)
   + _mouth : Seedling
-  + _planeSize : int = 10
+  + _plane : Plane
   --
   + Hamster(position : (int x, int y), mouth : Seedling)
   + Move()
@@ -55,6 +55,7 @@ class Hamster {
 class Plane {
   + _hamsters : Hamster[]
   + _seedlings : Seedling[]
+  + _planeSize : int = 10
   --
   + Plane(hamsters : Hamster[], seedlings : Seedling[])
   + Simulate()
@@ -64,6 +65,7 @@ class Plane {
 Plane --> "1:n" Hamster : "  _hamsters"
 Plane --> "1:n" Seedling : "  _seedlings"
 Hamster --> "1" Seedling : "  _mouth"
+Hamster --> "1" Plane : "  _plane"
 @enduml
 ```
 
@@ -113,8 +115,8 @@ class Plane
 ### Schritt 2 - level: 🙂 - Felder deklarieren
 Schreib alle ``Felder`` aus dem Klassendiagramm in die ``Klassen``. Alle sind ``public``.
 * ``Seedling``: ``_representation`` bekommt gleich bei der Deklaration den Wert ``"🌱"``. Einen ``Konstruktor`` hat der Seedling **nicht**.
-* ``Hamster``: ``_mouth`` hat den ``Typ`` ``Seedling`` – das ist die **hat-Beziehung**. Schreib ``// hat-Beziehung`` dahinter (auch bei den beiden Arrays der ``Plane``). ``_planeSize`` bekommt gleich bei der Deklaration den Wert ``10``.
-* ``Plane``: ``_hamsters`` ist ein **Array von Hamstern** (``Hamster[]``), ``_seedlings`` ein **Array von Seedlings** (``Seedling[]``).
+* ``Hamster``: ``_mouth`` hat den ``Typ`` ``Seedling`` – das ist die **hat-Beziehung**. Schreib ``// hat-Beziehung`` dahinter (auch bei den beiden Arrays der ``Plane``). ``_plane`` hat den ``Typ`` ``Plane`` – auch das ist eine **hat-Beziehung**: Der Hamster kennt sein Spielfeld.
+* ``Plane``: ``_hamsters`` ist ein **Array von Hamstern** (``Hamster[]``), ``_seedlings`` ein **Array von Seedlings** (``Seedling[]``). ``_planeSize`` bekommt gleich bei der Deklaration den Wert ``10`` – die Größe gehört zum Spielfeld.
 
 ### Schritt 3 - level: 🙂 - Konstruktoren und Methoden deklarieren
 Schreib die **Köpfe** aller ``Konstruktoren`` und ``Methoden`` aus dem Klassendiagramm. Die Rümpfe ``{ }`` bleiben vorerst **leer**.
@@ -140,7 +142,13 @@ Schreib in ``Program.cs``:
    new Hamster((1, 5), s1)
    ```
    Die anderen beiden: ``(4, 2)`` mit ``s3`` und ``(7, 8)`` mit ``s6``.
-4. Eine ``Plane``, die beide Arrays bekommt.
+4. Eine ``Plane``, die beide Arrays bekommt. Danach bekommt jeder Hamster sein Spielfeld:
+   ```csharp
+   foreach (Hamster hamster in hamsters)
+   {
+       hamster._plane = plane;
+   }
+   ```
 5. Eine Endlosschleife: ``while (true)`` mit ``plane.Simulate();`` und ``Thread.Sleep(1000);``
 
 Jetzt muss das Programm **ohne Fehler kompilieren**. Wenn du es startest, passiert noch nichts – alle ``Methoden`` sind noch leer. Beende es mit ``Strg + C``.
@@ -153,7 +161,7 @@ Jetzt muss das Programm **ohne Fehler kompilieren**. Wenn du es startest, passie
 **Ziel:** Die Objekte sind **verbunden** und die Ausgabe stimmt. Jede ``Methode`` hat nur wenige Zeilen.
 
 ### Schritt 5 - level: 🙂 - Konstruktoren
-* ``Hamster``: ``_representation`` ist ``"🐹"``. Speichere ``position`` und ``mouth`` in die ``Felder``. ``_planeSize`` setzt du hier **nicht** – das ist schon bei der Deklaration passiert.
+* ``Hamster``: ``_representation`` ist ``"🐹"``. Speichere ``position`` und ``mouth`` in die ``Felder``. ``_plane`` setzt du hier **nicht** – das macht das Hauptprogramm, sobald es die ``Plane`` gibt.
 * ``Plane``: Speichere ``hamsters`` in ``_hamsters`` und ``seedlings`` in ``_seedlings``.
 
 #### Hash-IDs vergleichen
@@ -180,7 +188,7 @@ Der Hamster nimmt seinen Seedling mit und geht **einen Schritt nach Norden**:
 * **Als Erstes** bekommt der Seedling, den er herumträgt, die Position des Hamsters: ``_mouth._position = _position;``
   >Über die hat-Beziehung ändern wir ein ``Feld`` eines **anderen** Objekts. Weil das **vor** dem Schritt passiert, liegt ein Seedling, den der Hamster gleich gegen einen neuen tauscht, **direkt hinter** dem Hamster – genau dort, wo er gerade war.
 * Dann der Schritt: ``_position.y--;``
-* Steht er schon ganz oben (``_position.y == 0``), setz ``_position.y`` **vorher** auf ``_planeSize`` – dann landet er nach dem ``--`` in der untersten Zeile ``9``.
+* Steht er schon ganz oben (``_position.y == 0``), setz ``_position.y`` **vorher** auf ``_plane._planeSize`` – dann landet er nach dem ``--`` in der untersten Zeile ``9``.
 >``Move()`` gibt nichts aus – was der Hamster gerade tut, zeigt ``Print()``.
 
 ### Schritt 7 - level: 🤔 - ``Simulate()`` und ``Print()``

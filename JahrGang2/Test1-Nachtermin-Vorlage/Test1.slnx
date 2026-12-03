@@ -1,4 +1,8 @@
 <Solution>
   <Project Path="Aufgabe1/Aufgabe1.csproj" />
   <Project Path="Aufgabe2/Aufgabe2.csproj" />
+  <Folder Name="/Angabe/">
+    <File Path="Angabe-Version2.md" />
+    <File Path="Angabe.md" />
+  </Folder>
 </Solution>

@@ -1,43 +1,29 @@
-﻿namespace Hamster;
-
-public class Hamster
+// Ein Hamster läuft über das Spielfeld und sammelt Seedlings in seinem Mund.
+class Hamster
 {
-    // Felder
-    public static string _hungryRepresentation = "😡";
-    private static string _fedRepresentation = "🐹";
-
-    // Eigenschaften
-    public bool IsHungry { get; private set; }
-    public string Representation { get; private set; } = _fedRepresentation;
+    // Properties: der Zustand
     public (int x, int y) Position { get; private set; }
+    public string Representation { get; } = "🐹";
 
-    // Konstruktoren
-    public Hamster(____)
+    // hat-Beziehung: 1 Hamster hat viele Seedlings im Mund -> Liste
+    public List<Seedling> Mouth { get; } = new List<Seedling>();
+
+    // Konstruktor: der Startzustand
+    public Hamster((int x, int y) position)
     {
-        // TODO:
-        // 1. Initialisiere die Felder des Hamsters.
-        // 2. Erstelle und rufe im Hamster die private Methode PositionAndManageHamster auf.
+        // TODO Schritt 1: Position setzen
     }
 
-    // Methoden
-    ____ Move(____)
+    // Methoden: das Verhalten
+    public void Move(string direction)
     {
-        // TODO:
-        // 1. Lasse den Hamster wählen wo er hin möchte. Das wären die 4 Richtungen im Enum Direction.
-        // 2. Erstelle das Enum direction und gib dort UP, DOWN, LEFT, RIGHT als Zustände ein.
-        // 3. Frage die Plane mit der Methode Position ob die berechnete Richtung umgesetzt werden kann.
-        //      Die Plane antwortet dann mit der Position für den Hamster. 
-        // 4. Weise die neue Position dem Hamster zu.
+        // TODO Schritt 3:
+        //   ziel = Position; je nach direction ("oben", "unten", "links", "rechts") ziel.y bzw. ziel.x ändern
+        //   Position = ziel;
     }
 
-    // private Methoden
-    ____ PositionAndManageHamster(____)
+    public void Eat(Seedling seedling)
     {
-        // 1. Lasse den Hamster entscheiden wo er hin möchte. (wir sagen zufällig)
-        // 2. Delegiere die Berechnung ob wir auf einem freien Feld sind, an die Plane
-        //      mithilfe der Methode AssignInitialPosition(...).
-        // 3. Falls die Plane mit "Nein, gewünschtes Feld war nicht frei." antwortet,
-        //      ziehe eine neue zufällige Position und wiederhole die anfrage an AssignInitialPosition.
-        // 4. Falls die Plane mit "Ja, gewünschtes Feld ist frei." antwortet, weise der Position des Hamsters diese zu.
+        // TODO Schritt 4: den seedling in die Liste Mouth hinzufügen
     }
 }

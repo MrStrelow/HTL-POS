@@ -1,29 +1,32 @@
-// Ein Hamster läuft über das Spielfeld und sammelt Seedlings in seinem Mund.
+// Ein Hamster trägt immer einen Seedling herum (hat-Beziehung).
 class Hamster
 {
-    // Properties: der Zustand
-    public (int x, int y) Position { get; private set; }
-    public string Representation { get; } = "🐹";
-
-    // hat-Beziehung: 1 Hamster hat viele Seedlings im Mund -> Liste
-    public List<Seedling> Mouth { get; } = new List<Seedling>();
+    // Felder: der Zustand
+    public string _representation;
+    public (int x, int y) _position;
+    public Seedling _mouth;           // hat-Beziehung
+    public Plane _plane;              // hat-Beziehung: der Hamster kennt sein Spielfeld
 
     // Konstruktor: der Startzustand
-    public Hamster((int x, int y) position)
+    public Hamster((int x, int y) position, Seedling mouth)
     {
-        // TODO Schritt 1: Position setzen
+        _representation = "🐹";
+        _position = position;
+        _mouth = mouth;
     }
 
     // Methoden: das Verhalten
-    public void Move(string direction)
+    public void Move()
     {
-        // TODO Schritt 3:
-        //   ziel = Position; je nach direction ("oben", "unten", "links", "rechts") ziel.y bzw. ziel.x ändern
-        //   Position = ziel;
-    }
+        // der Seedling, den er herumträgt, kommt mit (bleibt dort liegen, falls er gleich getauscht wird)
+        _mouth._position = _position;
 
-    public void Eat(Seedling seedling)
-    {
-        // TODO Schritt 4: den seedling in die Liste Mouth hinzufügen
+        // ganz oben angekommen? -> unten wieder hinein
+        if (_position.y == 0)
+        {
+            _position.y = _plane._planeSize;
+        }
+
+        _position.y--;
     }
 }

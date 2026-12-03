@@ -5,7 +5,7 @@ class Hamster
     public string _representation;
     public (int x, int y) _position;
     public Seedling _mouth;           // hat-Beziehung
-    public int _planeSize = 10;       // fix, wird nicht im Konstruktor gesetzt
+    public Plane _plane;              // hat-Beziehung: der Hamster kennt sein Spielfeld
 
     // Konstruktor: der Startzustand
     public Hamster((int x, int y) position, Seedling mouth)
@@ -13,8 +13,6 @@ class Hamster
         _representation = "🐹";
         _position = position;
         _mouth = mouth;
-
-        public void Move();
     }
 
     // Methoden: das Verhalten
@@ -26,7 +24,7 @@ class Hamster
         // ganz oben angekommen? -> unten wieder hinein
         if (_position.y == 0)
         {
-            _position.y = _planeSize;
+            _position.y = _plane._planeSize;
         }
 
         _position.y--;

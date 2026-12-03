@@ -4,6 +4,7 @@ class Plane
     // Felder: der Zustand
     public Hamster[] _hamsters;       // hat-Beziehung
     public Seedling[] _seedlings;     // hat-Beziehung
+    public int _planeSize = 10;       // fix, wird nicht im Konstruktor gesetzt
 
     // Konstruktor: der Startzustand
     public Plane(Hamster[] hamsters, Seedling[] seedlings)

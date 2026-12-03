@@ -191,8 +191,8 @@ const SEEDS = {
 };
 const neueHamster = () => [{ id: 28016690, p: [1, 5], m: "s1" }, { id: 37200188, p: [4, 2], m: "s3" }, { id: 45707473, p: [7, 8], m: "s6" }];
 const seedKarte = (v, chg = [], cls = "ok") => obj(`${v} : Seedling  #${SEEDS[v].id}`, { _representation: SEED, _position: T(SEEDS[v].p[0], SEEDS[v].p[1]) }, chg, cls);
-const hamKarte = (h, chg = [], cls = "ok") => obj(`Hamster  #${h.id}`, { _representation: "🐹", _position: T(h.p[0], h.p[1]), _mouth: R(`→ #${SEEDS[h.m].id} (${h.m})`), _planeSize: 10 }, chg, cls);
-const planeKarte = (chg = []) => obj("plane : Plane", { _hamsters: R("→ Hamster[3]"), _seedlings: R("→ Seedling[8]") }, chg, "ok");
+const hamKarte = (h, chg = [], cls = "ok") => obj(`Hamster  #${h.id}`, { _representation: "🐹", _position: T(h.p[0], h.p[1]), _mouth: R(`→ #${SEEDS[h.m].id} (${h.m})`), _plane: R("→ plane") }, chg, cls);
+const planeKarte = (chg = []) => obj("plane : Plane", { _hamsters: R("→ Hamster[3]"), _seedlings: R("→ Seedling[8]"), _planeSize: 10 }, chg, "ok");
 const printZeile = h => `🐹 ${h.id} auf (${h.p[0]}, ${h.p[1]}) trägt 🌱 ${SEEDS[h.m].id} herum`;
 // kleines 10 x 10 Spielfeld (nur zur Anschauung – das Programm zeichnet es nicht)
 function feld(hams, hl = null) {
@@ -213,18 +213,18 @@ function feld(hams, hl = null) {
 function s1() {
   const t = new Trace("Teil 1: Dateien, Felder, Methodenköpfe, Hauptprogramm", [
     "Datei <b>Seedling.cs</b>: Felder _representation = \"🌱\", _position",
-    "Datei <b>Hamster.cs</b>: Felder _representation, _position, _mouth (Seedling), _planeSize = 10",
+    "Datei <b>Hamster.cs</b>: Felder _representation, _position, _mouth (Seedling), _plane (Plane)",
     "Hamster: Kopf von Konstruktor und Move() – Rumpf leer",
-    "Datei <b>Plane.cs</b>: Felder _hamsters, _seedlings, Kopf von Konstruktor, Simulate(), Print()",
+    "Datei <b>Plane.cs</b>: Felder _hamsters, _seedlings, _planeSize = 10, Kopf von Konstruktor, Simulate(), Print()",
     "Program.cs: Objekte erzeugen, Hash-ID von s2, while (true) → kompiliert ✔"]);
   const decl = (name, felder, methoden = []) => `<div class="obj ok"><div class="obj-h">${name}.cs</div><table class="vars"><tr><td style="color:var(--accent)">class ${name}</td></tr>${felder.map(f => `<tr><td>${esc(f)}</td></tr>`).join("")}${methoden.map(m => `<tr><td style="color:var(--ok)">${esc(m)} { }</td></tr>`).join("")}</table></div>`;
   const S = decl("Seedling", ['public string _representation = "🌱";', "public (int x, int y) _position;"]);
-  const Hf = ["public string _representation;", "public (int x, int y) _position;", "public Seedling _mouth;", "public int _planeSize = 10;"];
+  const Hf = ["public string _representation;", "public (int x, int y) _position;", "public Seedling _mouth;", "public Plane _plane;"];
   const Hm = ["public Hamster((int x, int y) position, Seedling mouth)", "public void Move()"];
-  const P = decl("Plane", ["public Hamster[] _hamsters;", "public Seedling[] _seedlings;"], ["public Plane(Hamster[] hamsters, Seedling[] seedlings)", "public void Simulate()", "public void Print()"]);
+  const P = decl("Plane", ["public Hamster[] _hamsters;", "public Seedling[] _seedlings;", "public int _planeSize = 10;"], ["public Plane(Hamster[] hamsters, Seedling[] seedlings)", "public void Simulate()", "public void Print()"]);
   t.call("");
   t.f(0, { Dateien: "Seedling.cs" }, objs(S), "Die Datei heißt wie die Klasse. Der Seedling hat nur <b>Felder</b> – keinen Konstruktor.", { 0: "ok" });
-  t.f(1, { Dateien: "Seedling.cs, Hamster.cs" }, objs(S, decl("Hamster", Hf)), "<b>_mouth</b> hat den Typ <b>Seedling</b> → hat-Beziehung. <b>_planeSize</b> ist fix 10.", { 0: "ok", 1: "ok" });
+  t.f(1, { Dateien: "Seedling.cs, Hamster.cs" }, objs(S, decl("Hamster", Hf)), "<b>_mouth</b> hat den Typ <b>Seedling</b> → hat-Beziehung. <b>_plane</b> hat den Typ <b>Plane</b> → der Hamster kennt sein Spielfeld.", { 0: "ok", 1: "ok" });
   t.f(2, { Dateien: "Seedling.cs, Hamster.cs" }, objs(S, decl("Hamster", Hf, Hm)), "Nur die <b>Köpfe</b>: Name, Parameter, Rückgabetyp. Die Rümpfe bleiben leer.", { 0: "ok", 1: "ok", 2: "ok" });
   t.f(3, { Dateien: "Seedling.cs, Hamster.cs, Plane.cs" }, objs(S, decl("Hamster", Hf, Hm), P), "Die Plane hat zwei <b>Arrays von Objekten</b>.", { 0: "ok", 1: "ok", 2: "ok", 3: "ok" });
   t.f(4, { Kompilieren: true }, objs(S, decl("Hamster", Hf, Hm), P), "Mit dem Hauptprogramm ist alles <b>deklariert</b> und <b>verwendet</b> → es kompiliert. Es tut aber noch fast nichts.", { 0: "ok", 1: "ok", 2: "ok", 3: "ok", 4: "ok" });
@@ -264,7 +264,7 @@ function s3() {
   const hams = neueHamster();
   const t = new Trace("public void Simulate()", [
     "foreach hamster in _hamsters: hamster.Move();",
-    "Move(): _mouth._position = _position;  y == 0? → y = _planeSize;  dann y--",
+    "Move(): _mouth._position = _position;  y == 0? → y = _plane._planeSize;  dann y--",
     "foreach seedling in _seedlings: gleiche Position? → hamster._mouth = seedling;  Ausgabe \"trägt jetzt … herum\"",
     "Print(): foreach hamster: Position und hamster._mouth ausgeben"]);
   const out = [`s2 hat die Hash-ID ${SEEDS.s2.id}`, "hamsters hat die Hash-ID 12479570", "plane._hamsters hat die Hash-ID 12479570", ""];
@@ -277,7 +277,7 @@ function s3() {
       SEEDS[h.m].p = [...alt];   // der Seedling, den er herumträgt, kommt mit
       h.p = [h.p[0], oben ? 9 : h.p[1] - 1];
       t.f(1, { "_position": T(h.p[0], h.p[1]) }, objs(hamKarte(h, ["_position"], "new")) + feld(hams, h.p) + box("Konsole", konsole(out.slice(-8))),
-        oben ? `Der Hamster war ganz oben (y = 0) → y wird zuerst auf <b>_planeSize = 10</b> gesetzt, dann <b>y--</b> → er steht unten auf (${h.p[0]}, 9).`
+        oben ? `Der Hamster war ganz oben (y = 0) → y wird zuerst auf <b>_plane._planeSize = 10</b> gesetzt, dann <b>y--</b> → er steht unten auf (${h.p[0]}, 9).`
              : `Ein Schritt nach Norden: (${alt[0]}, ${alt[1]}) → (${h.p[0]}, ${h.p[1]}). Der Seedling, den er herumträgt, kommt mit.`, { 0: "ok" });
       const neu = Object.keys(SEEDS).find(k => SEEDS[k].p[0] === h.p[0] && SEEDS[k].p[1] === h.p[1]);
       if (neu) {

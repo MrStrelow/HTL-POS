@@ -1,7 +1,13 @@
 <Solution>
-  <Project Path="LiveCoding/L05LiveCoding-Weltkarte.csproj" />
-  <Project Path="Aufgabe01-WeltenGenerieren/Aufgabe01-WeltenGenerieren.csproj" />
-  <Project Path="AufgabeOPTIONAL-KarteAusBild/AufgabeOPTIONAL-KarteAusBild.csproj" />
-  <Project Path="Skripten/Skripten.csproj" />
-  <Project Path="ZettelUebungen/ZettelUebungen.csproj" />
+  <Folder Name="/Material/">
+    <Project Path="Skripten/Skripten.csproj" />
+    <Project Path="ZettelUebungen/ZettelUebungen.csproj" />
+  </Folder>
+  <Folder Name="/Aufgaben/">
+    <Project Path="Aufgabe01-WeltenGenerieren/Aufgabe01-WeltenGenerieren.csproj" />
+    <Project Path="AufgabeOPTIONAL-KarteAusBild/AufgabeOPTIONAL-KarteAusBild.csproj" />
+  </Folder>
+  <Folder Name="/LiveCoding/">
+    <Project Path="LiveCoding/L05LiveCoding-Weltkarte.csproj" />
+  </Folder>
 </Solution>
