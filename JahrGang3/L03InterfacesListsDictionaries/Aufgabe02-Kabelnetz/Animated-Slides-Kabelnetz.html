@@ -593,6 +593,45 @@ Laptop laptop = new Laptop("Laptop Anna", new Position(25, 35));
 netz.Naechster(laptop)                        // Ost
 netz.Naechster(netz.Finde("Labor")!)          // Labor`);
 
+const cAbstrakt = C(`
+public abstract class Netzgeraet : IHatPosition
+{
+    public string Name { get; }
+    public Position Position { get; }
+
+    protected Netzgeraet(string name, Position position)
+    {
+        Name = name;
+        Position = position;
+    }
+
+    public abstract string Art { get; }
+
+    public string Steckbrief()
+    {
+        return $"{Art,-7} {Name,-12} ({Position.X,3}|{Position.Y,3})";
+    }
+}
+
+public class Switch : Netzgeraet, IComparable<Switch>
+{
+    public override string Art { get { return "Switch"; } }
+    public Switch(string name, Position position) : base(name, position) { ... }
+}
+
+public class Laptop : Netzgeraet, IComparable<Laptop>
+{
+    public override string Art { get { return "Laptop"; } }
+    public Laptop(string name, Position position) : base(name, position) { }
+}
+
+List<Netzgeraet> geraete = new List<Netzgeraet>(netz.Sortiert());
+geraete.Add(laptop);
+foreach (Netzgeraet g in geraete)
+{
+    Console.WriteLine("  " + g.Steckbrief());
+}`);
+
 const cEntf = C(`
 public bool Entfernen(string name)
 {
@@ -785,6 +824,29 @@ const steps = [
       () => { H(code, 'return a.CompareTo(b)'); setList('S', 'sortiert', sortiert.map(([n, l]) => `${n} ${f1(l)}`), { 'Bibliothek 35,4': 'yes', 'Labor 35,4': 'yes' }); say('Sortiert nach Distanz. Bibliothek und Labor: beide 35,4 → <b>Name</b> entscheidet, Bibliothek zuerst.'); },
       () => { H(code, 'return sortiert[0]', 'netz.Naechster(laptop)'); setPlan('P', { knoten: ALLE, kabel: KABEL, extra: [lap], hot: { Ost: 'ok' }, mess: [{ a: POS.Ost, b: lap.p, col: '#10b981', txt: '7,1' }] }); print('k', 'nächster zu Laptop Anna: Ost'); say('Das erste Element: <b>Ost</b>.'); },
       () => { H(code, 'netz.Naechster(netz.Finde("Labor")!)'); setPlan('P', { knoten: ALLE, kabel: KABEL, hot: { Labor: 'ok' } }); setList('S', 'sortiert', ['Labor 0,0', 'Server 30,0', '…'], { 'Labor 0,0': 'yes' }); print('k', 'nächster zu Labor: Labor'); say('Ein Switch <b>ist</b> auch ein IHatPosition. Zu sich selbst hat er Distanz 0 → der nächste ist er selbst (Zusatzaufgabe!).'); },
+    ]);
+  } },
+
+// ---------- 4b: abstrakte Klasse ----------
+{ ch: 4, title: 'Teil 5: Netzgeraet – eine abstrakte Klasse', code: cAbstrakt, hl: [],
+  text: `<p><code>Switch</code> und <code>Laptop</code> <b>sind</b> beide Geräte im Netz. Sie teilen <b>Daten</b> (<code>Name</code>, <code>Position</code>) und <b>Code</b> (Konstruktor, <code>Steckbrief</code>) → eine <b>abstrakte Klasse</b>.</p>
+<p><code>IDistanz</code> bleibt ein <b>Interface</b>: Luftlinie, Kabelkanal und Hops teilen keine Daten, nur die Fähigkeit „kann rechnen“.</p>`,
+  render(st) {
+    const lap = { name: 'Laptop Anna', p: [25, 35] };
+    st.appendChild(wrap('col', [planView('P', { knoten: ALLE, kabel: KABEL, extra: [lap] }), listView('S', 'List<Netzgeraet> geraete', []), konsole('k'), infoBox()]));
+    const code = steps[cur].code;
+    const sortiert = [...ALLE].sort();
+    const zeile = (art, n) => `  ${art.padEnd(7)} ${n.padEnd(12)} (${String((n === 'Laptop Anna' ? lap.p : POS[n])[0]).padStart(3)}|${String((n === 'Laptop Anna' ? lap.p : POS[n])[1]).padStart(3)})`;
+    return seq([
+      () => { H(code, 'public abstract class Netzgeraet', 'public string Name', 'public Position Position'); say('Die abstrakte Klasse hält den <b>gemeinsamen Zustand</b>: Name und Position. Von ihr selbst gibt es <b>kein</b> Objekt.'); },
+      () => { H(code, 'protected Netzgeraet(', 'Name = name;', 'Position = position;'); say('Der Konstruktor ist <code>protected</code>: Nur Unterklassen rufen ihn auf – mit <code>base(...)</code>.'); },
+      () => { H(code, 'public abstract string Art'); say('<code>abstract</code>: kein Code hier. Jede Unterklasse <b>muss</b> sagen, was sie ist.'); },
+      () => { H(code, 'public string Steckbrief()', 'return $"{Art,-7}'); say('Gemeinsamer Code: <b>einmal</b> geschrieben, gilt für alle Unterklassen. Er ruft <code>Art</code> auf – welche Version, entscheidet das Objekt zur Laufzeit.'); },
+      () => { H(code, 'public class Switch : Netzgeraet', ': base(name, position) { ... }', 'return "Switch"'); setPlan('P', { knoten: ALLE, kabel: KABEL, extra: [lap], hot: { Server: 'hot', Ost: 'hot', West: 'hot', Labor: 'hot', Bibliothek: 'hot' } }); say('Switch <b>ist ein</b> Netzgeraet: <code>base(name, position)</code> füllt Name und Position. Dazu kommen seine Nachbarn.'); },
+      () => { H(code, 'public class Laptop : Netzgeraet', ': base(name, position) { }', 'return "Laptop"'); setPlan('P', { knoten: ALLE, kabel: KABEL, extra: [lap] }); say('Laptop <b>ist auch ein</b> Netzgeraet. Mehr als <code>Art</code> braucht er nicht – den Rest erbt er.'); },
+      () => { H(code, 'new List<Netzgeraet>(netz.Sortiert())', 'geraete.Add(laptop)'); setList('S', 'List<Netzgeraet> geraete', [...sortiert.map(n => 'Switch ' + n), 'Laptop Anna'], { 'Laptop Anna': 'yes' }); print('k', 'Geräte im Plan:'); say('Eine Liste mit dem Typ der <b>Basisklasse</b>: Switches und ein Laptop gemischt.'); },
+      ...sortiert.map(n => () => { H(code, 'g.Steckbrief()'); setPlan('P', { knoten: ALLE, kabel: KABEL, extra: [lap], hot: { [n]: 'hot' } }); print('k', zeile('Switch', n)); say(`${n}: Art liefert <b>"Switch"</b>.`); }),
+      () => { H(code, 'g.Steckbrief()'); setPlan('P', { knoten: ALLE, kabel: KABEL, extra: [lap] }); print('k', zeile('Laptop', 'Laptop Anna')); say('Laptop Anna: <b>derselbe</b> Code, aber Art liefert <b>"Laptop"</b>.'); },
     ]);
   } },
 

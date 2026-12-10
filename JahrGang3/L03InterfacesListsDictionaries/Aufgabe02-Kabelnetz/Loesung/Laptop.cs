@@ -1,13 +1,10 @@
-// Ein Laptop ist kein Switch – hat aber auch eine Position.
-public class Laptop : IHatPosition, IComparable<Laptop>
+// Ein Laptop IST ein Netzgeraet – aber kein Switch.
+public class Laptop : Netzgeraet, IComparable<Laptop>
 {
-    public string Name { get; }
-    public Position Position { get; }
+    public override string Art { get { return "Laptop"; } }
 
-    public Laptop(string name, Position position)
+    public Laptop(string name, Position position) : base(name, position)
     {
-        Name = name;
-        Position = position;
     }
 
     // natürliche Ordnung: nach Name

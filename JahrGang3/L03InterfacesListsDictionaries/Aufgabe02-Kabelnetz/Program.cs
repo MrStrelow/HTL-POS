@@ -117,6 +117,14 @@ foreach (Switch s in netz.Sortiert(new NachDistanzZu(laptop.Position, new Luftli
 }
 Console.WriteLine("nächster zu " + laptop.Name + ": " + netz.Naechster(laptop)?.Name);
 Console.WriteLine("nächster zu Labor: " + netz.Naechster(netz.Finde("Labor")!)?.Name);
+Console.WriteLine("Geräte im Plan:");
+List<Netzgeraet> geraete = new List<Netzgeraet>(netz.Sortiert());
+geraete.Add(laptop);
+foreach (Netzgeraet g in geraete)
+{
+    Console.WriteLine("  " + g.Steckbrief());
+}
+// Netzgeraet irgendwas = new Netzgeraet("X", server);
 */
 
 // ---------- Teil 6: Entfernen und Protokoll (IDisposable) ----------

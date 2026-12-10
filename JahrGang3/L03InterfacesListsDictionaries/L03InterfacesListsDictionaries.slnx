@@ -1,23 +1,23 @@
 <Solution>
   <Folder Name="/Material/">
-    <Project Path="Skripten/Skripten.csproj" />
-    <Project Path="ZettelUebungen/ZettelUebungen.csproj" />
-    <Project Path="SMUe/SMUe.csproj" />
+    <Project Path="../../../../../../Documents/GitHub/HTL-POS/JahrGang3/L03InterfacesListsDictionaries/Skripten/Skripten.csproj" />
+    <Project Path="../../../../../../Documents/GitHub/HTL-POS/JahrGang3/L03InterfacesListsDictionaries/SMUe/SMUe.csproj" />
+    <Project Path="../../../../../../Documents/GitHub/HTL-POS/JahrGang3/L03InterfacesListsDictionaries/ZettelUebungen/ZettelUebungen.csproj" />
   </Folder>
+  <Folder Name="/Aufgaben/" />
   <Folder Name="/Aufgaben/Aufgabe01-Schulnetzwerk/">
     <File Path="Aufgabe01-Schulnetzwerk/Angabe.md" />
-    <File Path="Aufgabe01-Schulnetzwerk/Notizen-LiveCoding.md" />
-    <Project Path="Aufgabe01-Schulnetzwerk/Loesung/SchulnetzwerkLoesung.csproj" />
-    <Project Path="Aufgabe01-Schulnetzwerk/Vorlage/SchulnetzwerkVorlage.csproj" />
+    <Project Path="../../../../../../Documents/GitHub/HTL-POS/JahrGang3/L03InterfacesListsDictionaries/Aufgabe01-Schulnetzwerk/Loesung/SchulnetzwerkLoesung.csproj" />
+    <Project Path="../../../../../../Documents/GitHub/HTL-POS/JahrGang3/L03InterfacesListsDictionaries/Aufgabe01-Schulnetzwerk/Vorlage/SchulnetzwerkVorlage.csproj" />
   </Folder>
   <Folder Name="/Aufgaben/Aufgabe02-Kabelnetz/">
     <File Path="Aufgabe02-Kabelnetz/Angabe.md" />
     <File Path="Aufgabe02-Kabelnetz/Program.cs" />
-    <Project Path="Aufgabe02-Kabelnetz/Loesung/KabelnetzLoesung.csproj" />
+    <Project Path="../../../../../../Documents/GitHub/HTL-POS/JahrGang3/L03InterfacesListsDictionaries/Aufgabe02-Kabelnetz/Loesung/KabelnetzLoesung.csproj" />
   </Folder>
   <Folder Name="/Aufgaben/Aufgabe03-UnitTesting/">
     <File Path="Aufgabe03-UnitTesting/Angabe.md" />
-    <Project Path="Aufgabe03-UnitTesting/Loesung/KabelnetzTests.csproj" />
-    <Project Path="Aufgabe03-UnitTesting/Vorlage/KabelnetzTestsVorlage.csproj" />
+    <Project Path="../../../../../../Documents/GitHub/HTL-POS/JahrGang3/L03InterfacesListsDictionaries/Aufgabe03-UnitTesting/Loesung/KabelnetzTests.csproj" />
+    <Project Path="../../../../../../Documents/GitHub/HTL-POS/JahrGang3/L03InterfacesListsDictionaries/Aufgabe03-UnitTesting/Vorlage/KabelnetzTestsVorlage.csproj" />
   </Folder>
 </Solution>

@@ -1,16 +1,14 @@
-// Ein Switch steht an einer festen Position und HAT Kabel zu anderen Switches (seine Nachbarn).
-public class Switch : IHatPosition, IComparable<Switch>
+// Ein Switch IST ein Netzgeraet (Name und Position erbt er) und HAT Kabel zu anderen Switches.
+public class Switch : Netzgeraet, IComparable<Switch>
 {
-    private List<Switch> _nachbarn = new List<Switch>();
+    private List<Switch> _nachbarn;
 
-    public string Name { get; }
-    public Position Position { get; }
     public IReadOnlyList<Switch> Nachbarn { get { return _nachbarn; } }
+    public override string Art { get { return "Switch"; } }
 
-    public Switch(string name, Position position)
+    public Switch(string name, Position position) : base(name, position)
     {
-        Name = name;
-        Position = position;
+        _nachbarn = new List<Switch>();
     }
 
     // Ein Kabel verbindet IMMER beide Seiten.

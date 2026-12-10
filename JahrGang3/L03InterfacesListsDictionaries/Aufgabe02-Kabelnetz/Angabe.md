@@ -1,5 +1,5 @@
 # Aufgabe: Das Kabelnetz 🔌 – List, Dictionary, Interfaces, DI, Exceptions und Generics
-Programmierübung am PC · Arbeitszeit ca. 110 Minuten · Lösung im Ordner ``Loesung``
+Programmierübung am PC · Arbeitszeit ca. 3 Stunden · Lösung im Ordner ``Loesung``
 
 Welche ``Konzepte`` üben wir hier?
 - **List und Dictionary** (L03.1):
@@ -8,6 +8,7 @@ Welche ``Konzepte`` üben wir hier?
   - ein ``record`` als **Key** (Wertsemantik: eine *neue* ``Position`` mit gleichen Werten findet den Eintrag)
   - **Kapazität** im Konstruktor: ``new Dictionary<…>(kapazitaet)``
 - **Interfaces** (L03.2):
+  - **abstrakte Klasse** ``Netzgeraet`` (gemeinsamer Zustand und Code) oder **Interface** (nur ein Vertrag)? – wann nehme ich was?
   - **hat-Beziehung** im Vertrag: ``IHatPosition`` verlangt eine Property ``Position``
   - ``IComparable<T>`` (eine natürliche Ordnung) und ``IComparer<T>`` (beliebig viele, auch **mit Zustand**)
   - ``IDisposable`` + ``using``
@@ -56,6 +57,7 @@ Das ``Kabelnetz`` bekommt die Messart über den **Konstruktor** – wie die ``Al
 ### Klassendiagramm
 ```plantuml {align="center"}
 @startuml
+skinparam classAttributeIconSize 0
 !theme crt-amber
 skinparam backgroundColor transparent
 
@@ -85,10 +87,18 @@ interface "IComparable<Switch>" as ICS
 interface "IComparer<Switch>" as ICR
 interface IDisposable
 
-class Switch {
-  - _nachbarn : List<Switch>
+abstract class Netzgeraet {
   + Name : string {get}
   + Position : Position {get}
+  + {abstract} Art : string {get}
+  --
+  # Netzgeraet(name, position)
+  + Steckbrief() : string
+}
+
+class Switch {
+  - _nachbarn : List<Switch>
+  + Art : string {get}
   + Nachbarn : IReadOnlyList<Switch> {get}
   --
   + Switch(name, position)
@@ -99,8 +109,8 @@ class Switch {
 }
 
 class Laptop {
-  + Name : string {get}
-  + Position : Position {get}
+  + Art : string {get}
+  + Laptop(name, position)
   + CompareTo(other : Laptop?) : int
 }
 
@@ -156,8 +166,9 @@ class Kabelnetz {
 IDistanz <|.. Luftlinie
 IDistanz <|.. Kabelkanal
 IDistanz <|.. Hops
-IHatPosition <|.. Switch
-IHatPosition <|.. Laptop
+IHatPosition <|.. Netzgeraet
+Netzgeraet <|-- Switch
+Netzgeraet <|-- Laptop
 interface "IComparable<Laptop>" as ICL
 ICL <|.. Laptop
 ICS <|.. Switch
@@ -178,7 +189,7 @@ Kabelnetz ..> KeinKabelException : wirft
 
 ---
 
-### Teil 1 - level: 🙂 - Distanzen hinter einem Interface - ~10 min
+### Teil 1 - level: 🙂 - Distanzen hinter einem Interface - ~15 min
 Lege ``record Position(int X, int Y)``, das Interface ``IDistanz`` und die drei Klassen ``Luftlinie``, ``Kabelkanal`` und ``Hops`` an. ``Name`` liefert jeweils den Klassennamen als Text (z. B. ``"Luftlinie"``).
 1. **``Luftlinie.Berechnen``**: ``dx = b.X - a.X``, ``dy = b.Y - a.Y``, Ergebnis ``Math.Sqrt(dx * dx + dy * dy)``.
 2. **``Kabelkanal.Berechnen``**: ``Math.Abs(dx) + Math.Abs(dy)``.
@@ -193,15 +204,61 @@ Hops: 1,0                   ← hops.Berechnen(server, ost)
 True                        ← ost == new Position(30, 40)
 ```
 
-### Teil 2 - level: 🙂 - Switch und Kabel (List) - ~15 min
-Lege das Interface ``IHatPosition`` und die Klasse ``Switch`` an:
-* ``Name`` und ``Position`` werden im Konstruktor gesetzt und sind danach nur lesbar.
+> **Kontrolle mit dem Klassendiagramm in Visual Studio**
+> Nach jedem Teil kannst du prüfen, ob deine Klassen zum Klassendiagramm oben passen:
+> 1. Einmalig: Im **Visual Studio Installer** → *Ändern* → *Einzelne Komponenten* → **Klassen-Designer** anhaken und installieren.
+> 2. Im Projektmappen-Explorer **Rechtsklick auf das Projekt** → *Hinzufügen* → *Neues Element…* → **Klassendiagramm** (Datei ``Kabelnetz.cd``).
+> 3. Die ``.cs``-Dateien aus dem Projektmappen-Explorer **auf die leere Fläche ziehen**.
+> 4. Bei jeder Klasse auf den **Pfeil oben rechts** klicken → Felder, Eigenschaften und Methoden werden sichtbar.
+> 5. Rechtsklick auf eine Klasse → *Basisklasse anzeigen* bzw. bei einem Feld → *Als Zuordnung anzeigen* → Vererbung und hat-Beziehungen werden als Linien gezeichnet.
+>
+> Vergleiche Namen, Typen und Sichtbarkeit mit dem Diagramm in dieser Angabe. Fehlt etwas oder heißt es anders → ausbessern.
+>
+> **Data Hiding – wer darf zugreifen?**
+>
+> | im Diagramm | C# | wer darf zugreifen? |
+> |---|---|---|
+> | ``+`` | ``public`` | alle |
+> | ``-`` | ``private`` | nur die Klasse selbst |
+> | ``#`` | ``protected`` | die Klasse und ihre **Unterklassen** |
+>
+> Beispiel ``Switch``: ``- _nachbarn`` ist private, ``+ Nachbarn`` ist public. Bei ``Netzgeraet`` hat der Konstruktor ein ``#`` – nur ``Switch`` und ``Laptop`` rufen ihn mit ``base(...)`` auf.
+>
+> **Abstrakte Klasse oder Interface erkennen:**
+> * Der Name steht *kursiv* – bei abstrakten Klassen (``Netzgeraet``) **und** bei Interfaces (``IDistanz``, ``IComparable``).
+> * Den Unterschied zeigen die **Pfeile**: **durchgezogene** Linie mit leerer Spitze = erbt von einer Klasse (``Switch`` → ``Netzgeraet``). **Gestrichelte** Linie mit leerer Spitze = setzt ein Interface um (``Switch`` → ``IComparable<Switch>``).
+> * Ein *kursives* Mitglied ist ``abstract`` (``Art`` in ``Netzgeraet``) – es hat keinen Code, jede Unterklasse muss es mit ``override`` schreiben.
+> * In **Visual Studio** steht unter dem Klassennamen zusätzlich **„Abstract Class“** bzw. **„Interface“**.
+
+### Teil 2 - level: 🙂 - Switch und Kabel (List) - ~35 min
+Lege das Interface ``IHatPosition``, die **abstrakte Klasse** ``Netzgeraet`` und die Klasse ``Switch`` an.
+
+**``Netzgeraet``** (``abstract``, setzt ``IHatPosition`` um):
+* ``Name`` und ``Position`` werden im **``protected``** Konstruktor gesetzt und sind danach nur lesbar.
+* ``public abstract string Art { get; }`` – jede Unterklasse **muss** sagen, was sie ist.
+* ``Steckbrief()`` liefert ``$"{Art,-7} {Name,-12} ({Position.X,3}|{Position.Y,3})"``. Dieser Code steht **einmal** hier und gilt für alle Unterklassen.
+
+**``Switch : Netzgeraet``**:
+* Konstruktor ``Switch(string name, Position position) : base(name, position)``. Er legt ``_nachbarn`` an.
+* ``Art`` liefert ``"Switch"`` (mit ``override``).
 * ``_nachbarn`` ist eine private ``List<Switch>``. Die Property ``Nachbarn`` gibt sie als ``IReadOnlyList<Switch>`` heraus.
 * ``ToString`` liefert ``$"{Name,-10} ({Position.X,3}|{Position.Y,3})  {_nachbarn.Count} Kabel"``.
 1. **``Verbinden``**: Ist ``anderer`` der Switch selbst (``anderer == this``) oder schon in ``_nachbarn`` → ``false``. Sonst **beide** Seiten eintragen: ``_nachbarn.Add(anderer)`` **und** ``anderer._nachbarn.Add(this)`` → ``true``.
    >Ein Kabel hat zwei Enden. ``_nachbarn`` ist ``private`` – trotzdem darf ``Switch`` auf ``anderer._nachbarn`` zugreifen, weil es dieselbe **Klasse** ist.
 2. **``Trennen``**: aus **beiden** Listen entfernen. ``Remove`` liefert ``false``, wenn nichts entfernt wurde → dann ``false``.
 3. **``CompareTo``**: ``other == null`` → ``1``, sonst ``string.Compare(Name, other.Name)``.
+
+> **Interface oder abstrakte Klasse?** In diesem Kabelnetz gibt es beides – und jedes hat seinen Grund:
+>
+> | | ``IDistanz`` | ``IHatPosition`` | ``Netzgeraet`` |
+> |---|---|---|---|
+> | Art | Interface | Interface | abstrakte Klasse |
+> | gemeinsame **Daten**? | keine – ``Luftlinie``, ``Kabelkanal``, ``Hops`` rechnen nur | keine – nur „ich **habe** eine Position“ | ja: ``Name`` und ``Position`` |
+> | gemeinsamer **Code**? | nein, jede rechnet anders | nein | ja: Konstruktor und ``Steckbrief()`` |
+> | Beziehung | „**kann** Distanzen rechnen“ | „**hat** eine Position“ | „**ist ein** Gerät im Netz“ |
+> | wie viele pro Klasse? | eine Klasse kann **viele** Interfaces umsetzen | | eine Klasse hat nur **eine** Basisklasse |
+>
+> **Daumenregel:** Teilen die Klassen **Zustand oder Code** und sind sie **eine Familie** („ist ein“) → **abstrakte Klasse**. Geht es nur um eine **Fähigkeit** („kann“ / „hat“), die auch ganz fremde Klassen haben können → **Interface**.
 
 Erwarteter Output:
 ```
@@ -216,7 +273,7 @@ False                           ← s1.Trennen(s3)   nie verbunden
 Server     (  0|  0)  0 Kabel   ← s1.ToString()
 ```
 
-### Teil 3 - level: 🤔 - Das Kabelnetz (Dictionary CRUD) - ~15 min
+### Teil 3 - level: 🤔 - Das Kabelnetz (Dictionary CRUD) - ~25 min
 Das ``Kabelnetz`` speichert jeden Switch in **zwei** Dictionaries: nach ``Name`` und nach ``Position``. Beide zeigen auf **dasselbe** Objekt.
 * **Konstruktor** ``Kabelnetz(IDistanz distanz, int kapazitaet = 16)``: ``distanz`` speichern, beide Dictionaries mit ``kapazitaet`` anlegen.
 * ``Switches`` gibt ``_nachName`` als ``IReadOnlyDictionary`` heraus, ``Messart`` liefert ``_distanz.Name``.
@@ -237,7 +294,7 @@ False                           ← netz.Verbinden("Labor", "Keller")
 True                            ← netz.Finde("Ost") == netz.An(new Position(30, 40))
 ```
 
-### Teil 4 - level: 🤔 - Kabellängen mit austauschbarer Distanz (DI) und Exceptions - ~20 min
+### Teil 4 - level: 🤔 - Kabellängen mit austauschbarer Distanz (DI) und Exceptions - ~30 min
 1. **``Kabellaenge``**: ``_distanz.Berechnen(a.Position, b.Position)``. Das ``Kabelnetz`` weiß **nicht**, welche Messart dahintersteckt.
 2. **``GesamtKabel``**: Summe aller Kabel. Jedes Kabel steht in **zwei** Nachbarlisten – zähle es nur, wenn ``a.CompareTo(b) < 0``.
 3. **Eigene Exceptions** (wie in L02): ``SwitchNichtGefundenException`` speichert den ``Name``, ``KeinKabelException`` speichert ``Von`` und ``Nach``. Die Nachricht gibst du mit ``base(...)`` weiter:
@@ -258,7 +315,8 @@ Fehler: Kein Kabel zwischen West und Ost (West -> Ost)   ← netz.Routenlaenge(k
 Fehler: Switch Keller gibt es nicht (fehlt: Keller)      ← netz.Routenlaenge(unbekannt)   catch (SwitchNichtGefundenException)
 ```
 
-### Teil 5 - level: 🤔 - Sortieren und der nächste Switch - ~15 min
+### Teil 5 - level: 🤔 - Sortieren und der nächste Switch - ~25 min
+Lege die Klasse **``Laptop : Netzgeraet``** an: Konstruktor mit ``base(name, position)``, ``Art`` liefert ``"Laptop"``. Mehr braucht sie nicht – ``Name``, ``Position`` und ``Steckbrief()`` erbt sie.
 1. **``Sortiert``**: die Kopie mit ``kopie.Sort(vergleicher)`` sortieren. Ist ``vergleicher`` ``null``, verwendet ``Sort`` automatisch ``CompareTo`` aus Teil 2.
 2. **``NachAnzahlKabel``**: **mehr** Nachbarn zuerst (Achtung: absteigend → ``b`` mit ``a`` vergleichen), bei Gleichstand nach Name.
 3. **``NachDistanzZu``**: Dieser Vergleicher hat **Zustand** – er merkt sich Ziel und Messart. Distanz von ``a`` und ``b`` zum Ziel berechnen und mit ``CompareTo`` vergleichen. Gleich weit → nach Name.
@@ -287,9 +345,16 @@ nach Distanz zu Laptop Anna:              ← netz.Sortiert(new NachDistanzZu(la
   Server     (  0|  0)  3 Kabel
 nächster zu Laptop Anna: Ost              ← netz.Naechster(laptop)
 nächster zu Labor: Labor                  ← netz.Naechster(netz.Finde("Labor"))
+Geräte im Plan:                           ← List<Netzgeraet>: Switches und Laptop gemischt
+  Switch  Bibliothek   ( 60| 40)          ← g.Steckbrief()   einmal geschrieben, für beide
+  Switch  Labor        ( 30|  0)
+  Switch  Ost          ( 30| 40)
+  Switch  Server       (  0|  0)
+  Switch  West         (  0| 20)
+  Laptop  Laptop Anna  ( 25| 35)
 ```
 
-### Teil 6 - level: 💀 - Entfernen und Protokoll (IDisposable) - ~15 min
+### Teil 6 - level: 💀 - Entfernen und Protokoll (IDisposable) - ~25 min
 1. **``Entfernen``**: mit ``_nachName.Remove(name, out Switch? weg)`` entfernen (unbekannt → ``false``), dann ``_nachPosition.Remove(weg.Position)``. Zum Schluss **alle Kabel** von ``weg`` trennen.
    >``foreach`` über ``weg.Nachbarn`` und darin ``Trennen`` → **InvalidOperationException**: Die Liste ändert sich, während du sie durchgehst. Gehe darum über eine **Kopie**: ``new List<Switch>(weg.Nachbarn)``.
 2. **``Protokoll``** (``IDisposable``): Der Konstruktor öffnet ``new StreamWriter(pfad)`` und gibt ``"Protokoll geöffnet"`` aus. ``Zeilen`` ist von außen nur lesbar.
@@ -314,7 +379,7 @@ Protokoll geschlossen                     ← Dispose() am Ende von using
   Gesamt: 50,0 m (Luftlinie)               ← File.ReadAllLines("kabelnetz.txt")
 ```
 
-### Teil 7 - level: 💀 - Das Nächste von allem (generische Methode) - ~10 min
+### Teil 7 - level: 💀 - Das Nächste von allem (generische Methode) - ~25 min
 ``Naechster`` aus Teil 5 kann nur **Switches** liefern und findet beim Labor das Labor selbst. Jetzt schreiben wir **eine** Methode für **jede** Liste: Switches, Laptops, …
 1. **``Laptop.CompareTo``**: wie bei ``Switch`` nach ``Name``.
 2. **``NaechstesVon<T>(List<T> kandidaten, IHatPosition ziel) where T : class, IHatPosition, IComparable<T>``**:
