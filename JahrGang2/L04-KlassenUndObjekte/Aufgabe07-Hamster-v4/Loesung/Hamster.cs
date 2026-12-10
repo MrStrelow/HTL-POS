@@ -2,19 +2,21 @@
 
 public class Hamster
 {
-    // Felder
+    // #################### Zustand ####################
+    // Zustand -> umgesetzt mit Feldern
     private static string _hungryRepresentation = "😡";
     private static string _fedRepresentation = "🐹";
 
-    // Eigenschaften (Properties)
+    // Zustand -> umgesetzt mit Eigenschaften (von außen wie ein Feld, drinnen get/set)
     public (int x, int y) Position { get; private set; }
     public string Representation { get; private set; }
     public bool IsHungry { get; private set; }
 
-    // Beziehungen
+    // hat-Beziehung -> umgesetzt mit Feldern oder Eigenschaften, deren Typ eine eigene Klasse ist (Linie im Klassendiagramm)
     private Plane plane;
 
-    // Konstruktor
+    // #################### Verhalten ####################
+    // Startzustand -> umgesetzt mit dem Konstruktor
     public Hamster(Plane plane)
     {
         IsHungry = false;
@@ -24,7 +26,7 @@ public class Hamster
         PositionAndManageHamster();
     }
 
-    // Methoden
+    // Verhalten nur für die Klasse selbst -> umgesetzt mit private Methoden
     private void PositionAndManageHamster()
     {
         var random = new Random();
@@ -42,6 +44,7 @@ public class Hamster
         Position = (x, y);
     }
 
+    // Verhalten -> umgesetzt mit Methoden
     public void Move()
     {
         var random = new Random();

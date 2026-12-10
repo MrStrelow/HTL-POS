@@ -21,6 +21,7 @@ _ _ _ _ _ _ _ _ _ _ _ _
 
 ```plantuml {align="center"}
 @startuml
+skinparam classAttributeIconSize 0
 !theme crt-amber
 skinparam backgroundColor transparent
 

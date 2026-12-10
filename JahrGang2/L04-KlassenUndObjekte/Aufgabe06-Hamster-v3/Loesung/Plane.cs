@@ -1,20 +1,25 @@
 // Das Spielfeld: ein 2D-Array zum Zeichnen, Hamster im Array, Seedlings im Dictionary.
 class Plane
 {
-    // Felder
+    // #################### Zustand ####################
+    // Zustand -> umgesetzt mit Feldern
     private string[,] _plane;
-    private string _earthRepresentation = "🟫";
-    private Hamster[] _hamsters;
+    private string _earthRepresentation;
 
-    // hat-Beziehung: viele Seedlings, schnell über ihre Position zu finden -> Dictionary
-    private Dictionary<(int x, int y), Seedling> _seedlings = new Dictionary<(int x, int y), Seedling>();
-
-    // Properties
+    // Zustand -> umgesetzt mit Eigenschaften (von außen wie ein Feld, drinnen get/set)
     public int Size { get; private set; }
 
-    // Konstruktor: der Startzustand
+    // hat-Beziehung -> umgesetzt mit Feldern oder Eigenschaften, deren Typ eine eigene Klasse ist (Linie im Klassendiagramm)
+    private Hamster[] _hamsters;
+    // viele Seedlings, schnell über ihre Position zu finden -> Dictionary
+    private Dictionary<(int x, int y), Seedling> _seedlings;
+
+    // #################### Verhalten ####################
+    // Startzustand -> umgesetzt mit dem Konstruktor
     public Plane(int size, Hamster[] hamsters, Seedling[] seedlings)
     {
+        _earthRepresentation = "🟫";
+        _seedlings = new Dictionary<(int x, int y), Seedling>();
         Size = size;
         _plane = new string[size, size];
         _hamsters = hamsters;
@@ -25,7 +30,7 @@ class Plane
         }
     }
 
-    // Methoden: das Verhalten
+    // Verhalten -> umgesetzt mit Methoden
     public void Simulate(string direction)
     {
         foreach (Hamster hamster in _hamsters)
@@ -68,6 +73,7 @@ class Plane
         }
     }
 
+    // Verhalten nur für die Klasse selbst -> umgesetzt mit private Methoden
     // Zuerst überall Erde, dann die Seedlings, dann die Hamster ins 2D-Array schreiben
     private void AssignRepresentations()
     {

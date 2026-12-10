@@ -2,18 +2,26 @@
 
 public class Plane
 {
+    // #################### Zustand ####################
+    // Zustand -> umgesetzt mit Feldern
     private string[,] _plane;
     private static string _earthRepresentation = "🟫";
 
+    // Zustand -> umgesetzt mit Eigenschaften (von außen wie ein Feld, drinnen get/set)
     public int Size { get; }
 
-    private Dictionary<(int x, int y), Seedling> _seedlings = new();
+    // hat-Beziehung -> umgesetzt mit Feldern oder Eigenschaften, deren Typ eine eigene Klasse ist (Linie im Klassendiagramm)
+    private Dictionary<(int x, int y), Seedling> _seedlings;
 
     // Hamster sind nun ein Dictionary
-    private Dictionary<(int x, int y), Hamster> _hamsters = new();
+    private Dictionary<(int x, int y), Hamster> _hamsters;
 
+    // #################### Verhalten ####################
+    // Startzustand -> umgesetzt mit dem Konstruktor
     public Plane(int size)
     {
+        _seedlings = new Dictionary<(int x, int y), Seedling>();
+        _hamsters = new Dictionary<(int x, int y), Hamster>();
         var random = new Random();
         Size = size;
         _plane = new string[size, size];
@@ -42,6 +50,7 @@ public class Plane
         }
     }
 
+    // Verhalten -> umgesetzt mit Methoden
     public void SimulateHamster()
     {
         foreach (var hamster in _hamsters.Values)

@@ -2,12 +2,18 @@
 
 public class Seedling
 {
-    // Felder
-    // Eigenschaften
-    public Plane Plane { get; private set; }
+    // #################### Zustand ####################
+    // Zustand -> umgesetzt mit Feldern
+    // (keine)
+
+    // Zustand -> umgesetzt mit Eigenschaften (von außen wie ein Feld, drinnen get/set)
     public (int x, int y) Position { get; private set; }
-    // Beziehungen
-    // Konstruktoren
+
+    // hat-Beziehung -> umgesetzt mit Feldern oder Eigenschaften, deren Typ eine eigene Klasse ist (Linie im Klassendiagramm)
+    public Plane Plane { get; private set; }
+
+    // #################### Verhalten ####################
+    // Startzustand -> umgesetzt mit dem Konstruktor
     public Seedling(____)
     {
         // TODO:
@@ -19,6 +25,9 @@ public class Seedling
         // 4. Falls die Plane mit "Ja, gewünschtes Feld ist frei." antwortet, weise der Position des Seedlings diese zu.
     }
 
-    // Methoden
-    // private Methoden
+    // Verhalten -> umgesetzt mit Methoden
+    // (keine)
+
+    // Verhalten nur für die Klasse selbst -> umgesetzt mit private Methoden
+    // (keine)
 }

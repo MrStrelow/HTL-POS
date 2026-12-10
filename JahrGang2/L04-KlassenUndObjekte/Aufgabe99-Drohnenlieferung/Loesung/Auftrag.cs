@@ -1,14 +1,23 @@
 // Ein Lieferauftrag: was er HAT (Properties) und was er KANN (Methoden).
 class Auftrag
 {
-    // Zustand
+    // #################### Zustand ####################
+    // Zustand -> umgesetzt mit Feldern
+    // (keine)
+
+    // Zustand -> umgesetzt mit Eigenschaften (von außen wie ein Feld, drinnen get/set)
     public string Nummer { get; set; }
     public (int X, int Y) Start { get; set; }
     public (int X, int Y) Ziel { get; set; }
     public double GewichtKg { get; set; }
     public string Kunde { get; set; }
 
-    // Startzustand: alle Infos kommen über den Konstruktor
+    // hat-Beziehung -> umgesetzt mit Feldern oder Eigenschaften, deren Typ eine eigene Klasse ist (Linie im Klassendiagramm)
+    // (keine)
+
+    // #################### Verhalten ####################
+    // Startzustand -> umgesetzt mit dem Konstruktor
+    // alle Infos kommen über den Konstruktor
     public Auftrag(string nummer, (int X, int Y) start, (int X, int Y) ziel, double gewichtKg, string kunde)
     {
         Nummer = nummer;
@@ -18,7 +27,7 @@ class Auftrag
         Kunde = kunde;
     }
 
-    // Verhalten
+    // Verhalten -> umgesetzt mit Methoden
     // Euklidische Distanz von Start bis Ziel, umgerechnet in km
     public double BerechneStreckeKm(double kmProFeld = 0.5)
     {
@@ -57,4 +66,7 @@ class Auftrag
              + $"{BerechneStreckeKm():F2} km".PadLeft(10)
              + $"{BerechnePreis():F2} €".PadLeft(10);
     }
+
+    // Verhalten nur für die Klasse selbst -> umgesetzt mit private Methoden
+    // (keine)
 }

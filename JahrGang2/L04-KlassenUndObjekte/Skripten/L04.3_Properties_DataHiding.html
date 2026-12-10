@@ -219,6 +219,317 @@
   .zh { font-weight: 700; font-size: 17px; text-align: center; } .zh small { display: block; color: var(--muted); font-weight: 400; font-size: 12px; }
   .story { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; font-size: 15px; line-height: 1.5; max-width: 900px; }
 </style>
+<script>
+// OOP-Karte: Ziele -> Konzepte -> Werkzeuge (C#-Begriffe)
+// Grundlage: F. Puntigam, Skriptum Objektorientierte Programmierung (TU Wien), Abschnitte 1.3.2, 1.4.1, 1.4.2.
+// Verwendung in einem Skriptum:  OOPKarte.render(container, 'L04.3')
+// Werkzeuge, deren "seit" nach dem aktuellen Skriptum liegt, sind geschwärzt.
+// Neue Begriffe: unten in WERKZEUGE eintragen (seit = Skriptum, in dem sie eingeführt werden; link = Erklärung).
+(function () {
+  // Einstellungen unten (bleiben beim Wechsel zwischen den Tabs erhalten)
+  const EINSTELLUNG = { ohne: false, suche: '', nurNeu: false };
+
+  const REIHENFOLGE = ['L04.1', 'L04.2', 'L04.3', 'L05', 'L06', 'L07', 'L08', 'L09', 'L10', 'J3'];
+
+  const ZIELE = [
+    { id: 'wartbar', seit: null, name: 'Wartbarkeit', text: 'Das Programm lässt sich leicht ändern und erweitern.' },
+    { id: 'zusammenhalt', seit: null, name: 'hoher Zusammenhalt', text: '<b>Klassen-Zusammenhalt</b>: Alle Felder und Methoden einer Klasse arbeiten eng zusammen und passen zum Namen der Klasse. Faustregel: soll <b>hoch</b> sein – eine Klasse, eine Aufgabe.' },
+    { id: 'kopplung', seit: null, name: 'schwache Kopplung', text: '<b>Objekt-Kopplung</b>: Wie stark hängen Objekte voneinander ab? Stark, wenn viel nach außen sichtbar ist und Objekte ständig aufeinander zugreifen. Faustregel: soll <b>schwach</b> sein.' },
+    { id: 'ersetzbar', seit: null, name: 'Ersetzbarkeit', text: 'Ein Programmteil lässt sich durch einen anderen ersetzen, ohne dass der Rest es merkt.' },
+    { id: 'wiederverwend', seit: null, name: 'Wiederverwendung', text: 'Einmal geschriebener Code wird für viele Fälle genutzt – ohne ihn zu kopieren.' }
+  ];
+
+  const KONZEPTE = [
+    { id: 'faktor', seit: null, name: 'Faktorisierung', gruppe: true, ziele: ['zusammenhalt', 'kopplung'], text: 'Das Programm wird gut in <b>Klassen zerlegt</b>.' },
+    { id: 'verantwortung', seit: null, name: 'Verantwortung', in: 'faktor', ziele: ['zusammenhalt', 'kopplung'], text: 'Jede Klasse hat eine Aufgabe: „was ich weiß“, „was ich mache“, „wen ich kenne“.' },
+    { id: 'zusicherung', seit: null, name: 'Zusicherungen', in: 'faktor', ziele: ['wartbar', 'ersetzbar'], text: 'Die Verantwortung als Vertrag: <b>Vorbedingung</b> (muss der Aufrufer einhalten), <b>Nachbedingung</b> (garantiert die Methode), <b>Invariante</b> (gilt immer). Ein Untertyp muss denselben Vertrag einhalten – sonst ist er nicht ersetzbar.' },
+    { id: 'refaktor', seit: null, name: 'Refaktorisierung', in: 'faktor', ziele: ['wartbar'], text: 'Die Zerlegung später verbessern, ohne das Verhalten zu ändern.' },
+    { id: 'abstraktion', seit: 'L04.3', name: 'Datenabstraktion', gruppe: true, ziele: ['wartbar'], text: '<b>Kapselung + Data Hiding = Datenabstraktion.</b> Die Daten sind nicht direkt sichtbar, sondern nur über die Außenansicht erreichbar. Das Innere kann sich ändern, solange die Außenansicht gleich bleibt.' },
+    { id: 'kapselung', seit: 'L04.1', name: 'Kapselung', in: 'beide', ziele: ['zusammenhalt'], text: 'Zustand (Felder) und Verhalten (Methoden) werden zu <b>einer Einheit</b> zusammengefügt – zur Klasse bzw. zum Objekt. Dazu gehört auch, welche anderen Objekte es kennt (hat-Beziehung).' },
+    { id: 'hiding', seit: 'L04.3', name: 'Data Hiding', in: 'abstraktion', ziele: ['kopplung'], text: 'Trennt die <b>Innenansicht</b> (<code>private</code>, nur die Klasse selbst) von der <b>Außenansicht</b> (<code>public</code>, das dürfen andere sehen und benutzen).' },
+    { id: 'poly', seit: null, name: 'Polymorphismus', gruppe: true, ziele: ['ersetzbar', 'wiederverwend'], text: '„Vielgestaltig“: Ein Name – viele Formen. Eine Variable oder Methode kann mehrere Typen haben.' },
+    { id: 'statisch', seit: null, name: 'statisch', in: 'poly', ziele: ['wiederverwend'], text: 'Der <b>Compiler</b> entscheidet beim Übersetzen, welche Methode läuft – am deklarierten Typ. Beispiele: Überladen, Generics.' },
+    { id: 'dynamisch', seit: null, name: 'dynamisch', in: 'poly', ziele: ['ersetzbar', 'wiederverwend'], text: 'Erst das <b>laufende Programm</b> entscheidet, welche Methode läuft – am tatsächlichen Typ des Objekts. Beispiele: override, Interface, delegate.' }
+  ];
+
+  const OBJEKT = [
+    { id: 'identitaet', name: 'Identität', text: 'Jedes Objekt ist eindeutig – auch wenn zwei Objekte denselben Zustand haben.' },
+    { id: 'zustand', name: 'Zustand', text: '„was ich weiß“: die Werte im Objekt.' },
+    { id: 'verhalten', name: 'Verhalten', text: '„was ich mache“: was das Objekt tut, wenn man es aufruft.' }
+  ];
+
+  const WERKZEUGE = [
+    { name: 'Klasse', o: ['identitaet', 'zustand', 'verhalten'], seit: 'L04.1', k: ['kapselung', 'verantwortung'], text: 'der <b>Bauplan</b>: legt fest, welchen Zustand und welches Verhalten jedes Objekt hat. Eine Klasse ist ein <b>Referenztyp</b>: Zwei Variablen können auf dasselbe Objekt zeigen – darum hat jedes Objekt eine Identität. Eine Klasse – eine Aufgabe.' },
+    { name: 'new', o: 'identitaet', seit: 'L04.1', k: [], text: 'erzeugt ein neues Objekt mit eigener Identität.' },
+    { name: 'Feld', o: 'zustand', seit: 'L04.1', k: ['kapselung'], text: 'setzt den <b>Zustand</b> um.' },
+    { name: 'Methode', o: 'verhalten', seit: 'L04.1', k: ['kapselung'], text: 'setzt das <b>Verhalten</b> um – sie arbeitet mit dem eigenen Zustand.' },
+    { name: 'Konstruktor', seit: 'L04.1', k: ['kapselung', 'zusicherung'], text: 'setzt den <b>Startzustand</b> – die Invariante gilt von Anfang an.' },
+    { name: 'hat-Beziehung', seit: 'L04.1', k: ['kapselung', 'verantwortung'], text: 'ein Objekt kennt ein anderes über ein Feld („wen ich kenne“). Jede hat-Beziehung ist Kopplung.' },
+    { name: 'Hash-ID', o: 'identitaet', seit: 'L04.2', k: [], text: 'macht die Identität sichtbar: gleiche Zahl = dasselbe Objekt.' },
+    { name: 'private', seit: 'L04.3', k: ['hiding'], text: '<b>Innenansicht</b>: nur die Klasse selbst sieht es.' },
+    { name: 'public', seit: 'L04.3', k: ['hiding'], text: '<b>Außenansicht</b>: das dürfen andere sehen und benutzen.' },
+    { name: 'Get-/Set-Methode', o: 'zustand', seit: 'L04.3', k: ['kapselung', 'hiding'], text: 'Zugriff auf ein privates Feld nur über Methoden.' },
+    { name: 'Eigenschaft (get/set)', o: 'zustand', seit: 'L04.3', k: ['kapselung', 'hiding'], text: 'von außen wie ein Feld, drinnen Methoden – das Feld bleibt versteckt.' },
+    { name: 'Auto-Eigenschaft', o: 'zustand', seit: 'L04.3', k: ['hiding'], braucht: ['Eigenschaft (get/set)'], text: '<code>{ get; set; }</code> – der Compiler legt das versteckte Feld selbst an.' },
+    { name: 'field', o: 'zustand', seit: 'L04.3', k: ['hiding'], braucht: ['Eigenschaft (get/set)'], text: 'das versteckte Feld einer Eigenschaft, ohne es selbst zu deklarieren.' },
+    { name: 'Guard im set', seit: 'L04.3', k: ['kapselung', 'zusicherung'], braucht: ['Eigenschaft (get/set)'], text: 'prüft die Vorbedingung – so bleibt der Zustand immer gültig.' },
+    { name: 'private set', seit: 'L04.3', k: ['hiding'], braucht: ['Eigenschaft (get/set)'], text: 'von außen nur lesen, ändern nur die Klasse selbst.' },
+    { name: 'get-only', seit: 'L04.3', k: ['hiding', 'zusicherung'], braucht: ['Eigenschaft (get/set)'], text: 'nur im Konstruktor setzbar – danach ändert sich der Wert nie mehr.' },
+    { name: 'this', o: 'identitaet', seit: null, k: ['kapselung'], text: 'das eigene Objekt innerhalb der Klasse.' },
+    { name: 'static', seit: null, k: ['kapselung'], text: 'gehört zur Klasse, nicht zu einem einzelnen Objekt.' },
+    { name: 'const', seit: null, k: ['kapselung', 'zusicherung'], text: 'fester Wert der Klasse, ändert sich nie.' },
+    { name: 'Indexer this[…]', o: 'zustand', seit: null, k: ['kapselung', 'hiding'], braucht: ['Eigenschaft (get/set)'], text: 'Zugriff wie bei einem Array – drinnen get/set.' },
+    { name: 'geschachtelte Klasse', seit: null, k: ['kapselung', 'hiding'], braucht: ['Klasse'], text: 'eine Hilfsklasse, die nur innerhalb einer anderen Klasse gebraucht wird.' },
+    { name: 'struct', o: 'identitaet', seit: null, k: ['kapselung'], text: '<b>Werttyp</b>: wird bei jeder Zuweisung kopiert – es gibt keine zwei Variablen für dasselbe Objekt, also keine Identität im Sinn der Klasse.' },
+    { name: 'record', o: 'identitaet', seit: null, k: ['kapselung', 'zusicherung'], text: 'ein Referenztyp (hat Identität), vergleicht aber wie ein Werttyp: gleich, wenn der Zustand gleich ist; meist unveränderlich (<code>with</code>).' },
+    { name: 'ReferenceEquals', o: 'identitaet', seit: null, k: [], text: 'prüft, ob es dasselbe Objekt ist.' },
+    { name: 'internal', seit: null, k: ['hiding'], text: 'sichtbar nur im eigenen Projekt.' },
+    { name: 'protected', seit: null, k: ['hiding'], braucht: ['ist-Beziehung (Vererbung)'], text: 'sichtbar in der Klasse und ihren Unterklassen.' },
+    { name: 'private protected / protected internal', seit: null, k: ['hiding'], braucht: ['protected'], text: 'Mischformen von protected und internal.' },
+    { name: 'readonly', o: 'zustand', seit: null, k: ['hiding', 'zusicherung'], text: 'Feld nur im Konstruktor setzbar.' },
+    { name: 'init', o: 'zustand', seit: null, k: ['hiding', 'zusicherung'], braucht: ['Eigenschaft (get/set)'], text: 'Eigenschaft nur beim Erzeugen setzbar.' },
+    { name: 'Delegation', o: 'verhalten', seit: null, k: ['verantwortung'], braucht: ['hat-Beziehung'], text: 'ein Objekt gibt eine Aufgabe an ein anderes weiter. Dafür muss es das andere kennen.' },
+    { name: 'Komposition', seit: null, k: ['verantwortung'], braucht: ['hat-Beziehung'], text: 'ein Objekt besteht aus anderen – sie leben und sterben mit ihm.' },
+    { name: 'Aggregation', seit: null, k: ['verantwortung'], braucht: ['hat-Beziehung'], text: 'ein Objekt kennt andere – sie leben auch ohne es weiter.' },
+    { name: 'Dependency Injection', seit: null, k: ['verantwortung'], braucht: ['hat-Beziehung', 'Konstruktor'], text: 'ein Objekt erzeugt seine Partner nicht selbst, sondern bekommt sie von außen – in C# meist als Parameter im <b>Konstruktor</b>, oft mit einem Interface als Typ.' },
+    { name: 'Event', seit: null, k: ['verantwortung'], braucht: ['delegate / Func'], text: 'ein Objekt meldet etwas, andere reagieren darauf – ohne dass es sie kennen muss.' },
+    { name: 'namespace', seit: null, k: ['verantwortung'], text: 'fasst zusammengehörige Klassen zusammen.' },
+    { name: 'using / IDisposable', seit: null, k: ['verantwortung'], text: 'wer ein Objekt erzeugt, räumt es auch wieder auf.' },
+    { name: 'throw / Exception', seit: null, k: ['zusicherung'], text: 'eine verletzte Vorbedingung wird gemeldet (z. B. ArgumentException).' },
+    { name: 'try / catch', seit: null, k: ['zusicherung'], braucht: ['throw / Exception'], text: 'der Aufrufer reagiert auf eine gemeldete Verletzung.' },
+    { name: 'Nullable (?)', seit: null, k: ['zusicherung'], text: 'sagt im Typ, ob null erlaubt ist.' },
+    { name: 'required', seit: null, k: ['zusicherung'], braucht: ['Eigenschaft (get/set)'], text: 'diese Eigenschaft muss beim Erzeugen gesetzt werden.' },
+    { name: 'Debug.Assert', seit: null, k: ['zusicherung'], text: 'prüft beim Testen, ob eine Invariante gilt.' },
+    { name: 'Unit-Test', seit: null, k: ['zusicherung', 'refaktor'], text: 'prüft von außen, ob Nachbedingungen und Invarianten stimmen – auch nach einer Refaktorisierung.' },
+    { name: 'Umbenennen', seit: null, k: ['refaktor'], text: 'besserer Name, gleiches Verhalten.' },
+    { name: 'Methode extrahieren', seit: null, k: ['refaktor'], text: 'Code in eine eigene Methode auslagern.' },
+    { name: 'Klasse extrahieren', seit: null, k: ['refaktor', 'verantwortung'], text: 'eine zweite Aufgabe wandert in eine eigene Klasse.' },
+    { name: 'Überladen', o: 'verhalten', seit: null, k: ['statisch'], text: 'gleicher Methodenname, andere Parameter (z. B. Console.WriteLine).' },
+    { name: 'Operator überladen', seit: null, k: ['statisch'], braucht: ['Überladen'], text: '+, == usw. für eigene Klassen festlegen.' },
+    { name: 'Typumwandlung', seit: null, k: ['statisch'], text: 'ein Wert wird als anderer Typ verwendet (z. B. (int)3.7).' },
+    { name: 'Generics (List&lt;T&gt;)', seit: null, k: ['statisch'], text: 'derselbe Code für viele Typen – der Compiler setzt den Typ ein (z. B. List&lt;T&gt;, Dictionary&lt;K, V&gt;).' },
+    { name: 'where T :', seit: null, k: ['statisch'], braucht: ['Generics (List&lt;T&gt;)'], text: 'gebundene Generizität: T muss etwas können.' },
+    { name: 'Varianz (in / out)', seit: null, k: ['statisch'], braucht: ['Generics (List&lt;T&gt;)', 'Interface'], text: 'darf ein IEnumerable&lt;Hamster&gt; als IEnumerable&lt;object&gt; gelten?' },
+    { name: 'Erweiterungsmethode', o: 'verhalten', seit: null, k: ['statisch'], text: 'eine Methode von außen an eine Klasse „anhängen“ – der Compiler entscheidet.' },
+    { name: 'Verdecken (new)', seit: null, k: ['statisch'], braucht: ['ist-Beziehung (Vererbung)'], text: 'Unterklasse verdeckt eine Methode – entschieden wird am deklarierten Typ (Gegenteil von override).' },
+    { name: 'ist-Beziehung (Vererbung)', seit: null, k: ['dynamisch'], text: 'Untertyp: ein Objekt ist auch ein allgemeineres Objekt.' },
+    { name: 'virtual', seit: null, k: ['dynamisch'], braucht: ['ist-Beziehung (Vererbung)'], text: 'diese Methode darf eine Unterklasse ersetzen.' },
+    { name: 'override', o: 'verhalten', seit: null, k: ['dynamisch'], braucht: ['virtual'], text: 'die Unterklasse ersetzt die Methode – entschieden wird am tatsächlichen Typ.' },
+    { name: 'abstract', seit: null, k: ['dynamisch', 'abstraktion'], braucht: ['ist-Beziehung (Vererbung)'], text: 'nur Methodenkopf – die Unterklasse liefert den Methodenkörper.' },
+    { name: 'base', seit: null, k: ['dynamisch'], braucht: ['ist-Beziehung (Vererbung)'], text: 'ruft die Version der Oberklasse auf.' },
+    { name: 'sealed', seit: null, k: ['dynamisch'], braucht: ['ist-Beziehung (Vererbung)'], text: 'hier ist Schluss: niemand darf weiter erben oder überschreiben.' },
+    { name: 'object', seit: null, k: ['dynamisch'], braucht: ['ist-Beziehung (Vererbung)'], text: 'Oberklasse aller Klassen in C#.' },
+    { name: 'is / as / switch-Muster', seit: null, k: ['dynamisch'], braucht: ['ist-Beziehung (Vererbung)'], text: 'fragt den tatsächlichen Typ ab.' },
+    { name: 'Interface', seit: null, k: ['abstraktion', 'dynamisch'], text: 'beschreibt nur, was ein Objekt kann (z. B. IComparable, IEnumerable). Welche Klasse die Methode liefert, entscheidet sich beim Laufen.' },
+    { name: 'ToString() überschreiben', o: 'verhalten', seit: null, k: ['kapselung', 'dynamisch'], braucht: ['override'], text: 'das Objekt beschreibt sich selbst als Text.' },
+    { name: 'Equals / GetHashCode überschreiben', o: 'identitaet', seit: null, k: ['dynamisch'], braucht: ['override'], text: 'legt fest, wann zwei Objekte gleich sind – unabhängig von der Identität.' },
+    { name: 'delegate / Func', o: 'verhalten', seit: null, k: ['dynamisch'], text: 'Verhalten wird als Wert weitergegeben. Welche Methode läuft, steht erst beim Laufen fest – ohne Vererbung.' },
+    { name: 'Lambda (x => …)', o: 'verhalten', seit: null, k: ['dynamisch'], braucht: ['delegate / Func'], text: 'kurze Methode ohne Namen, die man in einen delegate steckt.' },
+    { name: 'Muster: Strategy', seit: null, k: ['dynamisch', 'verantwortung'], braucht: ['Interface', 'Delegation', 'Dependency Injection'], muster: true, text: 'das Verhalten steckt in einem austauschbaren Objekt – z. B. verschiedene Bewegungsarten für den Hamster.' },
+    { name: 'Muster: Iterator', seit: null, k: ['abstraktion', 'dynamisch'], braucht: ['Interface'], muster: true, text: 'Elemente durchlaufen, ohne zu wissen, wie sie gespeichert sind (IEnumerable, foreach).' },
+    { name: 'Muster: Template Method', seit: null, k: ['dynamisch'], braucht: ['abstract', 'override'], muster: true, text: 'die Oberklasse legt den Ablauf fest, Unterklassen füllen einzelne Schritte.' },
+    { name: 'Muster: Factory Method', seit: null, k: ['dynamisch', 'verantwortung'], braucht: ['abstract', 'override'], muster: true, text: 'eine Methode entscheidet, welches Objekt erzeugt wird – der Aufrufer kennt nur den Obertyp.' },
+    { name: 'Muster: Prototype', o: 'identitaet', seit: null, k: ['dynamisch'], braucht: ['Interface'], muster: true, text: 'neue Objekte entstehen als Kopie eines Vorbilds.' },
+    { name: 'Muster: Singleton', o: 'identitaet', seit: null, k: ['verantwortung', 'hiding'], braucht: ['static', 'Konstruktor', 'private'], muster: true, text: 'von dieser Klasse gibt es genau ein Objekt.' },
+    { name: 'Muster: Decorator', seit: null, k: ['dynamisch', 'verantwortung'], braucht: ['Interface', 'Delegation'], muster: true, text: 'ein Objekt umhüllt ein anderes und ergänzt dessen Verhalten.' },
+    { name: 'Muster: Proxy', seit: null, k: ['dynamisch', 'hiding'], braucht: ['Interface', 'Delegation'], muster: true, text: 'ein Stellvertreter kontrolliert den Zugriff auf ein anderes Objekt.' },
+    { name: 'Muster: Flyweight', o: 'identitaet', seit: null, k: ['kapselung', 'verantwortung'], braucht: ['static', 'readonly'], muster: true, text: 'viele gleiche Objekte teilen sich <b>ein</b> Objekt: Eine <code>static</code> Sammlung merkt sich die schon erzeugten Objekte und gibt dasselbe zurück. Das geteilte Objekt darf sich nicht ändern (<code>readonly</code>) – z. B. ein Zeichen in einem Texteditor.' },
+    { name: 'Muster: Observer', seit: null, k: ['verantwortung'], braucht: ['Event'], muster: true, text: 'viele Objekte werden benachrichtigt, wenn sich bei einem etwas ändert.' }
+  ];
+
+  const css = `
+  .ok-karte{position:relative;display:grid;grid-template-columns:auto 1fr;gap:14px 40px;width:100%;max-width:1100px;font-size:15px}
+  .ok-block{display:flex;flex-direction:column;gap:6px;justify-content:center}
+  .ok-block-ok-rz{grid-column:2;grid-row:1} .ok-block-ok-rk{grid-column:1;grid-row:1}
+  .ok-block-ok-rw{grid-column:1;grid-row:2} .ok-block-ok-rf{grid-column:2;grid-row:2}
+  .ok-rz,.ok-rf{flex-direction:column}
+  .ok-rk{flex-wrap:nowrap}
+  .ok-info,.ok-quelle,.ok-leiste{grid-column:1 / 3}
+  .ok-leiste{display:flex;gap:8px;justify-content:flex-end;align-items:center}
+  .ok-suche{background:var(--panel2,#0f172a);color:var(--text);border:1px solid var(--line,#334155);border-radius:8px;padding:4px 10px;font-size:12px;width:200px;margin-right:auto}
+  .ok-weg{display:none!important} .ok-sucht .ok-wtitel{display:none}
+  .ok-wtitel{width:100%;font-size:11px;color:var(--accent);opacity:.8;margin-top:4px;text-align:center}
+  .ok-ohne .ok-wtitel.ok-leer{display:none}
+  .ok-knopf{justify-self:end;background:var(--panel2,#0f172a);color:var(--muted);border:1px solid var(--line,#334155);border-radius:8px;padding:4px 10px;cursor:pointer;font-size:12px}
+  .ok-ohne .ok-schwarz{display:none!important}
+  .ok-reihe{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center}
+  .ok-titel{width:100%;text-align:center;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+  .ok-b{border:2px solid var(--line,#334155);border-radius:10px;padding:6px 12px;cursor:pointer;background:var(--panel2,#0f172a);color:var(--text,#f8fafc);transition:all .25s;position:relative;z-index:1}
+  .ok-b:hover{border-color:var(--accent)}
+  .ok-ziel{border-color:var(--ok);color:var(--ok)}
+  .ok-konzept{border-color:var(--y);font-weight:700;font-size:16px}
+  .ok-fund{border-color:var(--muted);border-style:solid;font-weight:700}
+  .ok-venn{display:grid;grid-template-columns:auto auto auto;align-items:stretch}
+  .ok-venn .ok-gruppe{grid-row:1;padding:0;min-height:150px;background:transparent}
+  .ok-venn .ok-gruppe.ok-schwarz{background:#000}
+  .ok-venn .ok-links{z-index:0} .ok-venn .ok-rechts{z-index:0;margin-left:-1px}
+  .ok-venn .ok-rechts .ok-gtitel{text-align:center} .ok-venn .ok-links .ok-gtitel{text-align:left;padding-left:12px}
+  .ok-venn .ok-links{margin-top:40px}
+  .ok-schwarz .ok-gtitel{color:#000}
+  .ok-vspalte{grid-row:1;z-index:2;display:flex;flex-direction:column;gap:8px;justify-content:center;padding:74px 16px 14px;pointer-events:none}
+  .ok-vspalte .ok-b{pointer-events:auto}
+  .ok-gruppe:not(.ok-schwarz){border-style:solid!important}
+  .ok-gruppe{border-color:var(--y);border-style:dashed;padding:4px 12px 10px}
+  .ok-gtitel{padding-top:6px;text-align:center;font-weight:700;font-size:14px;color:var(--y);margin-bottom:6px}
+  .ok-wz{font-family:'Fira Code',monospace;font-size:12px;padding:3px 8px;border-color:var(--accent)}
+  .ok-schwarz{background:#000;color:#000;border:2px dashed rgba(255,255,255,.7)!important;cursor:default;user-select:none}
+  .ok-ziel.ok-schwarz{border-color:var(--ok)!important} .ok-konzept.ok-schwarz,.ok-gruppe.ok-schwarz{border-color:var(--y)!important}
+  .ok-muster{border-style:double;border-width:4px}
+  .ok-wz.ok-schwarz{border-color:var(--accent)!important}
+  .ok-block-ok-rz .ok-titel{color:var(--ok)} .ok-block-ok-rk .ok-titel{color:var(--y)} .ok-block-ok-rw .ok-titel{color:var(--accent)}
+  
+  .ok-an{box-shadow:0 0 0 3px var(--x);border-color:var(--x)!important}
+  .ok-blass{opacity:.25}
+  .ok-info{min-height:64px;border:1px solid var(--line,#334155);border-radius:10px;padding:10px 14px;color:var(--text);background:rgba(2,6,23,.6)}
+  .ok-info a{color:var(--accent)}
+  .ok-quelle{font-size:11px;color:var(--muted);text-align:right}
+  .ok-rahmen{display:flex;gap:18px;align-items:flex-start;width:100%;max-width:1300px}
+  .ok-links{flex:0 0 300px;border:1px solid var(--line,#334155);border-radius:10px;padding:8px;background:rgba(2,6,23,.6)}
+  .ok-links svg{width:100%;height:auto}
+  .ok-svg{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:0}`;
+
+
+  function render(root, stand) {
+    if (!document.getElementById('ok-css')) { const s = document.createElement('style'); s.id = 'ok-css'; s.textContent = css; document.head.appendChild(s); }
+    const bis = REIHENFOLGE.indexOf(stand);
+    const offen = w => stand === 'Alles' || (w.seit !== null && REIHENFOLGE.indexOf(w.seit) <= bis);
+    const objVon = n => { const [a, id] = n.split(':'); return a === 'w' ? WERKZEUGE[+id] : a === 'k' ? KONZEPTE.find(x => x.id === id) : a === 'o' ? { seit: 'L04.1' } : ZIELE.find(x => x.id === id); };
+    const k = document.createElement('div'); k.className = 'ok-karte';
+    const reihe = (titel, cls) => { const g = document.createElement('div'); g.className = 'ok-block ok-block-' + cls; k.appendChild(g); const t = document.createElement('div'); t.className = 'ok-titel'; t.textContent = titel; g.appendChild(t); const r = document.createElement('div'); r.className = 'ok-reihe ' + cls; g.appendChild(r); return r; };
+    const rZ = reihe('Ziele', 'ok-rz'), rK = reihe('Konzepte', 'ok-rk'), rW = reihe('Werkzeuge in C#', 'ok-rw'), rF = reihe('Objekt', 'ok-rf');
+    const knopf = document.createElement('button'); knopf.className = 'ok-knopf'; knopf.textContent = '⬛ Geschwärzte ausblenden';
+    const leiste = document.createElement('div'); leiste.className = 'ok-leiste'; k.appendChild(leiste);
+    const suche = document.createElement('input'); suche.className = 'ok-suche'; suche.placeholder = '🔍 Werkzeug suchen …'; leiste.appendChild(suche);
+    const neuKnopf = document.createElement('button'); neuKnopf.className = 'ok-knopf';
+    leiste.appendChild(neuKnopf); leiste.appendChild(knopf);
+    neuKnopf.addEventListener('click', e => { e.stopPropagation(); EINSTELLUNG.nurNeu = !EINSTELLUNG.nurNeu; ordne(); zeichne([], []); });
+    suche.addEventListener('click', e => e.stopPropagation());
+    const filtere = () => {
+      EINSTELLUNG.suche = suche.value;
+      const q = suche.value.trim().toLowerCase();
+      WERKZEUGE.forEach((w, i) => { knoten['w:' + i].classList.toggle('ok-weg', q !== '' && !nameVon(i).toLowerCase().includes(q)); });
+      k.classList.toggle('ok-sucht', q !== '');
+      zeichne([], []);
+    };
+    suche.addEventListener('input', filtere);
+    knopf.addEventListener('click', e => { e.stopPropagation(); const aus = k.classList.toggle('ok-ohne'); EINSTELLUNG.ohne = aus; knopf.textContent = aus ? '⬛ Geschwärzte einblenden' : '⬛ Geschwärzte ausblenden'; zeichne([], []); });
+    const info = document.createElement('div'); info.className = 'ok-info'; info.innerHTML = 'Klick auf einen Begriff: Was bedeutet er – und womit hängt er zusammen?'; k.appendChild(info);
+    const q = document.createElement('div'); q.className = 'ok-quelle'; q.textContent = 'Konzepte nach F. Puntigam, Skriptum Objektorientierte Programmierung'; k.appendChild(q);
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('class', 'ok-svg'); k.appendChild(svg);
+
+    const knoten = {};
+    const box = (r, cls, html, key) => { const b = document.createElement('div'); b.className = 'ok-b ' + cls; b.innerHTML = html; r.appendChild(b); knoten[key] = b; return b; };
+    ZIELE.forEach(z => { const b = box(rZ, 'ok-ziel', z.name, 'z:' + z.id); if (!offen(z)) { b.classList.add('ok-schwarz'); } });
+    // Faktorisierung und Datenabstraktion überlappen sich: Kapselung liegt in der Mitte
+    const K = id => KONZEPTE.find(x => x.id === id);
+    const venn = document.createElement('div'); venn.className = 'ok-venn'; rK.appendChild(venn);
+    const rahmen = (id, spalten, seite) => {
+      const c = K(id), r = document.createElement('div');
+      r.className = 'ok-b ok-gruppe ok-' + seite; r.style.gridColumn = spalten;
+      r.innerHTML = `<div class="ok-gtitel">${c.name}</div>`;
+      if (!offen(c)) { r.classList.add('ok-schwarz'); }
+      venn.appendChild(r); knoten['k:' + id] = r;
+    };
+    rahmen('faktor', '1 / 3', 'links');
+    rahmen('abstraktion', '2 / 4', 'rechts');
+    const spalte = (nr, ids) => {
+      const d = document.createElement('div'); d.className = 'ok-vspalte'; d.style.gridColumn = nr; venn.appendChild(d);
+      ids.forEach(id => { const c = K(id), t = box(d, 'ok-konzept', c.name, 'k:' + id); if (!offen(c)) { t.classList.add('ok-schwarz'); } });
+    };
+    spalte('1', KONZEPTE.filter(x => x.in === 'faktor').map(x => x.id));
+    spalte('2', ['kapselung']);
+    spalte('3', KONZEPTE.filter(x => x.in === 'abstraktion').map(x => x.id));
+    KONZEPTE.filter(c => !c.in && !['faktor', 'abstraktion'].includes(c.id)).forEach(c => {
+      if (!c.gruppe) { const t = box(rK, 'ok-konzept', c.name, 'k:' + c.id); if (!offen(c)) { t.classList.add('ok-schwarz'); } return; }
+      const g = document.createElement('div'); g.className = 'ok-b ok-gruppe'; g.innerHTML = `<div class="ok-gtitel">${c.name}</div>`;
+      const innen = document.createElement('div'); innen.className = 'ok-reihe'; innen.style.flexWrap = 'nowrap'; g.appendChild(innen); rK.appendChild(g); knoten['k:' + c.id] = g;
+      if (!offen(c)) { g.classList.add('ok-schwarz'); }
+      KONZEPTE.filter(x => x.in === c.id).forEach(x => { const t = box(innen, 'ok-konzept', x.name, 'k:' + x.id); if (!offen(x)) { t.classList.add('ok-schwarz'); } });
+    });
+    OBJEKT.forEach(x => box(rF, 'ok-fund', x.name, 'o:' + x.id));
+    WERKZEUGE.forEach((w, i) => { const b = box(rW, 'ok-wz' + (w.muster ? ' ok-muster' : ''), w.name, 'w:' + i); if (!offen(w)) { b.classList.add('ok-schwarz'); b.title = 'kommt noch'; } });
+    // Werkzeuge ordnen: alphabetisch oder nach Konzept (Knopf unten)
+    const nameVon = i => WERKZEUGE[i].name.replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+    const abc = (a, b) => nameVon(a).localeCompare(nameVon(b), 'de', { sensitivity: 'base' });
+    // Werkzeuge immer alphabetisch; auf Knopfdruck getrennt in „neu in diesem Skriptum“ und „schon bekannt“
+    const ordne = () => {
+      rW.querySelectorAll('.ok-wtitel').forEach(t => t.remove());
+      const idx = WERKZEUGE.map((w, i) => i).sort(abc);
+      if (!EINSTELLUNG.nurNeu || stand === 'Alles') {
+        idx.forEach(i => rW.appendChild(knoten['w:' + i]));
+      } else {
+        const gruppen = [{ id: 'neu', name: '✨ neu in ' + stand, offen: true }, { id: 'alt', name: 'schon bekannt', offen: true }, { id: 'spaeter', name: '⬛', offen: false }];
+        const gehoertZu = w => !offen(w) ? 'spaeter' : (w.seit === stand ? 'neu' : 'alt');
+        gruppen.forEach(g => {
+          const drin = idx.filter(i => gehoertZu(WERKZEUGE[i]) === g.id);
+          if (!drin.length) { return; }
+          const t = document.createElement('div'); t.className = 'ok-wtitel'; t.innerHTML = g.name;
+          if (!g.offen) { t.classList.add('ok-leer'); }
+          rW.appendChild(t);
+          drin.forEach(i => rW.appendChild(knoten['w:' + i]));
+        });
+      }
+      // im Tab „Alles“ gibt es kein „neu“
+      neuKnopf.style.display = stand === 'Alles' ? 'none' : '';
+      neuKnopf.textContent = EINSTELLUNG.nurNeu ? '✨ Neu ausblenden' : '✨ Neu einblenden';
+    };
+
+    // Kanten: Werkzeug -> Konzept, Werkzeug -> Ziel, Konzept -> Ziel
+    const kanten = [];
+    WERKZEUGE.forEach((w, i) => { (w.braucht || []).forEach(n => kanten.push(['w:' + i, 'w:' + WERKZEUGE.findIndex(x => x.name === n)])); w.k.forEach(c => kanten.push(['w:' + i, 'k:' + c])); [].concat(w.o || []).forEach(o => kanten.push(['w:' + i, 'o:' + o])); });
+    KONZEPTE.forEach(c => c.ziele.forEach(z => kanten.push(['k:' + c.id, 'z:' + z])));
+    
+    const nachbarn = key => kanten.filter(e => e.includes(key)).map(e => e[0] === key ? e[1] : e[0]);
+    const zeichne = (keys, paare) => {
+      svg.innerHTML = '';
+      const o = k.getBoundingClientRect();
+      paare.forEach(([a, b]) => {
+        // ausgeblendete Boxen (Suche, Ausblenden) haben keine Position: keine Linie dorthin
+        if (!knoten[a].getClientRects().length || !knoten[b].getClientRects().length) { return; }
+        const A = knoten[a].getBoundingClientRect(), B = knoten[b].getBoundingClientRect();
+        const l = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        const neben = A.right <= B.left || B.right <= A.left;
+        const ueber = A.bottom <= B.top || B.bottom <= A.top;
+        let p1, p2;
+        if (neben && !ueber) { const [L, R] = A.left < B.left ? [A, B] : [B, A]; p1 = [L.right, L.top + L.height / 2]; p2 = [R.left, R.top + R.height / 2]; }
+        else { const [O, U] = A.top < B.top ? [A, B] : [B, A]; p1 = [O.left + O.width / 2, O.bottom]; p2 = [U.left + U.width / 2, U.top]; }
+        l.setAttribute('x1', p1[0] - o.left); l.setAttribute('y1', p1[1] - o.top);
+        l.setAttribute('x2', p2[0] - o.left); l.setAttribute('y2', p2[1] - o.top);
+        l.setAttribute('stroke', 'var(--x)'); l.setAttribute('stroke-width', '2'); if (a.startsWith('w:') && b.startsWith('w:')) { l.setAttribute('stroke-dasharray', '6 4'); }
+        svg.appendChild(l);
+      });
+      Object.entries(knoten).forEach(([key, b]) => { b.classList.toggle('ok-an', keys.includes(key)); b.classList.toggle('ok-blass', keys.length > 0 && !keys.includes(key)); });
+    };
+    const waehle = key => {
+      const sichtbar = n => offen(objVon(n));
+      const nb = nachbarn(key).filter(sichtbar);
+      let paare = nb.map(n => [key, n]), keys = [key, ...nb];
+      if (key.startsWith('w:')) {
+        nb.filter(n => n.startsWith('k:')).forEach(c => nachbarn(c).filter(n => n.startsWith('z:') && sichtbar(n)).forEach(z => { paare.push([c, z]); keys.push(z); }));
+      }
+      zeichne(keys, paare);
+      const [art, id] = key.split(':');
+      if (art === 'z') { const z = ZIELE.find(x => x.id === id); info.innerHTML = `<b>${z.name}</b> (Ziel): ${z.text}`; }
+      if (art === 'k') { const c = KONZEPTE.find(x => x.id === id); info.innerHTML = `<b>${c.name}</b> (Konzept): ${c.text}`; }
+      if (art === 'o') { const x = OBJEKT.find(y => y.id === id); info.innerHTML = `<b>${x.name}</b> (jedes Objekt hat das): ${x.text}`; }
+      if (art === 'w') { const w = WERKZEUGE[+id]; info.innerHTML = `<b>${w.name}</b> (${w.muster ? 'Entwurfsmuster' : 'Werkzeug'}${w.seit ? ', ab ' + w.seit : ''}): ${w.text}` + (w.link ? ` <a href="${w.link}">Erklärung ▶</a>` : ''); }
+    };
+    Object.entries(knoten).forEach(([key, b]) => b.addEventListener('click', e => {
+      e.stopPropagation();
+      if (b.classList.contains('ok-schwarz')) { info.innerHTML = '⬛ Diesen Begriff lernen wir später kennen.'; return; }
+      waehle(key);
+    }));
+    k.addEventListener('click', () => { zeichne([], []); info.innerHTML = 'Klick auf einen Begriff: Was bedeutet er – und womit hängt er zusammen?'; });
+    ordne();
+    if (EINSTELLUNG.ohne) { k.classList.add('ok-ohne'); knopf.textContent = '⬛ Geschwärzte einblenden'; }
+    suche.value = EINSTELLUNG.suche; filtere();
+    root.appendChild(k);
+    return { waehle, knoten };
+  }
+
+  window.OOPKarte = { render, ZIELE, KONZEPTE, WERKZEUGE, REIHENFOLGE };
+})();
+</script>
 </head>
 <body>
 <header>
@@ -481,18 +792,25 @@ const hansKarte = (felder, opts = {}) => objCard('oh', '<u>#28016690</u> : Hamst
 
 // ===================== Code =====================
 const codeOffen = [
-  'Hamster hans = new Hamster((1, 5), s1);',
+  'Hamster hans = new Hamster((1, 5));',
   'hans._position = (-5, 99);    // 😱',
   'hans._planeSize = 0;           // 😱',
   'hans.SinusPause(25000000);     // 😱 interne Hilfsmethode von außen aufgerufen',
   '',
   'class Hamster',
   '{',
-  '    // Felder: der Zustand',
+  '    // Zustand -> umgesetzt mit Feldern',
   '    public (int x, int y) _position;',
-  '    public int _planeSize = 10;',
+  '    public int _planeSize;',
   '',
-  '    // Methoden: das Verhalten',
+  '    // Startzustand -> umgesetzt mit dem Konstruktor',
+  '    public Hamster((int x, int y) position, int planeSize = 10)',
+  '    {',
+  '        _position = position;',
+  '        _planeSize = planeSize;',
+  '    }',
+  '',
+  '    // Verhalten -> umgesetzt mit Methoden',
   '    public void Move()',
   '    {',
   '        ...',
@@ -517,18 +835,25 @@ const codePrivate = [
   '',
   'class Hamster',
   '{',
-  '    // Felder: der Zustand',
+  '    // Zustand -> umgesetzt mit Feldern',
   '    private (int x, int y) _position;',
-  '    private int _planeSize = 10;',
+  '    private int _planeSize;',
   '',
-  '    // Methoden: das Verhalten',
+  '    // Startzustand -> umgesetzt mit dem Konstruktor',
+  '    public Hamster((int x, int y) position, int planeSize = 10)',
+  '    {',
+  '        _position = position;',
+  '        _planeSize = planeSize;',
+  '    }',
+  '',
+  '    // Verhalten -> umgesetzt mit Methoden',
   '    public void Move()',
   '    {',
   '        ...',
   '        SinusPause();          // ✅ innerhalb der Klasse erlaubt',
   '    }',
   '',
-  '    // Hilfsmethode: nur für die Klasse selbst',
+  '    // Verhalten nur für die Klasse selbst -> umgesetzt mit private Methoden',
   '    private void SinusPause(int ms = 500)',
   '    {',
   '        ...',
@@ -542,11 +867,18 @@ const codeGetSet = [
   '',
   'class Hamster',
   '{',
-  '    // Felder: der Zustand',
+  '    // Zustand -> umgesetzt mit Feldern',
   '    private (int x, int y) _position;',
-  '    private int _planeSize = 10;',
+  '    private int _planeSize;',
   '',
-  '    // Methoden: das Verhalten',
+  '    // Startzustand -> umgesetzt mit dem Konstruktor',
+  '    public Hamster((int x, int y) position, int planeSize = 10)',
+  '    {',
+  '        _position = position;',
+  '        _planeSize = planeSize;',
+  '    }',
+  '',
+  '    // Verhalten -> umgesetzt mit Methoden',
   '    public (int x, int y) GetPosition()',
   '    {',
   '        return _position;',
@@ -571,11 +903,11 @@ const codeEigenschaft = [
   '',
   'class Hamster',
   '{',
-  '    // Felder: der Zustand',
+  '    // Zustand -> umgesetzt mit Feldern',
   '    private (int x, int y) _position;',
-  '    private int _planeSize = 10;',
+  '    private int _planeSize;',
   '',
-  '    // Eigenschaften: Zugriff auf den Zustand',
+  '    // Zustand -> umgesetzt mit Eigenschaften (von außen wie ein Feld, drinnen get/set)',
   '    public (int x, int y) Position',
   '    {',
   '        get { return _position; }',
@@ -590,6 +922,13 @@ const codeEigenschaft = [
   '            _position = value;   // gewünschter Zustand ✅',
   '        }',
   '    }',
+  '    // Startzustand -> umgesetzt mit dem Konstruktor',
+  '    public Hamster((int x, int y) position, int planeSize = 10)',
+  '    {',
+  '        _position = position;',
+  '        _planeSize = planeSize;',
+  '    }',
+  '',
   '}'
 ];
 const codeAuto = [
@@ -599,11 +938,18 @@ const codeAuto = [
   '',
   'class Hamster',
   '{',
-  '    // Eigenschaften: Zustand und Verhalten',
+  '    // Zustand -> umgesetzt mit Eigenschaften (von außen wie ein Feld, drinnen get/set)',
   '    public (int x, int y) Position { get; private set; }',
-  '    public string Representation { get; } = "🐹";',
+  '    public string Representation { get; }',
   '',
-  '    // Methoden: das Verhalten',
+  '    // Startzustand -> umgesetzt mit dem Konstruktor',
+  '    public Hamster((int x, int y) position)',
+  '    {',
+  '        Position = position;',
+  '        Representation = "🐹";',
+  '    }',
+  '',
+  '    // Verhalten -> umgesetzt mit Methoden',
   '    public void Move()',
   '    {',
   '        Position = (Position.x, Position.y - 1);   // in der Klasse erlaubt',
@@ -618,10 +964,10 @@ const PROGRAM_GETSET = ['hans.SetPosition((2, 3));', 'Console.WriteLine(hans.Get
 const KLASSE_GETSET = [
   'class Hamster',
   '{',
-  '    // Felder: der Zustand',
+  '    // Zustand -> umgesetzt mit Feldern',
   '    private (int x, int y) _position;',
   '',
-  '    // Methoden: das Verhalten',
+  '    // Verhalten -> umgesetzt mit Methoden',
   '    public (int x, int y) GetPosition()',
   '    {',
   '        return _position;',
@@ -637,7 +983,7 @@ const PROGRAM_PROP = ['hans.Position = (2, 3);', 'Console.WriteLine(hans.Positio
 const KLASSE_PROP = [
   'class Hamster',
   '{',
-  '    // Eigenschaften: Zustand und Verhalten',
+  '    // Zustand -> umgesetzt mit Eigenschaften (von außen wie ein Feld, drinnen get/set)',
   '    public (int x, int y) Position',
   '    {',
   '        get',
@@ -656,7 +1002,7 @@ const codeNachher = PROGRAM_PROP.concat(KLASSE_PROP);
 const KLASSE_AUTO = [
   'class Hamster',
   '{',
-  '    // Eigenschaften: Zustand und Verhalten',
+  '    // Zustand -> umgesetzt mit Eigenschaften (von außen wie ein Feld, drinnen get/set)',
   '    public (int x, int y) Position { get; set; }',
   '}'
 ];
@@ -666,31 +1012,33 @@ const codeAutoKurz = PROGRAM_PROP.concat(KLASSE_AUTO);
 // Nummern 1–6 in der Reihenfolge der Folien
 const GUARD = ['            // Guard: außerhalb des Spielfelds ❌', '            if (value.x < 0 || value.y < 0 ||', '                value.x >= _planeSize || value.y >= _planeSize)', '            {', '                return;', '            }'];
 const V6 = ['hans.Position = (-5, 99);   // set → Guard ❌', 'hans.Position = (2, 3);     // set ✅', 'Console.WriteLine(hans.Position);   // get', '',
-  'class Hamster', '{', '    // Felder: der Zustand', '    private int _planeSize = 10;', '',
-  '    // Eigenschaften: Zustand und Verhalten', '    public (int x, int y) Position', '    {',
+  'class Hamster', '{', '    // Zustand -> umgesetzt mit Feldern', '    private int _planeSize;', '',
+  '    // Startzustand -> umgesetzt mit dem Konstruktor', '    public Hamster(int planeSize = 10)', '    {', '        _planeSize = planeSize;', '    }', '',
+  '    // Zustand -> umgesetzt mit Eigenschaften (von außen wie ein Feld, drinnen get/set)', '    public (int x, int y) Position', '    {',
   '        get', '        {', '            return field;', '        }',
   '        set', '        {'].concat(GUARD, ['            field = value;   // gewünschter Zustand ✅', '        }', '    }', '}']);
 const V5 = ['hans.Position = (-5, 99);   // set → Guard ❌', 'hans.Position = (2, 3);     // set ✅', 'Console.WriteLine(hans.Position);   // get', '',
-  'class Hamster', '{', '    // Felder: der Zustand', '    private (int x, int y) _position;   // backing field', '    private int _planeSize = 10;', '',
-  '    // Eigenschaften: Zustand und Verhalten', '    public (int x, int y) Position', '    {',
+  'class Hamster', '{', '    // Zustand -> umgesetzt mit Feldern', '    private (int x, int y) _position;   // backing field', '    private int _planeSize;', '',
+  '    // Startzustand -> umgesetzt mit dem Konstruktor', '    public Hamster(int planeSize = 10)', '    {', '        _planeSize = planeSize;', '    }', '',
+  '    // Zustand -> umgesetzt mit Eigenschaften (von außen wie ein Feld, drinnen get/set)', '    public (int x, int y) Position', '    {',
   '        get', '        {', '            return _position;', '        }',
   '        set', '        {'].concat(GUARD, ['            _position = value;   // gewünschter Zustand ✅', '        }', '    }', '}']);
 const V4 = ['Console.WriteLine(hans.Position);   // ✅ lesen', 'hans.Position = (2, 3);             // ❌ kein set', '',
-  'class Hamster', '{', '    // Felder: der Zustand', '    private (int x, int y) _position;   // backing field', '',
-  '    // Eigenschaften: Zustand und Verhalten', '    public (int x, int y) Position', '    {', '        get', '        {', '            return _position;', '        }', '    }', '',
-  '    // Methoden: das Verhalten', '    public void Move()', '    {', '        _position.y--;   // die Klasse ändert das Feld selbst', '    }', '}'];
+  'class Hamster', '{', '    // Zustand -> umgesetzt mit Feldern', '    private (int x, int y) _position;   // backing field', '',
+  '    // Zustand -> umgesetzt mit Eigenschaften (von außen wie ein Feld, drinnen get/set)', '    public (int x, int y) Position', '    {', '        get', '        {', '            return _position;', '        }', '    }', '',
+  '    // Verhalten -> umgesetzt mit Methoden', '    public void Move()', '    {', '        _position.y--;   // die Klasse ändert das Feld selbst', '    }', '}'];
 const V1 = ['hans.Position = (-5, 99);           // ✅ – leider auch ungültige Werte', 'Console.WriteLine(hans.Position);   // ✅', '',
-  'class Hamster', '{', '    // Eigenschaften: Zustand und Verhalten', '    public (int x, int y) Position { get; set; }', '}'];
+  'class Hamster', '{', '    // Zustand -> umgesetzt mit Eigenschaften (von außen wie ein Feld, drinnen get/set)', '    public (int x, int y) Position { get; set; }', '}'];
 const V2 = ['Console.WriteLine(hans.Position);   // ✅ lesen', 'hans.Position = (2, 3);             // ❌ set ist private', '',
-  'class Hamster', '{', '    // Eigenschaften: Zustand und Verhalten', '    public (int x, int y) Position { get; private set; }', '',
-  '    // Methoden: das Verhalten', '    public void Move()', '    {', '        Position = (Position.x, Position.y - 1);   // ✅ in der Klasse erlaubt', '    }', '}'];
+  'class Hamster', '{', '    // Zustand -> umgesetzt mit Eigenschaften (von außen wie ein Feld, drinnen get/set)', '    public (int x, int y) Position { get; private set; }', '',
+  '    // Verhalten -> umgesetzt mit Methoden', '    public void Move()', '    {', '        Position = (Position.x, Position.y - 1);   // ✅ in der Klasse erlaubt', '    }', '}'];
 const V2init = ['Hamster hans = new Hamster((1, 5));   // ✅ beim Erstellen', 'Console.WriteLine(hans.Position);   // ✅ lesen', 'hans.Position = (2, 3);             // ❌ init: nur beim Erstellen', '',
-  'class Hamster', '{', '    // Eigenschaften: Zustand und Verhalten', '    public (int x, int y) Position { get; init; }', '',
-  '    // Konstruktor: der Startzustand', '    public Hamster((int x, int y) position)', '    {', '        Position = position;   // ✅ beim Erstellen erlaubt', '    }', '',
-  '    // Methoden: das Verhalten', '    public void Move()', '    {', '        Position = (Position.x, Position.y - 1);   // ❌ auch die Klasse darf nicht mehr', '    }', '}'];
+  'class Hamster', '{', '    // Zustand -> umgesetzt mit Eigenschaften (von außen wie ein Feld, drinnen get/set)', '    public (int x, int y) Position { get; init; }', '',
+  '    // Startzustand -> umgesetzt mit dem Konstruktor', '    public Hamster((int x, int y) position)', '    {', '        Position = position;   // ✅ beim Erstellen erlaubt', '    }', '',
+  '    // Verhalten -> umgesetzt mit Methoden', '    public void Move()', '    {', '        Position = (Position.x, Position.y - 1);   // ❌ auch die Klasse darf nicht mehr', '    }', '}'];
 const V3 = ['Console.WriteLine(hans.Position);   // ✅ lesen', 'hans.Position = (2, 3);             // ❌ kein set', '',
-  'class Hamster', '{', '    // Eigenschaften: Zustand und Verhalten', '    public (int x, int y) Position { get; }', '',
-  '    // Konstruktor: der Startzustand', '    public Hamster((int x, int y) position)', '    {', '        Position = position;   // ✅ nur im Konstruktor', '    }', '}'];
+  'class Hamster', '{', '    // Zustand -> umgesetzt mit Eigenschaften (von außen wie ein Feld, drinnen get/set)', '    public (int x, int y) Position { get; }', '',
+  '    // Startzustand -> umgesetzt mit dem Konstruktor', '    public Hamster((int x, int y) position)', '    {', '        Position = position;   // ✅ nur im Konstruktor', '    }', '}'];
 
 // eine Folie pro Variante: Signatur groß + was darf wer?
 function variante(nr, titel, code, teile, lesen, aendern, text, extra, zweit) {
@@ -731,12 +1079,12 @@ const NEU = {
       return seq([
         () => { setHl([1]); setField('oh', '_position', '(-5, 99)'); bad('oh', '_position'); },
         () => { setHl([2]); setField('oh', '_planeSize', '0'); bad('oh', '_planeSize'); },
-        () => { setHl([3, 19]); blinkM('oh', 'SinusPause'); const m = $('oh-m-SinusPause'); if (m) m.style.color = 'var(--bad)'; },
+        () => { setHl([3, 26]); blinkM('oh', 'SinusPause'); const m = $('oh-m-SinusPause'); if (m) m.style.color = 'var(--bad)'; },
         () => hinweis(st, '😱 Ein <b>ungültiger Zustand</b> und eine Hilfsmethode, die von außen falsch benutzt wird – keiner hat es gemerkt.', 'var(--bad)')
       ], 1400);
     } },
 
-  private: { title: 'Data Hiding: private', code: codePrivate, hl: [7, 8, 18], dateiMain: 'Program.cs', dateiKl: 'Hamster.cs',
+  private: { title: 'Data Hiding: private', code: codePrivate, hl: [7, 8, 25], dateiMain: 'Program.cs', dateiKl: 'Hamster.cs',
     text: '<p><code>private</code> heißt: Nur <b>innerhalb der Klasse</b> darf man das Feld lesen und ändern – oder die Methode aufrufen.</p><p>Das nennt man <b>Data Hiding</b>: Das Objekt <b>versteckt</b> seinen Zustand. Nur die Klasse selbst ändert ihn – und kann dabei aufpassen.</p><p>Weiter ▶: Das Hauptprogramm versucht es trotzdem → der <b>Compiler</b> meldet einen Fehler.</p><p>Auch <b>Hilfsmethoden</b> wie <code>SinusPause</code> machen wir <code>private</code>: Nur <code>Move()</code> darf sie aufrufen.</p><p>Jetzt passt auch unser <code>_</code>: Er steht vor <b>private</b> Feldern.</p>',
     render(st) {
       const sc = scene(); const r = el('div', 'row'); r.style.gap = '130px';
@@ -747,13 +1095,13 @@ const NEU = {
       return seq([
         () => { setHl([0]); $('vh-ref').textContent = '✋'; link(sc, 'vh', 'oh-lk-_position', { from: 'right', to: 'left', color: 'var(--bad)', dash: true, label: '_position = …' }); },
         () => hinweis(st, '❌ CS0122: „_position“ ist aufgrund des Schutzgrads <b>nicht zugänglich</b>.', 'var(--bad)'),
-        () => { setHl([1, 18]); link(sc, 'vh', 'oh-lk-SinusPause', { from: 'right', to: 'left', color: 'var(--bad)', dash: true, label: 'SinusPause(25000000)' }); hinweis(st, '❌ Auch die private Methode <b>SinusPause</b> ist von außen nicht aufrufbar.', 'var(--bad)'); },
-        () => { setHl([2, 11, 14]); blinkM('oh', 'Move'); later(500, () => blinkM('oh', 'SinusPause')); hinweis(st, '✅ <b>Move()</b> ist public und ruft SinusPause <b>selbst</b> auf – innerhalb der Klasse ist das erlaubt.', 'var(--ok)'); },
+        () => { setHl([1, 25]); link(sc, 'vh', 'oh-lk-SinusPause', { from: 'right', to: 'left', color: 'var(--bad)', dash: true, label: 'SinusPause(25000000)' }); hinweis(st, '❌ Auch die private Methode <b>SinusPause</b> ist von außen nicht aufrufbar.', 'var(--bad)'); },
+        () => { setHl([2, 18, 21]); blinkM('oh', 'Move'); later(500, () => blinkM('oh', 'SinusPause')); hinweis(st, '✅ <b>Move()</b> ist public und ruft SinusPause <b>selbst</b> auf – innerhalb der Klasse ist das erlaubt.', 'var(--ok)'); },
         () => hinweis(st, '🔒 Der Zustand ist <b>versteckt</b> – von außen kann ihn niemand kaputt machen.', 'var(--ok)')
       ], 1400);
     } },
 
-  getset: { title: 'Zugriff über Methoden, die prüfen', code: codeGetSet, hl: [11, 16], dateiMain: 'Program.cs', dateiKl: 'Hamster.cs',
+  getset: { title: 'Zugriff über Methoden, die prüfen', code: codeGetSet, hl: [18, 23], dateiMain: 'Program.cs', dateiKl: 'Hamster.cs',
     text: '<p>Von außen soll man die Position trotzdem <b>lesen</b> und <b>ändern</b> können – aber nur <b>gültig</b>.</p><p>Darum bekommt die Klasse zwei <b>public</b> Methoden:</p><ul><li><code>GetPosition()</code> gibt den Wert zurück</li><li><code>SetPosition(...)</code> prüft zuerst mit einer <b>Guard-Clause</b> und ändert nur, wenn der Wert passt</li></ul><p>Weiter ▶ spielt die drei Zeilen aus dem Hauptprogramm durch.</p>',
     render(st) {
       const r = el('div', 'row'); r.style.gap = '40px'; r.style.alignItems = 'flex-start';
@@ -761,9 +1109,9 @@ const NEU = {
       const k = konsole('out'); k.style.minWidth = '240px'; r.appendChild(k); st.appendChild(r);
       lock('oh', ['_position', '_planeSize']);
       return seq([
-        () => { setHl([0, 16, 18, 19, 20, 22]); blinkM('oh', 'SetPosition'); print('out', 'SetPosition((-5, 99)) → Guard ❌ ignoriert'); },
-        () => { setHl([1, 16, 24]); blinkM('oh', 'SetPosition'); setField('oh', '_position', '(2, 3)'); print('out', 'SetPosition((2, 3)) → ✅'); },
-        () => { setHl([2, 11, 13]); blinkM('oh', 'GetPosition'); print('out', '(2, 3)'); }
+        () => { setHl([0, 23, 25, 26, 27, 29]); blinkM('oh', 'SetPosition'); print('out', 'SetPosition((-5, 99)) → Guard ❌ ignoriert'); },
+        () => { setHl([1, 23, 31]); blinkM('oh', 'SetPosition'); setField('oh', '_position', '(2, 3)'); print('out', 'SetPosition((2, 3)) → ✅'); },
+        () => { setHl([2, 18, 20]); blinkM('oh', 'GetPosition'); print('out', '(2, 3)'); }
       ], 1500);
     } },
 
@@ -828,12 +1176,16 @@ const NEU = {
     render(st) {
       const r = el('div', 'row'); r.style.gap = '60px'; r.style.alignItems = 'flex-start';
       const c1 = el('div', 'col'); c1.appendChild(el('div', 'label', 'mit Get-/Set-Methoden'));
-      c1.appendChild(umlBox('u1', 'Hamster', ['- _position : (int x, int y)', '- _planeSize : int = 10'], ['+ GetPosition() : (int x, int y)', '+ SetPosition(position)'], { pop: true }));
+      c1.appendChild(umlBox('u1', 'Hamster', ['- _position : (int x, int y)', '- _planeSize : int'], ['+ GetPosition() : (int x, int y)', '+ SetPosition(position)'], { pop: true }));
       const c2 = el('div', 'col'); c2.appendChild(el('div', 'label', 'mit Auto-Eigenschaften'));
       c2.appendChild(umlBox('u2', 'Hamster', ['+ Position : (int x, int y) { get; private set; }', '+ Representation : string { get; }'], ['+ Move()'], { pop: true }));
       r.appendChild(c1); r.appendChild(c2); st.appendChild(r);
     } },
 
+  oopMap: { title: 'Überblick: Konzepte der OOP', code: [], hl: [],
+    text: '<p><b>Ziele</b> wollen wir erreichen. <b>Konzepte</b> sind die Ideen dafür. <b>Werkzeuge</b> sind das, was wir in C# schreiben.</p>' +
+      '<p>⬛ Geschwärzte Begriffe lernen wir noch kennen. Klick auf ein Werkzeug zeigt den roten Faden Werkzeug → Konzept → Ziel.</p>',
+    render(st) { window.OOPKarte.render(st, 'L04.3'); } },
   merken: { title: 'Wir merken uns', code: [], hl: [],
     text: '<p>Diese Punkte kommen in die Mitschrift.</p>',
     render(st) {
@@ -854,7 +1206,7 @@ const PLAN = [
   ["Data Hiding", [NEU.problem, NEU.private, NEU.getset]],
   ["Eigenschaften", [NEU.umwandeln, NEU.v6, NEU.v5, NEU.v1, NEU.v2, NEU.v3, NEU.v4, NEU.ueberblick]],
   ["Klassendiagramm", [NEU.uml]],
-  ["Zusammenfassung", [NEU.merken]]
+  ["Zusammenfassung", [NEU.oopMap, NEU.merken]]
 ];
 const chapters = PLAN.map(p => p[0]);
 const steps = [];

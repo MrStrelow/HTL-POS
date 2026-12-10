@@ -1,34 +1,29 @@
 // Das Spielfeld kennt alle Hamster und alle Seedlings.
 class Plane
 {
-    // Felder: der Zustand
-    public Hamster[] _hamsters;       // hat-Beziehung
-    public Seedling[] _seedlings;     // hat-Beziehung
-    public int _planeSize = 10;       // fix, wird nicht im Konstruktor gesetzt
+    // #################### Zustand ####################
+    // Zustand -> umgesetzt mit Feldern
+    public int _planeSize;
 
-    // Konstruktor: der Startzustand
-    public Plane(Hamster[] hamsters, Seedling[] seedlings)
+    // hat-Beziehung -> umgesetzt mit Feldern, deren Typ eine eigene Klasse ist (Linie im Klassendiagramm)
+    public Hamster[] _hamsters;
+    public Seedling[] _seedlings;
+
+    // #################### Verhalten ####################
+    // Startzustand -> umgesetzt mit dem Konstruktor
+    public Plane(Hamster[] hamsters, Seedling[] seedlings, int planeSize = 10)
     {
+        _planeSize = planeSize;
         _hamsters = hamsters;
         _seedlings = seedlings;
     }
 
-    // Methoden: das Verhalten
+    // Verhalten -> umgesetzt mit Methoden
     public void Simulate()
     {
         foreach (Hamster hamster in _hamsters)
         {
             hamster.Move();
-
-            // steht der Hamster auf einem Seedling? -> tauschen: ab jetzt trägt er diesen herum
-            foreach (Seedling seedling in _seedlings)
-            {
-                if (seedling._position == hamster._position)
-                {
-                    hamster._mouth = seedling;
-                    Console.WriteLine($"{hamster._representation} {hamster.GetHashCode()} trägt jetzt {seedling._representation} {seedling.GetHashCode()} herum");
-                }
-            }
         }
         Print();
     }
@@ -37,7 +32,7 @@ class Plane
     {
         foreach (Hamster hamster in _hamsters)
         {
-            Seedling seedling = hamster._mouth;
+            Seedling seedling = hamster._carriedSeedling;
             Console.WriteLine($"{hamster._representation} {hamster.GetHashCode()} auf {hamster._position} trägt {seedling._representation} {seedling.GetHashCode()} herum");
         }
         Console.WriteLine();

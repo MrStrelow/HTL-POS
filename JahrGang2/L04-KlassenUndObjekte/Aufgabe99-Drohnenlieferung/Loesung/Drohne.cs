@@ -1,12 +1,21 @@
 // Eine Drohne HAT einen Stadtplan (hat-Beziehung) und merkt sich, was sie schon geliefert hat.
 class Drohne
 {
+    // #################### Zustand ####################
+    // Zustand -> umgesetzt mit Feldern
+    // (keine)
+
+    // Zustand -> umgesetzt mit Eigenschaften (von außen wie ein Feld, drinnen get/set)
     public string Name { get; set; }
-    public Stadtplan Plan { get; set; }          // hat-Beziehung
     public double MaxGewichtKg { get; set; }
     public int AnzahlLieferungen { get; set; }
     public double GeflogeneKm { get; set; }
 
+    // hat-Beziehung -> umgesetzt mit Feldern oder Eigenschaften, deren Typ eine eigene Klasse ist (Linie im Klassendiagramm)
+    public Stadtplan Plan { get; set; }
+
+    // #################### Verhalten ####################
+    // Startzustand -> umgesetzt mit dem Konstruktor
     public Drohne(string name, Stadtplan plan, double maxGewichtKg = 5.0)
     {
         Name = name;
@@ -16,6 +25,7 @@ class Drohne
         GeflogeneKm = 0;
     }
 
+    // Verhalten -> umgesetzt mit Methoden
     // Wie int.TryParse: true = geliefert, false = Grund steht in fehlergrund
     public bool TryLiefern(Auftrag auftrag, out string fehlergrund)
     {
@@ -63,4 +73,7 @@ class Drohne
     {
         return $"{Name}: {AnzahlLieferungen} Lieferungen, {GeflogeneKm:F2} km";
     }
+
+    // Verhalten nur für die Klasse selbst -> umgesetzt mit private Methoden
+    // (keine)
 }

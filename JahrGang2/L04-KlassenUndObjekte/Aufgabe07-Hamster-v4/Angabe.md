@@ -7,7 +7,7 @@ Welche ``Konzepte`` der Programmiersprache üben wir hier?
 
 Aufwand: ca. 2–3 Stunden. Eine Lösung findest du im Ordner [Loesung](Loesung/) – schau sie dir nur an, wenn du gar nicht weiterkommst.
 
->🐹 **Die Hamster-Reihe:** Das ist **Variante 4** und die schwierigste. Mach zuerst [Variante 1](../Aufgabe01-Hamster-v1/Angabe.md) (drei Klassen verbinden), [Variante 2](../Aufgabe05-Hamster-v2/Angabe.md) (``Properties`` und Data Hiding) und [Variante 3](../Aufgabe06-Hamster-v3/Angabe.md) (2D-Array, Liste, ``Dictionary``). Neu ist hier: Die Hamster laufen **zufällig**, und Hamster und ``Plane`` **fragen sich gegenseitig**, ob ein Feld frei ist oder wohin es geht.
+>🐹 **Die Hamster-Reihe:** Das ist **Variante 4** und die schwierigste. Mach zuerst [Variante 1](../Aufgabe01-Hamster-v1/Angabe.md) (drei Klassen verbinden), [Variante 2](../Aufgabe02-Hamster-v2/Angabe.md) (``Properties`` und Data Hiding) und [Variante 3](../Aufgabe06-Hamster-v3/Angabe.md) (2D-Array, Liste, ``Dictionary``). Neu ist hier: Die Hamster laufen **zufällig**, und Hamster und ``Plane`` **fragen sich gegenseitig**, ob ein Feld frei ist oder wohin es geht.
 
 ## Hamster v4
 Öffne das ``Projekt`` ``Aufgabe07-Hamster-v4`` in deiner ``Solution``.

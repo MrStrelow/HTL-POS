@@ -1,7 +1,6 @@
 Welche ``Konzepte`` der Programmiersprache üben wir hier?
 * **Data Hiding**: ``Felder`` mit ``private`` verstecken
 * ``Properties`` in vier Varianten: ``{ get; }``, ``{ get; private set; }``, ein ``get`` mit eigenem ``Feld`` und ``get`` + ``set`` mit ``Guard-Clause``
-* Eine ``Methode`` statt Zugriff von außen: ``hamster.Take(seedling)``
 * Den Compiler als Helfer verwenden: Er zeigt jede Stelle, die auf ein ``private`` ``Feld`` zugreift.
 
 Welche ``Denkweisen`` üben wir hier?
@@ -15,16 +14,16 @@ Aufwand: ca. 1 Stunde. Eine Lösung findest du im Ordner [Loesung](Loesung/) –
 ## Hamster v2
 In Variante 1 waren alle ``Felder`` ``public``. Das Hauptprogramm konnte zum Beispiel schreiben:
 ```csharp
-s1._position = (20, 20);     // außerhalb des 10 × 10 Spielfelds
-hamster._mouth = s5;         // der Hamster trägt plötzlich etwas anderes herum
+s1._position = (20, 20);              // außerhalb des 10 × 10 Spielfelds
+hamster._carriedSeedling = s5;        // der Hamster trägt plötzlich etwas anderes herum
 ```
 Jetzt **verstecken** wir alle ``Felder`` mit ``private``. Von außen geht es nur noch über ``Properties`` und ``Methoden``. Die Ausgabe bleibt gleich wie in Variante 1.
 
 | ``Klasse`` | ``Felder`` (``Zustand``, ``private``) | ``Properties`` (``Zustand`` + ``Verhalten``) | ``Methoden`` (``Verhalten``) |
 |---|---|---|---|
 | ``Seedling`` 🌱 | ``_position``, ``_planeSize`` | ``Representation`` (Variante 5), ``Position`` (Variante 2) | – |
-| ``Hamster`` 🐹 | ``_mouth`` | ``Representation`` (Variante 5), ``Position`` (Variante 4), ``Plane`` (Variante 3), ``Mouth`` (Variante 6) | ``Move()``, ``Take(seedling)`` |
-| ``Plane`` | ``_seedlings`` | ``Hamsters`` (Variante 5), ``Size`` (Variante 5) | ``Simulate()``, ``Print()`` |
+| ``Hamster`` 🐹 | ``_carriedSeedling`` | ``Representation`` (Variante 5), ``Position`` (Variante 4), ``Plane`` (Variante 3), ``CarriedSeedling`` (Variante 6) | ``Move()`` |
+| ``Plane`` | – | ``Hamsters``, ``Seedlings``, ``Size`` (alle Variante 5) | ``Simulate()``, ``Print()`` |
 
 >Die Varianten-Nummern sind die aus den Folien [Properties und Data Hiding](../Skripten/L04.3_Properties_DataHiding.html).
 
@@ -32,82 +31,84 @@ Jetzt **verstecken** wir alle ``Felder`` mit ``private``. Von außen geht es nur
 * Im Projekt liegt die **Lösung von Variante 1**: ``Seedling.cs``, ``Hamster.cs``, ``Plane.cs`` und ``Program.cs``. Diese Dateien baust du Schritt für Schritt um. Du kannst auch mit deiner **eigenen** Variante 1 weiterarbeiten.
 * Mach ein ``Feld`` ``private`` und **starte den Compiler**. Er zeigt dir jede Stelle, die von außen auf dieses ``Feld`` zugreift (Fehler ``CS0122``). Genau diese Stellen baust du auf die neue ``Property`` um.
 
+* Jede ``Klasse`` bekommt zwei neue Kommentare in ihr Gerüst: ``// Zustand -> umgesetzt mit Eigenschaften (von außen wie ein Feld, drinnen get/set)`` (nach den ``Feldern``) und ``// Verhalten nur für die Klasse selbst -> umgesetzt mit private Methoden`` (ganz am Ende). Leere Abschnitte bekommen ``// (keine)``.
+
 ### Klassendiagramm
 >``-`` heißt ``private``, ``+`` heißt ``public``.
 
 ```plantuml {align="center"}
 @startuml
+skinparam classAttributeIconSize 0
 !theme crt-amber
 skinparam backgroundColor transparent
 
 class Seedling {
   - _position : (int x, int y)
-  - _planeSize : int = 10
-  + Representation : string { get; } = "🌱"
+  - _planeSize : int
+  + Representation : string { get; }
   + Position : (int x, int y) { get; set; }
+  --
+  + Seedling(position : (int x, int y), planeSize : int = 10)
 }
 
 class Hamster {
-  - _mouth : Seedling
-  + Representation : string { get; } = "🐹"
+  - _carriedSeedling : Seedling
+  + Representation : string { get; }
   + Position : (int x, int y) { get; private set; }
   + Plane : Plane { get; set; }
-  + Mouth : Seedling { get; }
+  + CarriedSeedling : Seedling { get; }
   --
-  + Hamster(position : (int x, int y), mouth : Seedling)
+  + Hamster(position : (int x, int y), carriedSeedling : Seedling)
   + Move()
-  + Take(seedling : Seedling)
 }
 
 class Plane {
-  - _seedlings : Seedling[]
   + Hamsters : Hamster[] { get; }
-  + Size : int { get; } = 10
+  + Seedlings : Seedling[] { get; }
+  + Size : int { get; }
   --
-  + Plane(hamsters : Hamster[], seedlings : Seedling[])
+  + Plane(hamsters : Hamster[], seedlings : Seedling[], size : int = 10)
   + Simulate()
   + Print()
 }
+
+Plane --> "1:n" Hamster : "  Hamsters"
+Plane --> "1:n" Seedling : "  Seedlings"
+Hamster --> "1" Seedling : "  _carriedSeedling"
+Hamster --> "1" Plane : "  Plane"
 @enduml
 ```
 
 ---
 
 ### Schritt 1 - level: 🙂 - ``Seedling``
-* ``_representation`` wird zur ``Property`` ``Representation`` **ohne** ``set`` (Variante 5): ``public string Representation { get; } = "🌱";``
-* ``_position`` wird ``private``. Dazu kommt ein ``private`` ``Feld`` ``_planeSize = 10``.
+* ``_representation`` wird zur ``Property`` ``Representation`` **ohne** ``set`` (Variante 5): ``public string Representation { get; }``. Den Wert ``"🌱"`` setzt der ``Konstruktor``.
+* ``_position`` wird ``private``. Dazu kommt ein ``private`` ``Feld`` ``_planeSize``. Der ``Konstruktor`` bekommt es als Default-Parameter ``int planeSize = 10`` und setzt es **zuerst** – das ``set`` von ``Position`` braucht die Größe schon.
 * Neu: die ``Property`` ``Position`` mit ausprogrammiertem ``get`` und ``set`` (Variante 2).
   - ``get`` gibt ``_position`` zurück.
   - ``set`` prüft mit einer **Guard-Clause**: Liegt ``value`` außerhalb des Spielfelds (kleiner als ``0`` oder größer gleich ``_planeSize``)? → ``return``. Sonst ``_position = value;``
-
-Im Hauptprogramm wird aus ``s1._position = (1, 5);`` jetzt ``s1.Position = (1, 5);``.
+* Der ``Konstruktor`` setzt ``Position = position;`` über die ``Property`` – so prüft das ``set`` auch die Startposition.
 
 ### Schritt 2 - level: 🤔 - ``Hamster``
-* ``_representation`` wird zu ``public string Representation { get; } = "🐹";`` (Variante 5). Im Konstruktor fällt die Zuweisung weg.
+* ``_representation`` wird zu ``public string Representation { get; }`` (Variante 5). Der ``Konstruktor`` setzt ``Representation = "🐹";``.
 * ``_position`` wird zu ``public (int x, int y) Position { get; private set; }`` (Variante 4). Lesen dürfen alle, ändern nur der Hamster selbst.
-* ``_mouth`` wird ``private``.
+* ``_carriedSeedling`` wird ``private``.
 * ``_plane`` wird zur ``Property`` ``public Plane Plane { get; set; }`` (Variante 3). Das Hauptprogramm setzt sie nach dem Erstellen der ``Plane``.
-* Neu: die ``Property`` ``Mouth`` mit **nur** einem ``get``, das ``_mouth`` zurückgibt (Variante 6).
+* Neu: die ``Property`` ``CarriedSeedling`` mit **nur** einem ``get``, das ``_carriedSeedling`` zurückgibt (Variante 6).
 * **``Move()``**: Eine ``Property`` kann man nicht teilweise ändern – ``Position.y--`` geht nicht. Hol dir ``y`` in eine Variable, rechne damit und setz am Ende die ganze Position neu. Die Größe des Spielfelds holst du über ``Plane.Size``:
   ```csharp
   int y = Position.y;
   ...
   Position = (Position.x, y);
   ```
-  Der Seedling, den der Hamster herumträgt, bekommt seine Position jetzt über die ``Property``: ``_mouth.Position = Position;``
-* Neu: die ``Methode`` **``Take(Seedling seedling)``**. Sie setzt ``_mouth = seedling;`` und gibt aus:
-  ```
-  🐹 37200188 trägt jetzt 🌱 7043582 herum
-  ```
-
-**Denk nach:** Bisher hat die ``Plane`` selbst ``hamster._mouth = seedling;`` geschrieben. Warum geht das jetzt nicht mehr – und warum ist es besser, wenn der Hamster das in ``Take`` selbst macht?
+  Der Seedling, den der Hamster herumträgt, bekommt seine Position jetzt über die ``Property``: ``_carriedSeedling.Position = Position;``
+* Beim **Tauschen** am Ende von ``Move()`` liest der Hamster die Seedlings über ``Plane.Seedlings`` und vergleicht mit ``Position``. ``_carriedSeedling = seedling;`` darf er schreiben – er ist ja selbst die Klasse.
 
 ### Schritt 3 - level: 🙂 - ``Plane``
 * ``_hamsters`` wird zur ``Property`` ``public Hamster[] Hamsters { get; }`` (Variante 5). Sie wird im Konstruktor gesetzt.
-* ``_seedlings`` wird ``private``.
-* ``_planeSize`` wird zur ``Property`` ``public int Size { get; } = 10;`` (Variante 5): Jeder darf die Größe lesen, niemand ändern.
-* **``Simulate()``**: Statt ``hamster._mouth = seedling;`` rufst du ``hamster.Take(seedling);`` auf. Die Ausgabe „trägt jetzt … herum“ macht jetzt ``Take``.
-* **``Print()``**: Verwende überall die ``Properties``: ``hamster.Representation``, ``hamster.Position``, ``hamster.Mouth``.
+* ``_seedlings`` wird zur ``Property`` ``public Seedling[] Seedlings { get; }`` (Variante 5). Der Hamster braucht sie zum Tauschen.
+* ``_planeSize`` wird zur ``Property`` ``public int Size { get; }`` (Variante 5): Jeder darf die Größe lesen, niemand ändern. Der ``Konstruktor`` bekommt den Default-Parameter ``int size = 10`` und setzt ``Size = size;``.
+* **``Print()``**: Verwende überall die ``Properties``: ``hamster.Representation``, ``hamster.Position``, ``hamster.CarriedSeedling``.
 
 ### Schritt 4 - level: 🙂 - Das Hauptprogramm
 * Ersetze überall ``._position`` durch ``.Position``, ``plane._hamsters`` durch ``plane.Hamsters`` und ``hamster._plane`` durch ``hamster.Plane``.

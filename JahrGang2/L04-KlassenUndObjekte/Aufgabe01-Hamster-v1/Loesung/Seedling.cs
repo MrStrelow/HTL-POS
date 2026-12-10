@@ -1,13 +1,22 @@
-// Ein Seedling (Keimling). Er hat nur Felder – keinen Konstruktor.
+// Ein Seedling (Keimling) liegt auf dem Spielfeld.
 class Seedling
 {
-    // Felder: der Zustand
-    public string _representation = "🌱";
+    // #################### Zustand ####################
+    // Zustand -> umgesetzt mit Feldern
+    public string _representation;
     public (int x, int y) _position;
 
-    // Konstruktor: der Startzustand
-    // (keiner – die Felder werden im Hauptprogramm mit dem Punkt gesetzt)
+    // hat-Beziehung -> umgesetzt mit Feldern, deren Typ eine eigene Klasse ist (Linie im Klassendiagramm)
+    // (keine)
 
-    // Methoden: das Verhalten
+    // #################### Verhalten ####################
+    // Startzustand -> umgesetzt mit dem Konstruktor
+    public Seedling((int x, int y) position)
+    {
+        _representation = "🌱";
+        _position = position;
+    }
+
+    // Verhalten -> umgesetzt mit Methoden
     // (keine)
 }

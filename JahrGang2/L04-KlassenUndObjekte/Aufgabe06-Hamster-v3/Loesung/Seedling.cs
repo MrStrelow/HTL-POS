@@ -1,13 +1,28 @@
 // Ein Seedling (Keimling) liegt auf dem Spielfeld, bis ihn ein Hamster frisst.
 class Seedling
 {
-    // Properties: der Zustand
-    public (int x, int y) Position { get; private set; }
-    public string Representation { get; } = "🌱";
+    // #################### Zustand ####################
+    // Zustand -> umgesetzt mit Feldern
+    // (keine)
 
-    // Konstruktor: der Startzustand
+    // Zustand -> umgesetzt mit Eigenschaften (von außen wie ein Feld, drinnen get/set)
+    public (int x, int y) Position { get; private set; }
+    public string Representation { get; }
+
+    // hat-Beziehung -> umgesetzt mit Feldern oder Eigenschaften, deren Typ eine eigene Klasse ist (Linie im Klassendiagramm)
+    // (keine)
+
+    // #################### Verhalten ####################
+    // Startzustand -> umgesetzt mit dem Konstruktor
     public Seedling((int x, int y) position)
     {
+        Representation = "🌱";
         Position = position;
     }
+
+    // Verhalten -> umgesetzt mit Methoden
+    // (keine)
+
+    // Verhalten nur für die Klasse selbst -> umgesetzt mit private Methoden
+    // (keine)
 }

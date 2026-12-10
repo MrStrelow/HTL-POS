@@ -1,32 +1,47 @@
-// Ein Hamster trägt immer einen Seedling herum (hat-Beziehung).
+// Ein Hamster trägt immer einen Seedling herum und kennt sein Spielfeld.
 class Hamster
 {
-    // Felder: der Zustand
+    // #################### Zustand ####################
+    // Zustand -> umgesetzt mit Feldern
     public string _representation;
     public (int x, int y) _position;
-    public Seedling _mouth;           // hat-Beziehung
-    public Plane _plane;              // hat-Beziehung: der Hamster kennt sein Spielfeld
 
-    // Konstruktor: der Startzustand
-    public Hamster((int x, int y) position, Seedling mouth)
+    // hat-Beziehung -> umgesetzt mit Feldern, deren Typ eine eigene Klasse ist (Linie im Klassendiagramm)
+    public Seedling _carriedSeedling;
+    public Plane _plane;
+
+    // #################### Verhalten ####################
+    // Startzustand -> umgesetzt mit dem Konstruktor
+    public Hamster((int x, int y) position, Seedling carriedSeedling)
     {
         _representation = "🐹";
         _position = position;
-        _mouth = mouth;
+        _carriedSeedling = carriedSeedling;
     }
 
-    // Methoden: das Verhalten
+    // Verhalten -> umgesetzt mit Methoden
     public void Move()
     {
-        // der Seedling, den er herumträgt, kommt mit (bleibt dort liegen, falls er gleich getauscht wird)
-        _mouth._position = _position;
+        // 1. der Seedling, den er herumträgt, kommt auf das Feld, auf dem der Hamster gerade steht
+        _carriedSeedling._position = _position;
 
-        // ganz oben angekommen? -> unten wieder hinein
+        // 2. ganz oben angekommen? -> unter das Spielfeld setzen ...
         if (_position.y == 0)
         {
             _position.y = _plane._planeSize;
         }
 
+        // 3. ... und einen Schritt nach Norden gehen
         _position.y--;
+
+        // 4. liegt hier ein Seedling? -> tauschen: ab jetzt trägt er diesen herum
+        foreach (Seedling seedling in _plane._seedlings)
+        {
+            if (seedling._position == _position)
+            {
+                _carriedSeedling = seedling;
+                Console.WriteLine($"{_representation} {GetHashCode()} trägt jetzt {seedling._representation} {seedling.GetHashCode()} herum");
+            }
+        }
     }
 }

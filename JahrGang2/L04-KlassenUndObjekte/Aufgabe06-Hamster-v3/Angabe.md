@@ -11,7 +11,7 @@ Welche ``Denkweisen`` üben wir hier?
 
 Aufwand: ca. 1–2 Stunden. Eine Lösung findest du im Ordner [Loesung](Loesung/) – schau sie dir nur an, wenn du gar nicht weiterkommst.
 
->🐹 **Die Hamster-Reihe:** Das ist **Variante 3**. In [Variante 1](../Aufgabe01-Hamster-v1/Angabe.md) haben wir die drei Klassen angelegt und verbunden, in [Variante 2](../Aufgabe05-Hamster-v2/Angabe.md) ihren Zustand mit ``Properties`` geschützt. Jetzt laufen die Hamster über ein **gezeichnetes** Spielfeld und fressen. In [Variante 4](../Aufgabe07-Hamster-v4/Angabe.md) laufen sie dann zufällig und fragen die ``Plane``, wohin sie dürfen.
+>🐹 **Die Hamster-Reihe:** Das ist **Variante 3**. In [Variante 1](../Aufgabe01-Hamster-v1/Angabe.md) haben wir die drei Klassen angelegt und verbunden, in [Variante 2](../Aufgabe02-Hamster-v2/Angabe.md) ihren Zustand mit ``Properties`` geschützt. Jetzt laufen die Hamster über ein **gezeichnetes** Spielfeld und fressen. In [Variante 4](../Aufgabe07-Hamster-v4/Angabe.md) laufen sie dann zufällig und fragen die ``Plane``, wohin sie dürfen.
 
 ## Hamster v3
 Alle Hamster gehen **gemeinsam** einen festen Weg: rechts, rechts, unten, unten, links, oben. Steht ein Hamster danach auf einem Seedling, frisst er ihn: Der Seedling kommt in **seinen Mund** und verschwindet vom Spielfeld.
@@ -70,7 +70,7 @@ foreach (Seedling seedling in seedlings.Values) { ... }   // alle Werte durchgeh
 >Jeder **Schlüssel** kommt nur **einmal** vor – auf einer Position kann also nur ein Seedling liegen.
 
 ### So arbeitest du
-* Die ``Felder``, ``Properties`` und die **Köpfe** aller ``Methoden`` sind schon fertig. Du schreibst nur dort, wo ``// TODO`` steht.
+* Die ``Felder``, ``Properties`` und die **Methodenköpfe** (Signaturen) aller ``Methoden`` sind schon fertig. Du schreibst nur dort, wo ``// TODO`` steht.
 * ``Program.cs`` ist **fertig**. Es kompiliert von Anfang an. Am Anfang siehst du nur ein leeres Fenster – mit jedem Schritt mehr.
 * Es gibt **keinen Zufall** und **keine Prüfung am Rand**: Der Weg ist so gewählt, dass kein Hamster das Spielfeld verlässt.
 
@@ -79,6 +79,7 @@ foreach (Seedling seedling in seedlings.Values) { ... }   // alle Werte durchgeh
 ### Klassendiagramm
 ```plantuml {align="center"}
 @startuml
+skinparam classAttributeIconSize 0
 !theme crt-amber
 skinparam backgroundColor transparent
 

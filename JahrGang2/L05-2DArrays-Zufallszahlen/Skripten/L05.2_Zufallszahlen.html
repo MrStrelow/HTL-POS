@@ -1413,5 +1413,18 @@ let rs; window.addEventListener('resize', () => { clearTimeout(rs); rs = setTime
 buildTabs();
 show(0);
 </script>
+<script>
+// Mitscrollen: erste hervorgehobene Code-Zeile langsam sichtbar machen
+(function () {
+  let t = null;
+  new MutationObserver(() => {
+    clearTimeout(t);
+    t = setTimeout(() => {
+      const z = document.querySelector('.cl.hl');
+      if (z) { z.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+    }, 60);
+  }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+})();
+</script>
 </body>
 </html>

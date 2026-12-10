@@ -191,7 +191,7 @@ const SEEDS = {
 };
 const neueHamster = () => [{ id: 28016690, p: [1, 5], m: "s1" }, { id: 37200188, p: [4, 2], m: "s3" }, { id: 45707473, p: [7, 8], m: "s6" }];
 const seedKarte = (v, chg = [], cls = "ok") => obj(`${v} : Seedling  #${SEEDS[v].id}`, { _representation: SEED, _position: T(SEEDS[v].p[0], SEEDS[v].p[1]) }, chg, cls);
-const hamKarte = (h, chg = [], cls = "ok") => obj(`Hamster  #${h.id}`, { _representation: "🐹", _position: T(h.p[0], h.p[1]), _mouth: R(`→ #${SEEDS[h.m].id} (${h.m})`), _plane: R("→ plane") }, chg, cls);
+const hamKarte = (h, chg = [], cls = "ok") => obj(`Hamster  #${h.id}`, { _representation: "🐹", _position: T(h.p[0], h.p[1]), _carriedSeedling: R(`→ #${SEEDS[h.m].id} (${h.m})`), _plane: R("→ plane") }, chg, cls);
 const planeKarte = (chg = []) => obj("plane : Plane", { _hamsters: R("→ Hamster[3]"), _seedlings: R("→ Seedling[8]"), _planeSize: 10 }, chg, "ok");
 const printZeile = h => `🐹 ${h.id} auf (${h.p[0]}, ${h.p[1]}) trägt 🌱 ${SEEDS[h.m].id} herum`;
 // kleines 10 x 10 Spielfeld (nur zur Anschauung – das Programm zeichnet es nicht)
@@ -209,64 +209,74 @@ function feld(hams, hl = null) {
   return html + "</div>";
 }
 
-// ===================== Teil 1: Deklarieren =====================
+// ===================== Teil 1: Klassen deklarieren =====================
 function s1() {
-  const t = new Trace("Teil 1: Dateien, Felder, Methodenköpfe, Hauptprogramm", [
-    "Datei <b>Seedling.cs</b>: Felder _representation = \"🌱\", _position",
-    "Datei <b>Hamster.cs</b>: Felder _representation, _position, _mouth (Seedling), _plane (Plane)",
-    "Hamster: Kopf von Konstruktor und Move() – Rumpf leer",
-    "Datei <b>Plane.cs</b>: Felder _hamsters, _seedlings, _planeSize = 10, Kopf von Konstruktor, Simulate(), Print()",
-    "Program.cs: Objekte erzeugen, Hash-ID von s2, while (true) → kompiliert ✔"]);
-  const decl = (name, felder, methoden = []) => `<div class="obj ok"><div class="obj-h">${name}.cs</div><table class="vars"><tr><td style="color:var(--accent)">class ${name}</td></tr>${felder.map(f => `<tr><td>${esc(f)}</td></tr>`).join("")}${methoden.map(m => `<tr><td style="color:var(--ok)">${esc(m)} { }</td></tr>`).join("")}</table></div>`;
-  const S = decl("Seedling", ['public string _representation = "🌱";', "public (int x, int y) _position;"]);
-  const Hf = ["public string _representation;", "public (int x, int y) _position;", "public Seedling _mouth;", "public Plane _plane;"];
-  const Hm = ["public Hamster((int x, int y) position, Seedling mouth)", "public void Move()"];
-  const P = decl("Plane", ["public Hamster[] _hamsters;", "public Seedling[] _seedlings;", "public int _planeSize = 10;"], ["public Plane(Hamster[] hamsters, Seedling[] seedlings)", "public void Simulate()", "public void Print()"]);
+  const t = new Trace("Teil 1: Felder, Methodenköpfe und Objekte mit dem Default-Konstruktor", [
+    "Datei <b>Seedling.cs</b>: Felder _representation, _position",
+    "Datei <b>Hamster.cs</b>: Felder _representation, _position, _carriedSeedling, _plane – Methodenkopf von Move()",
+    "Datei <b>Plane.cs</b>: Felder _hamsters, _seedlings, _planeSize – Methodenköpfe von Simulate(), Print()",
+    "Program.cs: new Seedling(), new Hamster(), new Plane() – der Default-Konstruktor",
+    "while (true) { plane.Simulate(); } → kompiliert ✔"]);
+  const kom = ["// ######## Zustand ########", "// Zustand -> umgesetzt mit Feldern"];
+  const hb = "// hat-Beziehung -> umgesetzt mit Feldern, deren Typ eine eigene Klasse ist (Linie im Klassendiagramm)";
+  const verh = ["// ######## Verhalten ########", "// Startzustand -> umgesetzt mit dem Konstruktor", "// Verhalten -> umgesetzt mit Methoden"];
+  const decl = (name, felder, hat, methoden = []) => `<div class="obj ok"><div class="obj-h">${name}.cs</div><table class="vars"><tr><td style="color:var(--accent)">class ${name}</td></tr>${kom.map(k => `<tr><td style="opacity:.6">${esc(k)}</td></tr>`).join("")}${felder.map(f => `<tr><td>${esc(f)}</td></tr>`).join("")}<tr><td style="opacity:.6">${esc(hb)}</td></tr>${(hat.length ? hat : ["// (keine)"]).map(f => `<tr><td style="color:var(--accent)">${esc(f)}</td></tr>`).join("")}${verh.map(k => `<tr><td style="opacity:.6">${esc(k)}</td></tr>`).join("")}${methoden.map(m => `<tr><td style="color:var(--ok)">${esc(m)} { }</td></tr>`).join("")}</table></div>`;
+  const S = decl("Seedling", ["public string _representation;", "public (int x, int y) _position;"], []);
+  const H = decl("Hamster", ["public string _representation;", "public (int x, int y) _position;"], ["public Seedling _carriedSeedling;", "public Plane _plane;"], ["public void Move()"]);
+  const P = decl("Plane", ["public int _planeSize;"], ["public Hamster[] _hamsters;", "public Seedling[] _seedlings;"], ["public void Simulate()", "public void Print()"]);
+  const leer = (v, typ, felder) => obj(`${v} : ${typ}`, felder, [], "ok");
   t.call("");
-  t.f(0, { Dateien: "Seedling.cs" }, objs(S), "Die Datei heißt wie die Klasse. Der Seedling hat nur <b>Felder</b> – keinen Konstruktor.", { 0: "ok" });
-  t.f(1, { Dateien: "Seedling.cs, Hamster.cs" }, objs(S, decl("Hamster", Hf)), "<b>_mouth</b> hat den Typ <b>Seedling</b> → hat-Beziehung. <b>_plane</b> hat den Typ <b>Plane</b> → der Hamster kennt sein Spielfeld.", { 0: "ok", 1: "ok" });
-  t.f(2, { Dateien: "Seedling.cs, Hamster.cs" }, objs(S, decl("Hamster", Hf, Hm)), "Nur die <b>Köpfe</b>: Name, Parameter, Rückgabetyp. Die Rümpfe bleiben leer.", { 0: "ok", 1: "ok", 2: "ok" });
-  t.f(3, { Dateien: "Seedling.cs, Hamster.cs, Plane.cs" }, objs(S, decl("Hamster", Hf, Hm), P), "Die Plane hat zwei <b>Arrays von Objekten</b>.", { 0: "ok", 1: "ok", 2: "ok", 3: "ok" });
-  t.f(4, { Kompilieren: true }, objs(S, decl("Hamster", Hf, Hm), P), "Mit dem Hauptprogramm ist alles <b>deklariert</b> und <b>verwendet</b> → es kompiliert. Es tut aber noch fast nichts.", { 0: "ok", 1: "ok", 2: "ok", 3: "ok", 4: "ok" });
-  return slideOf("Schritt 1 – Teil 1: Deklarieren", "Drei Dateien, Felder, Methodenköpfe und das Hauptprogramm.", t);
+  t.f(0, { Dateien: "Seedling.cs" }, objs(S), "Die Datei heißt wie die Klasse. Der Seedling hat <b>keine</b> Methoden → <b>// (keine)</b>. Konstruktoren kommen erst in Teil 2.", { 0: "ok" });
+  t.f(1, { Dateien: "Seedling.cs, Hamster.cs" }, objs(S, H), "<b>_carriedSeedling</b> hat den Typ <b>Seedling</b>, <b>_plane</b> den Typ <b>Plane</b> → zwei hat-Beziehungen. Von <b>Move()</b> nur der <b>Methodenkopf</b> (die Signatur = reine Deklaration), der <b>Methodenkörper</b> { } bleibt leer.", { 0: "ok", 1: "ok" });
+  t.f(2, { Dateien: "Seedling.cs, Hamster.cs, Plane.cs" }, objs(S, H, P), "Die Plane hat zwei <b>Arrays von Objekten</b> und die Größe des Spielfelds.", { 0: "ok", 1: "ok", 2: "ok" });
+  t.call("Seedling s1 = new Seedling();  …  Hamster[] hamsters = { new Hamster(), … };  Plane plane = new Plane();");
+  t.f(3, { s1: R("→ Seedling"), hamsters: R("→ Hamster[3]"), plane: R("→ Plane") },
+    objs(leer("s1", "Seedling", { _representation: R("null"), _position: T(0, 0) }), leer("Hamster", "Hamster", { _representation: R("null"), _position: T(0, 0), _carriedSeedling: R("null"), _plane: R("null") }), leer("plane", "Plane", { _hamsters: R("null"), _seedlings: R("null"), _planeSize: 0 })),
+    "Ohne eigenen Konstruktor gibt es den <b>Default-Konstruktor</b>: Die Objekte entstehen, aber nur mit Standardwerten – <b>null</b>, (0, 0) und 0. Die festen Werte wie 🌱 oder 10 setzt erst der eigene Konstruktor in Teil 2. Verbunden ist noch nichts.", { 0: "ok", 1: "ok", 2: "ok", 3: "ok" });
+  t.call("while (true) { plane.Simulate(); Thread.Sleep(1000); }");
+  t.f(4, { Kompilieren: true }, objs(S, H, P), "Alles ist <b>deklariert</b> und wird <b>verwendet</b> → es kompiliert. Weil die Methoden leer sind, passiert noch nichts.", { 0: "ok", 1: "ok", 2: "ok", 3: "ok", 4: "ok" });
+  return slideOf("Schritt 1 – Teil 1: Klassen deklarieren", "Schritt 1 und 2: Felder, Methodenköpfe und Objekte mit dem Default-Konstruktor.", t);
 }
 
-// ===================== Teil 2: Objekte verbinden =====================
+// ===================== Teil 2: Konstruktoren und Hash-IDs =====================
 function s2() {
   const hams = neueHamster();
-  const t = new Trace("Program.cs: Objekte erzeugen und verbinden", [
-    "8 × new Seedling(); Position mit dem Punkt setzen",
+  const t = new Trace("Schritt 3: Konstruktoren und Hash-IDs", [
+    "Seedling-Konstruktor: _representation = \"🌱\"; _position = position;",
     "Seedling[] seedlings = { s1, …, s8 };",
-    "Hamster-Konstruktor: _representation = \"🐹\"; _position = position; _mouth = mouth;",
-    "Plane-Konstruktor: _hamsters = hamsters; _seedlings = seedlings;",
+    "Hamster-Konstruktor: _representation = \"🐹\"; _position = position; _carriedSeedling = carriedSeedling;",
+    "Plane-Konstruktor: _planeSize = planeSize; _hamsters = hamsters; _seedlings = seedlings;",
+    "foreach hamster in hamsters: hamster._plane = plane;",
     "Hash-IDs ausgeben: s2, hamsters, plane._hamsters"]);
-  t.call("Seedling s1 = new Seedling();  s1._position = (1, 5);");
-  t.f(0, { s1: R("→ #" + SEEDS.s1.id) }, objs(seedKarte("s1", ["_position"])) + feld([]), "Kein Konstruktor: <b>new</b> legt das Objekt an, _representation ist schon \"🌱\". Die Position setzen wir mit dem <b>Punkt</b>.", { 0: "ok" });
+  t.call("Seedling s1 = new Seedling((1, 5));");
+  t.f(0, { position: T(1, 5), _representation: SEED, _position: T(1, 5) }, objs(seedKarte("s1", ["_representation", "_position"])) + feld([]), "Der <b>Konstruktor</b> setzt den festen Startwert 🌱 und speichert die Position aus dem Parameter ins Feld – nie direkt bei der Deklaration. Kein <b>this</b>: links das Feld mit <b>_</b>, rechts der Parameter.", { 0: "ok" });
   t.call("… s2 bis s8 genauso;  Seedling[] seedlings = { s1, s2, s3, s4, s5, s6, s7, s8 };");
   t.f(1, { seedlings: R("→ Seedling[8]") }, feld([]), "Acht eigene Objekte – jedes mit einer anderen Hash-ID. Das Array hält nur die <b>Referenzen</b>.", { 0: "ok", 1: "ok" });
   const fertig = [];
-  hams.forEach((h, i) => {
+  hams.forEach(h => {
     t.call(`new Hamster((${h.p[0]}, ${h.p[1]}), ${h.m})`);
     fertig.push(h);
-    t.f(2, { position: T(h.p[0], h.p[1]), mouth: R("→ #" + SEEDS[h.m].id), _mouth: R("→ #" + SEEDS[h.m].id) },
-      objs(hamKarte(h, ["_representation", "_position", "_mouth"]), seedKarte(h.m)) + feld(fertig, h.p),
-      `Kein <b>this</b> nötig: links das Feld mit <b>_</b>, rechts der Parameter. Der Hamster startet auf ${h.m} und trägt ihn herum.`, { 0: "ok", 1: "ok", 2: "ok" });
+    t.f(2, { position: T(h.p[0], h.p[1]), carriedSeedling: R("→ #" + SEEDS[h.m].id), _carriedSeedling: R("→ #" + SEEDS[h.m].id) },
+      objs(obj(`Hamster  #${h.id}`, { _representation: "🐹", _position: T(h.p[0], h.p[1]), _carriedSeedling: R(`→ #${SEEDS[h.m].id} (${h.m})`), _plane: R("null") }, ["_position", "_carriedSeedling"], "ok"), seedKarte(h.m)) + feld(fertig, h.p),
+      `Der Hamster startet auf ${h.m} und trägt ihn herum. <b>_plane</b> ist noch <b>null</b>.`, { 0: "ok", 1: "ok", 2: "ok" });
   });
   t.call("Plane plane = new Plane(hamsters, seedlings);");
-  t.f(3, { _hamsters: R("→ dasselbe Array"), _seedlings: R("→ dasselbe Array") }, objs(planeKarte(["_hamsters", "_seedlings"])) + feld(hams), "Die Plane bekommt beide Arrays. Kopiert wird nur die <b>Referenz</b> – es gibt weiterhin nur je <b>ein</b> Array.", { 0: "ok", 1: "ok", 2: "ok", 3: "ok" });
+  t.f(3, { planeSize: 10, _planeSize: 10, _hamsters: R("→ dasselbe Array"), _seedlings: R("→ dasselbe Array") }, objs(planeKarte(["_planeSize", "_hamsters", "_seedlings"])) + feld(hams), "Die Plane bekommt beide Arrays. <b>planeSize</b> ist ein Default-Parameter: weggelassen → 10. Kopiert wird nur die <b>Referenz</b> – es gibt weiterhin nur je <b>ein</b> Array.", { 0: "ok", 1: "ok", 2: "ok", 3: "ok" });
+  t.call("foreach (Hamster hamster in hamsters) { hamster._plane = plane; }");
+  t.f(4, { _plane: R("→ plane") }, objs(...hams.map(h => hamKarte(h, ["_plane"])), planeKarte()), "Jetzt kennt jeder Hamster sein Spielfeld. Über <b>_plane</b> kommt er später an <b>_planeSize</b> und an alle Seedlings.", { 0: "ok", 1: "ok", 2: "ok", 3: "ok", 4: "ok" });
   t.call('s2.GetHashCode();  hamsters.GetHashCode();  plane._hamsters.GetHashCode();');
-  t.f(4, { "s2": SEEDS.s2.id, "hamsters": 12479570, "plane._hamsters": 12479570 }, objs(seedKarte("s2", [], "new"), planeKarte()) + box("Konsole", konsole([`s2 hat die Hash-ID ${SEEDS.s2.id}`, "hamsters hat die Hash-ID 12479570", "plane._hamsters hat die Hash-ID 12479570"])), "Gleiche Zahl bei <b>hamsters</b> und <b>plane._hamsters</b> → es gibt nur <b>ein</b> Array. Die Zahl von s2 taucht später wieder auf!", { 0: "ok", 1: "ok", 2: "ok", 3: "ok", 4: "ok" });
-  return slideOf("Schritt 2 – Hauptprogramm und Konstruktoren", "Program.cs erzeugt die Objekte, die Konstruktoren verbinden sie.", t);
+  t.f(5, { "s2": SEEDS.s2.id, "hamsters": 12479570, "plane._hamsters": 12479570 }, objs(seedKarte("s2", [], "new"), planeKarte()) + box("Konsole", konsole([`s2 hat die Hash-ID ${SEEDS.s2.id}`, "hamsters hat die Hash-ID 12479570", "plane._hamsters hat die Hash-ID 12479570"])), "Gleiche Zahl bei <b>hamsters</b> und <b>plane._hamsters</b> → es gibt nur <b>ein</b> Array. Die Zahl von s2 taucht später wieder auf!", { 0: "ok", 1: "ok", 2: "ok", 3: "ok", 4: "ok", 5: "ok" });
+  return slideOf("Schritt 3 – Teil 2: Konstruktoren und Hash-IDs", "Die Konstruktoren verbinden die Objekte, das Hauptprogramm gibt jedem Hamster sein Spielfeld.", t);
 }
 
-// ===================== Teil 2: Simulate und Print =====================
+// ===================== Teil 2: Move, Simulate und Print =====================
 function s3() {
   const hams = neueHamster();
-  const t = new Trace("public void Simulate()", [
-    "foreach hamster in _hamsters: hamster.Move();",
-    "Move(): _mouth._position = _position;  y == 0? → y = _plane._planeSize;  dann y--",
-    "foreach seedling in _seedlings: gleiche Position? → hamster._mouth = seedling;  Ausgabe \"trägt jetzt … herum\"",
-    "Print(): foreach hamster: Position und hamster._mouth ausgeben"]);
+  const t = new Trace("Schritt 4 und 5: Move(), Simulate(), Print()", [
+    "Simulate(): foreach hamster in _hamsters: hamster.Move();",
+    "Move() 1.–3.: _carriedSeedling._position = _position;  y == 0? → y = _plane._planeSize;  y--",
+    "Move() 4.: foreach seedling in _plane._seedlings: gleiche Position? → _carriedSeedling = seedling;  Ausgabe \"trägt jetzt … herum\"",
+    "Print(): foreach hamster: Position und hamster._carriedSeedling ausgeben"]);
   const out = [`s2 hat die Hash-ID ${SEEDS.s2.id}`, "hamsters hat die Hash-ID 12479570", "plane._hamsters hat die Hash-ID 12479570", ""];
   t.call("Startzustand");
   t.f(-1, {}, feld(hams) + box("Konsole", konsole(out)), "Jeder Hamster steht auf seinem Start-Seedling und trägt ihn herum (kleines 🌱) – darum liegt dort kein Seedling auf dem Feld.");
@@ -274,26 +284,27 @@ function s3() {
     hams.forEach((h, i) => {
       t.call(`Runde ${runde}, Hamster ${i + 1}: hamster.Move();`);
       const oben = h.p[1] === 0, alt = [...h.p];
-      SEEDS[h.m].p = [...alt];   // der Seedling, den er herumträgt, kommt mit
+      SEEDS[h.m].p = [...alt];   // 1. der Seedling, den er herumträgt, kommt auf sein Feld
       h.p = [h.p[0], oben ? 9 : h.p[1] - 1];
       t.f(1, { "_position": T(h.p[0], h.p[1]) }, objs(hamKarte(h, ["_position"], "new")) + feld(hams, h.p) + box("Konsole", konsole(out.slice(-8))),
         oben ? `Der Hamster war ganz oben (y = 0) → y wird zuerst auf <b>_plane._planeSize = 10</b> gesetzt, dann <b>y--</b> → er steht unten auf (${h.p[0]}, 9).`
-             : `Ein Schritt nach Norden: (${alt[0]}, ${alt[1]}) → (${h.p[0]}, ${h.p[1]}). Der Seedling, den er herumträgt, kommt mit.`, { 0: "ok" });
+             : `Ein Schritt nach Norden: (${alt[0]}, ${alt[1]}) → (${h.p[0]}, ${h.p[1]}). Der Seedling, den er herumträgt, kommt mit.`, { 0: "ok", 1: "ok" });
       const neu = Object.keys(SEEDS).find(k => SEEDS[k].p[0] === h.p[0] && SEEDS[k].p[1] === h.p[1]);
       if (neu) {
         const vorher = h.m; h.m = neu;
         out.push(`🐹 ${h.id} trägt jetzt 🌱 ${SEEDS[neu].id} herum`);
-        t.f(2, { "seedling._position": T(h.p[0], h.p[1]), _mouth: R(`→ #${SEEDS[neu].id} (${neu})`) }, objs(hamKarte(h, ["_mouth"], "new"), seedKarte(neu, [], "new")) + feld(hams, h.p) + box("Konsole", konsole(out.slice(-8))),
-          (neu === "s2" ? "Der Hamster steht auf <b>s2</b> → <b>_mouth</b> zeigt jetzt auf <b>dasselbe</b> Objekt wie s2 – gleiche Hash-ID wie ganz oben! " : `Auf (${h.p[0]}, ${h.p[1]}) liegt <b>${neu}</b> → ab jetzt trägt er ihn herum, er verschwindet vom Feld. `) +
+        t.f(2, { "seedling._position": T(h.p[0], h.p[1]), _carriedSeedling: R(`→ #${SEEDS[neu].id} (${neu})`) }, objs(hamKarte(h, ["_carriedSeedling"], "new"), seedKarte(neu, [], "new")) + feld(hams, h.p) + box("Konsole", konsole(out.slice(-8))),
+          "Noch in <b>Move()</b>: Der Hamster sucht über <b>_plane._seedlings</b>. " +
+          (neu === "s2" ? "Er steht auf <b>s2</b> → <b>_carriedSeedling</b> zeigt jetzt auf <b>dasselbe</b> Objekt wie s2 – gleiche Hash-ID wie ganz oben! " : `Auf (${h.p[0]}, ${h.p[1]}) liegt <b>${neu}</b> → ab jetzt trägt er ihn herum. `) +
           `Den alten Seedling <b>${vorher}</b> lässt er auf (${alt[0]}, ${alt[1]}) liegen – dort, wo er gerade war.`, { 0: "ok", 1: "ok", 2: "ok" });
       }
     });
     hams.forEach(h => out.push(printZeile(h)));
     out.push("");
     t.call(`Runde ${runde}: Print();`);
-    t.f(3, {}, feld(hams) + box("Konsole", konsole(out.slice(-8))), `Ende von Runde ${runde}: Print() listet alle Hamster auf. Über <b>hamster._mouth</b> kommt Print() zum Seedling – das ist die hat-Beziehung.`, { 0: "ok", 1: "ok", 2: "ok", 3: "ok" });
+    t.f(3, {}, feld(hams) + box("Konsole", konsole(out.slice(-8))), `Ende von Runde ${runde}: Print() listet alle Hamster auf. Über <b>hamster._carriedSeedling</b> kommt Print() zum Seedling – das ist die hat-Beziehung.`, { 0: "ok", 1: "ok", 2: "ok", 3: "ok" });
   }
-  return slideOf("Schritt 3 – Teil 2: Move, Simulate und Print", "Alle Hamster gehen nach Norden – einer nach dem anderen.", t);
+  return slideOf("Schritt 4 – Teil 2: Move, Simulate und Print", "Schritt 4 und 5: Alle Hamster gehen nach Norden und tauschen selbst in Move().", t);
 }
 const slides = [s1(), s2(), s3()];
 

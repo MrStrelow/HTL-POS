@@ -1,13 +1,24 @@
 // Der Stadtplan: Zeilen[y] ist eine Zeile, Zeilen[y][x] ein einzelnes Feld (char).
 class Stadtplan
 {
+    // #################### Zustand ####################
+    // Zustand -> umgesetzt mit Feldern
+    // (keine)
+
+    // Zustand -> umgesetzt mit Eigenschaften (von außen wie ein Feld, drinnen get/set)
     public string[] Zeilen { get; set; }
 
+    // hat-Beziehung -> umgesetzt mit Feldern oder Eigenschaften, deren Typ eine eigene Klasse ist (Linie im Klassendiagramm)
+    // (keine)
+
+    // #################### Verhalten ####################
+    // Startzustand -> umgesetzt mit dem Konstruktor
     public Stadtplan(string[] zeilen)
     {
         Zeilen = zeilen;
     }
 
+    // Verhalten -> umgesetzt mit Methoden
     public bool IstInnerhalb((int X, int Y) p)
     {
         return p.X >= 0 && p.Y >= 0 && p.Y < Zeilen.Length && p.X < Zeilen[p.Y].Length;
@@ -85,4 +96,7 @@ class Stadtplan
 
         return frei;
     }
+
+    // Verhalten nur für die Klasse selbst -> umgesetzt mit private Methoden
+    // (keine)
 }

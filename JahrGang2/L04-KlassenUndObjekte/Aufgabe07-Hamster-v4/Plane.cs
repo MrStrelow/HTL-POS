@@ -2,20 +2,24 @@
 
 public class Plane
 {
-    // Felder
+    // #################### Zustand ####################
+    // Zustand -> umgesetzt mit Feldern
     private string[,] _plane;
-    private string _earthRepresentation = "🟫";
+    private string _earthRepresentation;
 
-    // Eigenschaften
+    // Zustand -> umgesetzt mit Eigenschaften (von außen wie ein Feld, drinnen get/set)
     public int Size { get; private set; }
 
-    // Beziehungen
-    // 1 zu N hat-Beziehung: umgesetzt mit einem Dictionary (könnte auch Liste oder Array oder... sein)
-    private Dictionary<(int x, int y), Seedling> _seedlings = new ();
+    // hat-Beziehung -> umgesetzt mit Feldern oder Eigenschaften, deren Typ eine eigene Klasse ist (Linie im Klassendiagramm)
+    // 1 zu N: umgesetzt mit einem Dictionary (könnte auch Liste oder Array oder... sein)
+    private Dictionary<(int x, int y), Seedling> _seedlings;
 
-    // Konstruktoren
+    // #################### Verhalten ####################
+    // Startzustand -> umgesetzt mit dem Konstruktor
     public Plane(int sizeOfPlane)
     {
+        _earthRepresentation = "🟫";
+        _seedlings = new Dictionary<(int x, int y), Seedling>();
         Size = sizeOfPlane;
         _plane = new string[Size, Size];
 
@@ -44,7 +48,7 @@ public class Plane
         //      und weise diese dem Dictionary _hamster zu.
     }
 
-    // Methoden
+    // Verhalten -> umgesetzt mit Methoden
     public void Print()
     {
         // TODO: 
@@ -105,5 +109,5 @@ public class Plane
     //    ihre Representation an ihre aktuelle Position in das _plane-Array.
 }
 
-    // private Methoden
+    // Verhalten nur für die Klasse selbst -> umgesetzt mit private Methoden
 }

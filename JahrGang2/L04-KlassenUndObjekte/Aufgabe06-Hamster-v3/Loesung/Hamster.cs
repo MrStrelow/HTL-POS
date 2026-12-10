@@ -1,20 +1,28 @@
 // Ein Hamster läuft über das Spielfeld und sammelt Seedlings in seinem Mund.
 class Hamster
 {
-    // Properties: der Zustand
+    // #################### Zustand ####################
+    // Zustand -> umgesetzt mit Feldern
+    // (keine)
+
+    // Zustand -> umgesetzt mit Eigenschaften (von außen wie ein Feld, drinnen get/set)
     public (int x, int y) Position { get; private set; }
-    public string Representation { get; } = "🐹";
+    public string Representation { get; }
 
-    // hat-Beziehung: 1 Hamster hat viele Seedlings im Mund -> Liste
-    public List<Seedling> Mouth { get; } = new List<Seedling>();
+    // hat-Beziehung -> umgesetzt mit Feldern oder Eigenschaften, deren Typ eine eigene Klasse ist (Linie im Klassendiagramm)
+    // 1 Hamster hat viele Seedlings im Mund -> Liste
+    public List<Seedling> Mouth { get; }
 
-    // Konstruktor: der Startzustand
+    // #################### Verhalten ####################
+    // Startzustand -> umgesetzt mit dem Konstruktor
     public Hamster((int x, int y) position)
     {
+        Representation = "🐹";
+        Mouth = new List<Seedling>();   // am Anfang leer
         Position = position;
     }
 
-    // Methoden: das Verhalten
+    // Verhalten -> umgesetzt mit Methoden
     public void Move(string direction)
     {
         (int x, int y) ziel = Position;
@@ -43,4 +51,7 @@ class Hamster
     {
         Mouth.Add(seedling);
     }
+
+    // Verhalten nur für die Klasse selbst -> umgesetzt mit private Methoden
+    // (keine)
 }

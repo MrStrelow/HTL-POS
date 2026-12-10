@@ -2,24 +2,29 @@
 
 public class Hamster
 {
-    // Felder
+    // #################### Zustand ####################
+    // Zustand -> umgesetzt mit Feldern
     public static string _hungryRepresentation = "😡";
     private static string _fedRepresentation = "🐹";
 
-    // Eigenschaften
+    // Zustand -> umgesetzt mit Eigenschaften (von außen wie ein Feld, drinnen get/set)
     public bool IsHungry { get; private set; }
-    public string Representation { get; private set; } = _fedRepresentation;
+    public string Representation { get; private set; }
     public (int x, int y) Position { get; private set; }
 
-    // Konstruktoren
+    // hat-Beziehung -> umgesetzt mit Feldern oder Eigenschaften, deren Typ eine eigene Klasse ist (Linie im Klassendiagramm)
+    // (keine)
+
+    // #################### Verhalten ####################
+    // Startzustand -> umgesetzt mit dem Konstruktor
     public Hamster(____)
     {
         // TODO:
-        // 1. Initialisiere die Felder des Hamsters.
+        // 1. Initialisiere die Felder und Eigenschaften des Hamsters (z. B. Representation = _fedRepresentation;).
         // 2. Erstelle und rufe im Hamster die private Methode PositionAndManageHamster auf.
     }
 
-    // Methoden
+    // Verhalten -> umgesetzt mit Methoden
     ____ Move(____)
     {
         // TODO:
@@ -30,7 +35,7 @@ public class Hamster
         // 4. Weise die neue Position dem Hamster zu.
     }
 
-    // private Methoden
+    // Verhalten nur für die Klasse selbst -> umgesetzt mit private Methoden
     ____ PositionAndManageHamster(____)
     {
         // 1. Lasse den Hamster entscheiden wo er hin möchte. (wir sagen zufällig)

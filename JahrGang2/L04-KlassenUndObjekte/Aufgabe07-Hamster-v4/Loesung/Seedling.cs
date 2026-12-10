@@ -2,14 +2,19 @@ namespace Hamster;
 
 public class Seedling
 {
-    // Felder
-    // Eigenschaften (Properties)
+    // #################### Zustand ####################
+    // Zustand -> umgesetzt mit Feldern
+    // (keine)
+
+    // Zustand -> umgesetzt mit Eigenschaften (von außen wie ein Feld, drinnen get/set)
     public (int x, int y) Position { get; private set; }
     public static string Representation { get { return "🌱"; } }
 
+    // hat-Beziehung -> umgesetzt mit Feldern oder Eigenschaften, deren Typ eine eigene Klasse ist (Linie im Klassendiagramm)
     public Plane Plane { get; set; }
 
-    // Konstruktor
+    // #################### Verhalten ####################
+    // Startzustand -> umgesetzt mit dem Konstruktor
     public Seedling(Plane plane)
     {
         Plane = plane;

@@ -32,6 +32,7 @@ Die vier ``Klassen`` sind schon gezeichnet. Zeichne alle **hat-Beziehungen** aus
 
 ```plantuml {align="center"}
 @startuml
+skinparam classAttributeIconSize 0
 !theme crt-amber
 skinparam backgroundColor transparent
 
