@@ -6,20 +6,12 @@ class Hamster
     // (keine)
 
     // Zustand -> umgesetzt mit Eigenschaften (von außen wie ein Feld, drinnen get/set)
-    public string Representation { get; }      // Variante 5: nur lesen
-    public (int x, int y) Position { get; private set; } // Variante 4: ändern nur die Klasse
+    public string Representation { get; private set; }  // Variante 3: ändern nur die Klasse
+    public (int x, int y) Position { get; private set; } // Variante 3: ändern nur die Klasse
 
     // hat-Beziehung -> umgesetzt mit Feldern oder Eigenschaften, deren Typ eine eigene Klasse ist (Linie im Klassendiagramm)
-    private Seedling _carriedSeedling;
-    public Plane Plane { get; set; }                     // Variante 3: der Hamster kennt sein Spielfeld
-
-    public Seedling CarriedSeedling                     // Variante 6: nur get, eigenes Feld _carriedSeedling
-    {
-        get
-        {
-            return _carriedSeedling;
-        }
-    }
+    public Plane Plane { get; set; }                     // Variante 2: der Hamster kennt sein Spielfeld
+    public Seedling CarriedSeedling { get; private set; } // Variante 3: tauschen darf nur der Hamster
 
     // #################### Verhalten ####################
     // Startzustand -> umgesetzt mit dem Konstruktor
@@ -27,14 +19,14 @@ class Hamster
     {
         Representation = "🐹";
         Position = position;
-        _carriedSeedling = carriedSeedling;
+        CarriedSeedling = carriedSeedling;
     }
 
     // Verhalten -> umgesetzt mit Methoden
     public void Move()
     {
         // 1. der Seedling, den er herumträgt, kommt auf das Feld, auf dem der Hamster gerade steht
-        _carriedSeedling.Position = Position;
+        CarriedSeedling.Position = Position;
 
         // 2. ganz oben angekommen? -> unter das Spielfeld setzen ...
         int y = Position.y;
@@ -52,7 +44,7 @@ class Hamster
         {
             if (seedling.Position == Position)
             {
-                _carriedSeedling = seedling;
+                CarriedSeedling = seedling;
                 Console.WriteLine($"{Representation} {GetHashCode()} trägt jetzt {seedling.Representation} {seedling.GetHashCode()} herum");
             }
         }

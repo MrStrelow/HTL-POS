@@ -6,11 +6,11 @@ class Plane
     // (keine)
 
     // Zustand -> umgesetzt mit Eigenschaften (von außen wie ein Feld, drinnen get/set)
-    public int Size { get; }                // Variante 5: die Größe des Spielfelds, nur lesen
+    public int Size { get; private set; }               // Variante 3: die Größe des Spielfelds, ändern nur die Klasse
 
     // hat-Beziehung -> umgesetzt mit Feldern oder Eigenschaften, deren Typ eine eigene Klasse ist (Linie im Klassendiagramm)
-    public Hamster[] Hamsters { get; }      // Variante 5: nur lesen, gesetzt im Konstruktor
-    public Seedling[] Seedlings { get; }    // Variante 5: nur lesen, gesetzt im Konstruktor
+    public Hamster[] Hamsters { get; private set; }     // Variante 3: ändern nur die Klasse
+    public Seedling[] Seedlings { get; private set; }   // Variante 3: ändern nur die Klasse
 
     // #################### Verhalten ####################
     // Startzustand -> umgesetzt mit dem Konstruktor

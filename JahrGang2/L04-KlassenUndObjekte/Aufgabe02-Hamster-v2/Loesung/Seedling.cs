@@ -3,17 +3,16 @@ class Seedling
 {
     // #################### Zustand ####################
     // Zustand -> umgesetzt mit Feldern
-    private (int x, int y) _position;
     private int _planeSize;
 
     // Zustand -> umgesetzt mit Eigenschaften (von außen wie ein Feld, drinnen get/set)
-    public string Representation { get; }      // Variante 5: nur lesen
+    public string Representation { get; private set; }  // Variante 3: ändern nur die Klasse
 
-    public (int x, int y) Position                      // Variante 2: get und set ausprogrammiert
+    public (int x, int y) Position                      // Variante 1: get und set ausprogrammiert, mit field
     {
         get
         {
-            return _position;
+            return field;
         }
         set
         {
@@ -25,7 +24,7 @@ class Seedling
             }
 
             // gewünschter Zustand ✅
-            _position = value;
+            field = value;
         }
     }
 

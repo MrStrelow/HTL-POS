@@ -1144,31 +1144,42 @@ const NEU = {
 
   v6: variante(1, 'ohne backing field – mit field', V6, ['field', 'get', 'set', 'value', 'hans.'], '✅ alle', '✅ alle – aber nur gültige Werte',
     '<p>Das kennen wir schon vom Übergang: <code>get</code> und <code>set</code> sind ausprogrammiert, das Feld heißt einfach <code>field</code>.</p><p>Neu ist die <b>Guard-Clause</b> im <code>set</code>: Liegt der neue Wert <code>value</code> außerhalb des Spielfelds, wird er ignoriert. So bleibt der Zustand immer gültig.</p><p><code>field</code> meint das Feld, das der Compiler <b>selbst</b> anlegt. Das gibt es ab C# 14 (.NET 10).</p>', 'Start: das Schlüsselwort <b>field</b>'),
-  v5: variante(2, 'ohne field – mit explizitem backing field', V5, ['_position', 'get', 'set', 'value', 'hans.'], '✅ alle', '✅ alle – aber nur gültige Werte',
+  v5: variante(4, 'ohne field – mit explizitem backing field', V5, ['_position', 'get', 'set', 'value', 'hans.'], '✅ alle', '✅ alle – aber nur gültige Werte',
     '<p>Dasselbe wie Variante 1 – nur legen wir das Feld jetzt <b>selbst</b> an: <code>private (int x, int y) _position;</code></p><p>Dieses Feld heißt <b>backing field</b>: Es „steht hinter“ der Eigenschaft und speichert den Wert. <code>get</code> und <code>set</code> verwenden <code>_position</code> statt <code>field</code>.</p><p>So sieht man es in fast jedem C#-Code, der älter als C# 14 ist.</p>', 'das <b>backing field</b> wird sichtbar'),
   v4: variante(6, 'ausprogrammiert, nur get, KEIN set', V4, ['_position', 'get', 'return _position', 'Move', 'hans.'], '✅ alle', '❌ von außen nicht',
     '<p>Zum Schluss wieder <b>ausprogrammiert</b>: nur ein <code>get</code>, <b>kein</b> <code>set</code>. Von außen kann man die Position nur <b>lesen</b>.</p><p>Die Klasse selbst will sie aber in <code>Move()</code> ändern. Mit <code>field</code> geht das nicht – <code>field</code> gibt es <b>nur innerhalb</b> von <code>get</code> und <code>set</code>. Darum braucht es hier ein eigenes <b>backing field</b> <code>_position</code>.</p>'),
-  v1: variante(3, 'auto-implemented, public get und set', V1, ['{ get; set; }', 'hans.'], '✅ alle', '✅ alle – auch ungültige Werte',
+  v1: variante(2, 'auto-implemented, public get und set', V1, ['{ get; set; }', 'hans.'], '✅ alle', '✅ alle – auch ungültige Werte',
     '<p>Ab jetzt schreiben wir <code>get</code> und <code>set</code> <b>nicht</b> mehr aus – das Feld legt der Compiler selbst an. Das heißt <b>auto-implemented</b>.</p><p><code>{ get; set; }</code>: <b>alle</b> dürfen lesen und ändern. Es gibt <b>keine</b> Prüfung mehr – das schützt fast nichts, kaum besser als ein <code>public</code> Feld.</p>'),
-  v2: variante(4, 'auto-implemented, public get, private set bzw. init', V2, ['private set', 'Position = (Position', 'hans.'], '✅ alle', '🔒 nur die Klasse',
-    '<p><code>{ get; private set; }</code>: <b>alle</b> dürfen lesen, ändern darf <b>nur die Klasse selbst</b> – z. B. in <code>Move()</code>. Das ist die <b>häufigste</b> Art. So ist die Position in Hamster v2 und v3 gebaut.</p><p>Weiter ▶ zeigt <code>init</code> statt <code>private set</code>: Dann darf man den Wert <b>nur beim Erstellen</b> des Objekts setzen – im Konstruktor. Danach kann ihn <b>niemand</b> mehr ändern, auch die Klasse selbst nicht.</p>', '⭐ häufigste Art!',
+  v2: variante(3, 'auto-implemented, public get, private set', V2, ['private set', 'Position = (Position', 'hans.'], '✅ alle', '🔒 nur die Klasse',
+    '<p><code>{ get; private set; }</code>: <b>alle</b> dürfen lesen, ändern darf <b>nur die Klasse selbst</b> – z. B. in <code>Move()</code>. Das ist die <b>häufigste</b> Art. So ist die Position in Hamster v2 gebaut.</p>', '⭐ häufigste Art!'),
+  spaeter: { title: 'Für die Hausübung reichen Variante 1 bis 3', code: [], hl: [],
+    text: '<p>Mit den Varianten 1 bis 3 löst du die Hausübung <b>Hamster v2</b>.</p><p>Die folgenden Varianten 4 bis 6 sind <b>nicht</b> für die Hausübung relevant. Du wirst sie aber in fremdem C#-Code sehen. Genauer behandeln wir sie später.</p>',
+    render(st) {
+      const c = el('div', 'col'); c.style.gap = '14px';
+      [['1', 'get { … field … }  set { … value … }', 'ok'], ['2', '{ get; set; }', 'ok'], ['3', '{ get; private set; }', 'ok']]
+        .forEach(([n, t, k], i) => { const p = el('div', `pill ${k} pop mono`, `✅ Variante ${n}: ${t}`); p.style.fontSize = '18px'; p.style.animationDelay = (i * .25) + 's'; c.appendChild(p); });
+      const l = el('div', 'label fade', '📝 Für die Hausübung: nur diese drei.'); l.style.fontSize = '18px'; l.style.color = 'var(--ok)'; l.style.animationDelay = '.9s'; c.appendChild(l);
+      const w = el('div', 'pill x pop', '⏭️ Variante 4 bis 6: nicht für die Hausübung – kommt später'); w.style.fontSize = '18px'; w.style.animationDelay = '1.2s'; c.appendChild(w);
+      st.appendChild(c);
+    } },
+  v3: variante(5, 'auto-implemented, public get, KEIN set bzw. init', V3, ['{ get; }', 'Position = position', 'hans.'], '✅ alle', '❌ niemand – nur im Konstruktor',
+    '<p><code>{ get; }</code> ohne <code>set</code>: Den Wert setzt man <b>nur im Konstruktor</b> (oder gleich bei der Deklaration). Danach kann ihn <b>niemand</b> mehr ändern – auch die Klasse nicht.</p><p>Weiter ▶ zeigt <code>{ get; init; }</code>: Dann darf man den Wert <b>nur beim Erstellen</b> des Objekts setzen. Danach kann ihn ebenfalls <b>niemand</b> mehr ändern, auch <code>Move()</code> nicht.</p>', null,
     { code: V2init, teile: ['init', 'Position = position', 'Position = (Position', 'hans.'], wort: 'init', aendern: '🔒 nur beim Erstellen', hinweis: '<b>init</b>: setzen nur beim Erstellen – auch <code>Move()</code> darf die Position danach nicht mehr ändern.' }),
-  v3: variante(5, 'auto-implemented, public get, KEIN set', V3, ['{ get; }', 'Position = position', 'hans.'], '✅ alle', '❌ niemand – nur im Konstruktor',
-    '<p><code>{ get; }</code> ohne <code>set</code>: Den Wert setzt man <b>nur im Konstruktor</b> (oder gleich bei der Deklaration). Danach kann ihn <b>niemand</b> mehr ändern – auch die Klasse nicht.</p>'),
   ueberblick: { title: 'Alle sechs Varianten auf einen Blick', code: [], hl: [],
-    text: '<p>Merke: Vor <code>get</code> oder <code>set</code> kann ein eigener Zugriffsmodifizierer stehen. Fehlt <code>set</code>, kann von außen niemand ändern.</p>',
+    text: '<p>Für die Hausübung brauchst du die Varianten 1 bis 3. Die Varianten 4 bis 6 behandeln wir später.</p><p>Merke: Vor <code>get</code> oder <code>set</code> kann ein eigener Zugriffsmodifizierer stehen. Fehlt <code>set</code>, kann von außen niemand ändern.</p>',
     render(st) {
       const t = el('table', 'tbl'); t.style.fontSize = '16px'; t.style.borderCollapse = 'collapse';
       const z = [
         ['1', 'mit field', 'get { … field … }  set { … }', '✅', '✅ geprüft'],
-        ['2', 'mit backing field', 'get { … _position … }  set { … }', '✅', '✅ geprüft'],
-        ['3', 'auto-implemented', '{ get; set; }', '✅', '✅ alle'],
-        ['4', 'auto-implemented ⭐', '{ get; private set; }  /  { get; init; }', '✅', '🔒 nur die Klasse / nur beim Erstellen'],
-        ['5', 'auto-implemented', '{ get; }', '✅', '❌ nur im Konstruktor'],
+        ['2', 'auto-implemented', '{ get; set; }', '✅', '✅ alle'],
+        ['3', 'auto-implemented ⭐', '{ get; private set; }', '✅', '🔒 nur die Klasse'],
+        ['4', 'mit backing field', 'get { … _position … }  set { … }', '✅', '✅ geprüft'],
+        ['5', 'auto-implemented', '{ get; }  /  { get; init; }', '✅', '❌ nur im Konstruktor / nur beim Erstellen'],
         ['6', 'ausprogrammiert, kein set', 'get { return _position; }', '✅', '❌ von außen']];
-      t.innerHTML = '<tr><th>#</th><th>Art</th><th>Schreibweise</th><th>lesen</th><th>ändern</th></tr>' + z.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td class="mono" style="color:var(--accent)">${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td></tr>`).join('');
+      t.innerHTML = '<tr><th>#</th><th>Art</th><th>Schreibweise</th><th>lesen</th><th>ändern</th></tr>' + z.map(r => `<tr style="${r[0] > '3' ? 'opacity:.55' : ''}"><td>${r[0]}</td><td>${r[1]}</td><td class="mono" style="color:var(--accent)">${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td></tr>`).join('');
       t.querySelectorAll('th, td').forEach(c => { c.style.border = '1px solid var(--line)'; c.style.padding = '7px 12px'; });
       st.appendChild(t);
+      const l = el('div', 'label', '📝 Hausübung: Variante 1 bis 3. Variante 4 bis 6 (grau) kommen später.'); l.style.marginTop = '14px'; l.style.fontSize = '17px'; l.style.color = 'var(--ok)'; st.appendChild(l);
     } },
 
   uml: { title: 'Im Klassendiagramm: + und -', code: codeAuto, hl: [7, 8], dateiMain: 'Program.cs', dateiKl: 'Hamster.cs',
@@ -1194,7 +1205,7 @@ const NEU = {
        '<code>private</code> = nur innerhalb der Klasse, <code>public</code> = alle. Ohne Angabe ist ein Mitglied <code>private</code>.',
        'Private Felder schreiben wir mit <code>_</code>: <code>_position</code>. Eigenschaften und Methoden beginnen mit einem Großbuchstaben: <code>Position</code>, <code>Move()</code>.',
        'Eine <b>Eigenschaft</b> sieht von außen aus wie ein Feld. <code>get</code> läuft beim Lesen, <code>set</code> beim Zuweisen – der neue Wert heißt <code>value</code>. Im <code>set</code> kann eine Guard-Clause prüfen.',
-       'Eine Eigenschaft ist <b>Zustand und Verhalten gleichzeitig</b>: von außen wie ein Feld, drinnen Methoden. Varianten: mit <code>field</code>, mit eigenem <b>backing field</b>, readonly ohne <code>set</code>, und auto-implemented <code>{ get; set; }</code>, <code>{ get; private set; }</code> (häufigste), <code>{ get; }</code>.',
+       'Eine Eigenschaft ist <b>Zustand und Verhalten gleichzeitig</b>: von außen wie ein Feld, drinnen Methoden. Für die Hausübung: mit <code>field</code> und Guard im <code>set</code>, <code>{ get; set; }</code> und <code>{ get; private set; }</code> (häufigste). Später: eigenes <b>backing field</b>, <code>{ get; }</code> bzw. <code>init</code>, nur <code>get</code>.',
        'Im Klassendiagramm: <b>+</b> = public, <b>-</b> = private.']
         .forEach((t, i) => { const p = el('div', 'story pop', `${i + 1}. ${t}`); p.style.animationDelay = (i * .3) + 's'; c.appendChild(p); });
       st.appendChild(c);
@@ -1204,7 +1215,7 @@ const NEU = {
 const PLAN = [
   ["Intro", [NEU.ziele]],
   ["Data Hiding", [NEU.problem, NEU.private, NEU.getset]],
-  ["Eigenschaften", [NEU.umwandeln, NEU.v6, NEU.v5, NEU.v1, NEU.v2, NEU.v3, NEU.v4, NEU.ueberblick]],
+  ["Eigenschaften", [NEU.umwandeln, NEU.v6, NEU.v1, NEU.v2, NEU.spaeter, NEU.v5, NEU.v3, NEU.v4, NEU.ueberblick]],
   ["Klassendiagramm", [NEU.uml]],
   ["Zusammenfassung", [NEU.oopMap, NEU.merken]]
 ];

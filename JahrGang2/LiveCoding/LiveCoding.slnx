@@ -14,6 +14,7 @@
     <Project Path="L03DistanzZeichnen/L03DistanzZeichnen.csproj" />
   </Folder>
   <Folder Name="/L04/">
+    <Project Path="L04Eigenschaften/L04Eigenschaften.csproj" Id="cb6a598b-69e6-43b2-b066-0a8cd9001cc2" />
     <Project Path="L04HamsterObjekteUndKlassen/L04HamsterObjekteUndKlassen.csproj" Id="e400c531-60d2-4762-a3c5-2e08076b0dd3" />
     <Project Path="L04hatBeziehungen/L04hatBeziehungen.csproj" Id="0ab3a31d-d53e-4260-b5ae-0b4a9b1579fd" />
   </Folder>

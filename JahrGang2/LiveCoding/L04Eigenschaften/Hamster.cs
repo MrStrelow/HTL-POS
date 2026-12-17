@@ -21,6 +21,7 @@ class Hamster
 
     public void Move()
     {
+        Representation = "hello";
         // position verändern von hamster
          // grenzen des plane (spielfeldes) einhalten
         if (_position.y > 0)

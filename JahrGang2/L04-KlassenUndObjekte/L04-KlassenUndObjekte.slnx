@@ -6,9 +6,5 @@
   <Folder Name="/Aufgaben/">
     <Project Path="Aufgabe01-Hamster-v1/Aufgabe01-Hamster-v1.csproj" />
     <Project Path="Aufgabe02-Hamster-v2/Aufgabe02-Hamster-v2.csproj" />
-    <Project Path="Aufgabe03-Lagerroboter/Aufgabe03-Lagerroboter.csproj" />
-    <Project Path="Aufgabe06-Hamster-v3/Aufgabe06-Hamster-v3.csproj" />
-    <Project Path="Aufgabe07-Hamster-v4/Aufgabe07-Hamster-v4.csproj" />
-    <Project Path="Aufgabe99-Drohnenlieferung/Aufgabe99-Drohnenlieferung.csproj" />
   </Folder>
 </Solution>
