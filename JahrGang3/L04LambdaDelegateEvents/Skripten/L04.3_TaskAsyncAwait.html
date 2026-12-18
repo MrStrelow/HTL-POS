@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<script>
+/* LANGSAMES-SCROLLEN: Springt die Animation zu einer anderen Code-Stelle, wird langsam
+   dorthin gescrollt (sanft an- und abbremsen), damit man mit den Augen folgen kann. */
+(function () {
+  function langsam(box, ziel, ms) {
+    const start = box.scrollTop, max = box.scrollHeight - box.clientHeight;
+    ziel = Math.max(0, Math.min(max, ziel));
+    const weg = ziel - start;
+    if (Math.abs(weg) < 2) { return; }
+    const dauer = Math.min(1400, ms + Math.abs(weg) * 0.6);
+    const t0 = performance.now(), id = (box._scrollId || 0) + 1;
+    box._scrollId = id;
+    const schritt = (t) => {
+      if (box._scrollId !== id) { return; }
+      const x = Math.min(1, (t - t0) / dauer);
+      const e = x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
+      box.scrollTop = start + weg * e;
+      if (x < 1) { requestAnimationFrame(schritt); }
+    };
+    requestAnimationFrame(schritt);
+  }
+  function scrollBox(e) {
+    let p = e.parentElement;
+    while (p && p !== document.body && p !== document.documentElement) {
+      const oy = getComputedStyle(p).overflowY;
+      if ((oy === 'auto' || oy === 'scroll') && p.scrollHeight > p.clientHeight) { return p; }
+      p = p.parentElement;
+    }
+    return document.scrollingElement || document.documentElement;
+  }
+  window.slowScroll = langsam;
+  Element.prototype.scrollIntoView = function (opt) {
+    const block = (opt && typeof opt === 'object' && opt.block) || (opt === false ? 'end' : 'start');
+    const box = scrollBox(this);
+    const r = this.getBoundingClientRect();
+    const seite = box === document.scrollingElement || box === document.documentElement;
+    const b = seite ? { top: 0, bottom: window.innerHeight, height: window.innerHeight } : box.getBoundingClientRect();
+    let d;
+    if (block === 'center') { d = r.top + r.height / 2 - (b.top + b.height / 2); }
+    else if (block === 'nearest') {
+      if (r.top < b.top) { d = r.top - b.top - 8; }
+      else if (r.bottom > b.bottom) { d = r.bottom - b.bottom + 8; }
+      else { return; }
+    }
+    else if (block === 'end') { d = r.bottom - b.bottom; }
+    else { d = r.top - b.top; }
+    langsam(box, box.scrollTop + d, 700);
+  };
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Task, async und await</title>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Keine Ligaturen: == und != sollen als zwei Zeichen erkennbar sein, nicht zusammengestaucht */
+  * { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+
+  :root {
+    --bg: #020617; --panel: #0f172a; --panel2: #1e293b; --line: #334155;
+    --text: #f8fafc; --muted: #94a3b8; --accent: #38bdf8; --x: #f59e0b; --y: #a855f7;
+    --ok: #10b981; --bad: #ef4444; --kw: #c084fc; --str: #fbbf24; --num: #34d399; --com: #64748b;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); display: flex; flex-direction: column; overflow: hidden; }
+  .mono { font-family: 'Fira Code', monospace; }
+  header { background: var(--panel); border-bottom: 1px solid var(--line); padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+  header h1 { margin: 0; font-size: 19px; color: var(--accent); }
+  header p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+  #tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+  #tabs button { background: var(--panel2); color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 700; cursor: pointer; }
+  #tabs button.active { background: #0284c7; color: #fff; border-color: var(--accent); }
+  main { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 12px 16px; overflow: hidden; min-height: 0; }
+  #titlebar { display: flex; align-items: baseline; gap: 12px; }
+  #title { font-size: 22px; font-weight: 700; margin: 0; }
+  #counter { color: var(--muted); font-size: 13px; }
+  #content { flex: 1; min-height: 0; display: flex; gap: 12px; }
+  .pane { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; min-height: 0; }
+  .panehead { background: #020617; border-bottom: 1px solid var(--line); padding: 6px 14px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  #left { width: 40%; }
+  #right { width: 60%; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+  #codebox { flex: 1; overflow: auto; padding: 10px 0; font-size: 14px; line-height: 1.65; }
+  #stage { flex: 1.9; min-height: 0; background: radial-gradient(circle at center, #0b1430 0%, #020617 75%); display: flex; position: relative; overflow: auto; padding: 16px; }
+  #stage > * { margin: auto; }
+  #text { flex: 1; min-height: 0; overflow: auto; padding: 10px 16px; font-size: 15px; line-height: 1.55; }
+  #text p { margin: 6px 0; }
+  #text code { font-family: 'Fira Code', monospace; background: var(--panel2); padding: 1px 5px; border-radius: 4px; font-size: 13px; }
+  .cl { padding: 0 14px; border-left: 4px solid transparent; white-space: pre; }
+  mark.m-neu { background: rgba(250,204,21,.35); color: inherit; border-radius: 3px; outline: 1px solid #facc15; }
+  mark.m-weg { background: rgba(248,113,113,.25); color: inherit; text-decoration: line-through 2px #f87171; border-radius: 3px; }
+  .splitgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 0; font-size: 12px; }
+  .splitcol { overflow-x: auto; min-width: 0; }
+  .splitgrid .splitcol + .splitcol { border-left: 1px dashed rgba(148,163,184,.4); }
+  .splitrest { font-size: 12px; border-top: 1px dashed rgba(148,163,184,.4); margin-top: 6px; padding-top: 6px; }
+  .cl.hl { background: rgba(56,189,248,.18); border-left-color: var(--accent); }
+  .tk-kw { color: var(--kw); } .tk-str { color: var(--str); } .tk-num { color: var(--num); } .tk-com { color: var(--com); font-style: italic; } .tk-ty { color: #38bdf8; } .tk-tp { color: var(--x); font-weight: 600; }
+  nav { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; }
+  nav button { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 7px 18px; font-size: 15px; cursor: pointer; }
+  nav button:hover { border-color: var(--accent); }
+  nav button:disabled { opacity: .35; cursor: default; }
+  nav button#autoBtn:not(:disabled) { border-color: var(--ok); color: var(--ok); }
+  nav button.on { border-color: var(--accent); color: var(--accent); background: rgba(56,189,248,.15); }
+  nav span { color: var(--muted); font-size: 12px; }
+  .split-v { flex: none; width: 8px; margin: 0 -6px; cursor: col-resize; border-radius: 4px; position: relative; z-index: 2; }
+  .split-h { flex: none; height: 8px; margin: -6px 0; cursor: row-resize; border-radius: 4px; position: relative; z-index: 2; }
+  .split-v:hover, .split-h:hover, .split-v.drag, .split-h.drag { background: var(--accent); }
+  body.dragging { user-select: none; }
+
+  /* ---- Bausteine ---- */
+  .col { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  .row { display: flex; align-items: center; justify-content: center; gap: 18px; flex-wrap: wrap; }
+  .row.top { align-items: flex-start; }
+  .lbl { color: var(--muted); font-size: 13px; }
+  .scene { position: relative; }
+  .ov { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 5; }
+  .vb { display: flex; flex-direction: column; align-items: center; gap: 2px; background: var(--panel); border: 2px solid var(--y); border-radius: 8px; padding: 6px 12px; min-width: 84px; }
+  .vb .vn { color: var(--y); font-size: 13px; } .vb .vv { font-size: 20px; border-radius: 4px; padding: 0 4px; }
+  .vb.ref { border-style: dashed; }
+  .flash { animation: flash 1s ease; } @keyframes flash { 0% { background: rgba(245,158,11,.8); } 100% { background: transparent; } }
+  .obj { background: var(--panel2); border: 2px solid var(--ok); border-radius: 10px; min-width: 200px; overflow: hidden; }
+  .objhead { background: rgba(16,185,129,.18); padding: 6px 12px; font-weight: 600; text-align: center; }
+  .frow { display: flex; gap: 8px; padding: 3px 12px; font-size: 14px; }
+  .frow .fn { color: var(--x); min-width: 70px; } .frow .eq { color: var(--muted); }
+  .fv { border-radius: 4px; padding: 0 4px; }
+  .msec { border-top: 1px solid var(--line); padding: 3px 0; }
+  .mrow { padding: 2px 10px; font-size: 13px; color: var(--ok); border-radius: 4px; }
+  .mrow.mblink { animation: mblink .9s ease; } @keyframes mblink { 0%, 60% { background: rgba(16,185,129,.55); color: #fff; } 100% { background: transparent; } }
+  .tpc { font-family: 'Fira Code', monospace; background: rgba(245,158,11,.12); border: 2px solid var(--x); color: var(--x); border-radius: 8px; padding: 4px 12px; font-size: 16px; font-weight: 600; }
+  .tpc.b { border-color: var(--y); color: var(--y); background: rgba(168,85,247,.12); }
+  .badge { padding: 6px 14px; border-radius: 999px; font-weight: 700; font-size: 14px; }
+  .badge.rt { background: rgba(239,68,68,.15); color: #fca5a5; border: 1px solid var(--bad); }
+  .badge.ct { background: rgba(16,185,129,.15); color: #6ee7b7; border: 1px solid var(--ok); }
+  .errbox { border: 2px solid var(--bad); background: rgba(239,68,68,.12); color: #fca5a5; border-radius: 8px; padding: 8px 12px; font-family: 'Fira Code', monospace; font-size: 14px; max-width: 520px; }
+  .okbox { border: 2px solid var(--ok); background: rgba(16,185,129,.12); color: #a7f3d0; border-radius: 8px; padding: 8px 12px; font-family: 'Fira Code', monospace; font-size: 14px; max-width: 520px; }
+  .card { background: var(--panel2); border: 2px solid var(--accent); border-radius: 10px; padding: 8px 14px; font-family: 'Fira Code', monospace; font-size: 14px; }
+  .card.gen { border-color: var(--x); }
+  .card.ghost { border-style: dashed; opacity: .55; }
+  .arr { display: flex; gap: 4px; }
+  .cell { min-width: 54px; height: 50px; padding: 0 6px; border: 2px solid var(--line); border-radius: 8px; background: var(--panel); display: flex; align-items: center; justify-content: center; font-size: 22px; font-family: 'Fira Code', monospace; transition: all .4s; }
+  .cell.hot { border-color: var(--ok); background: rgba(16,185,129,.25); }
+  .cell.dim { opacity: .35; }
+  .cell.bad { border-color: var(--bad); background: rgba(239,68,68,.25); }
+  .cell.a { border-color: var(--x); } .cell.b { border-color: var(--y); }
+  .idx { font-family: 'Fira Code', monospace; font-size: 11px; color: var(--muted); text-align: center; }
+  .console { background: #000; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; min-height: 54px; min-width: 200px; font-size: 14px; color: #d1fae5; font-family: 'Fira Code', monospace; }
+  .frame { border: 2px dashed var(--accent); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .frame .fh { font-family: 'Fira Code', monospace; font-size: 13px; color: var(--accent); }
+  .chip { font-family: 'Fira Code', monospace; font-size: 15px; padding: 4px 10px; border-radius: 6px; background: var(--panel2); border: 1px solid var(--line); transition: all .5s; }
+  .chip.no { opacity: .35; text-decoration: line-through; border-color: var(--bad); color: #fca5a5; }
+  .chip.yes { border-color: var(--ok); color: #6ee7b7; }
+  .hier { display: grid; grid-template-columns: auto 80px auto; align-items: center; gap: 10px 6px; }
+  .hier .ar { text-align: center; font-size: 26px; font-weight: 700; }
+  .ar.ok { color: var(--ok); } .ar.bad { color: var(--bad); } .ar.k { color: var(--accent); }
+  table.t { border-collapse: collapse; font-size: 14px; max-width: 100%; }
+  table.t th, table.t td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+  table.t th { color: var(--muted); font-weight: 600; font-size: 12px; background: #020617; }
+  table.t td code { font-family: 'Fira Code', monospace; font-size: 13px; color: var(--accent); }
+  .pop { animation: pop .45s cubic-bezier(.2,.8,.3,1.3) both; }
+  @keyframes pop { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: scale(1); } }
+  .shake { animation: shake .5s ease; } @keyframes shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+  .hidden { visibility: hidden; }
+  .tree { font-family: 'Fira Code', monospace; font-size: 13px; line-height: 1.75; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; }
+  .tree .tl { white-space: pre; border-radius: 4px; padding: 0 6px; transition: all .4s; }
+  .tree .tl.i { color: var(--accent); } .tree .tl.c { color: #6ee7b7; } .tree .tl.h { color: var(--muted); font-size: 11px; letter-spacing: .08em; }
+  .tree .tl.hot { background: rgba(245,158,11,.3); color: #fff; }
+  /* ---- L03: Listen und Dictionaries ---- */
+  .grid { display: grid; gap: 4px; }
+  .cell.small { min-width: 42px; width: 42px; height: 42px; font-size: 20px; }
+  .cell.null { min-width: 54px; font-size: 13px; color: var(--com); }
+  .cell.colhot { border-color: var(--x); background: rgba(245,158,11,.2); }
+  .bucket { border: 2px dashed var(--line); border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 6px; align-items: center; transition: border-color .4s; }
+  .bucket .bh { font-weight: 700; font-size: 14px; color: var(--accent); }
+  .pill { font-family: 'Fira Code', monospace; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; font-size: 15px; }
+  .pill b { color: var(--x); }
+  .story { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; font-size: 16px; line-height: 1.5; max-width: 640px; min-height: 52px; }
+  .tree { font-size: 14px; }
+  .cls { background: var(--panel2); border: 2px solid var(--accent); border-radius: 10px; min-width: 220px; overflow: hidden; }
+  .clshead { background: rgba(56,189,248,.2); padding: 8px 12px; font-weight: 700; text-align: center; font-size: 16px; font-family: 'Fira Code', monospace; }
+  .clssec { border-top: 1px solid var(--line); padding: 6px 12px; font-size: 14px; line-height: 1.6; font-family: 'Fira Code', monospace; }
+  .pill.hat { border-color: var(--x); color: var(--x); text-align: center; }
+  .pill.konstr { border-color: var(--accent); color: var(--accent); text-align: center; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>⏳ Task, async und await – Versprechen in C#</h1>
+    <p>Weiter: Pfeiltasten ← → oder Leertaste · blockierendes Warten → Task → nacheinander/gleichzeitig → Callback oder await</p>
+  </div>
+  <div id="tabs"></div>
+</header>
+<main>
+  <div id="titlebar"><h2 id="title"></h2><span id="counter"></span></div>
+  <div id="content">
+    <section id="left" class="pane"><div class="panehead">📄 Code</div><div id="codebox" class="mono"></div></section>
+    <div class="split-v" id="sv" title="ziehen: Breite von Code / Animation"></div>
+    <div id="right">
+      <section class="pane" style="flex:1.9"><div class="panehead">🎬 Animation</div><div id="stage"></div></section>
+      <div class="split-h" id="sh" title="ziehen: Höhe von Animation / Erklärung"></div>
+      <section class="pane" style="flex:1"><div class="panehead">💡 Erklärung</div><div id="text"></div></section>
+    </div>
+  </div>
+  <nav>
+    <button onclick="go(-1)">◀ zurück</button>
+    <button onclick="replay()">↻ nochmal</button>
+    <button onclick="go(1)">weiter ▶</button>
+    <button id="autoBtn" onclick="runAuto()" disabled>⏩ automatisch</button>
+    <button id="presBtn" onclick="togglePresenter()" title="Taste P">🎤 Presenter</button>
+    <button class="vbtn" id="vb0" onclick="setView(0)" title="Taste 1">📄🎬 Code + Animation</button>
+    <button class="vbtn" id="vb1" onclick="setView(1)" title="Taste 2">🎬 nur Animation</button>
+    <button class="vbtn" id="vb2" onclick="setView(2)" title="Taste 3">📄 nur Code</button>
+    <span>R = nochmal · P = Presenter · 1/2/3 = Ansicht</span>
+  </nav>
+</main>
+
+<script>
+// ===================== kleine Helfer =====================
+const $ = (id) => document.getElementById(id);
+const SVGNS = 'http://www.w3.org/2000/svg';
+let timers = [];
+function clearTimers() { timers.forEach(t => { clearTimeout(t); clearInterval(t); }); timers = []; }
+function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; }
+const C = s => s.replace(/^\n/, '').replace(/\n$/, '').split('\n');
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+function highlight(line) {
+  const re = /(\/\/.*$)|("(?:[^"\\]|\\.)*"|'.')|(\b(?:new|foreach|for|in|out|ref|while|if|else|return|int|string|double|bool|char|void|object|class|interface|abstract|override|public|private|where|struct|var|null|true|false|delegate|event|static|async|await|get|set|init|field|value)\b)|(\b(?:T|TA|TB|TName|TPunkte)\b)|(\b(?:Console|Form|Kreis|Quadrat|Stapel|ObjektStapel|Rangliste|Tier|Hund|Katze|List|IEnumerable|IEnumerator|IComparer|IComparable|NachAlter|IQuelle|IAblage|IFalsch|HundeZucht|TierHeim|Hamster|IHatName|Roboter|IList|ICollection|Array|Dictionary|IDictionary|IReadOnlyDictionary|IReadOnlyCollection|KeyValuePair|LinkedList|Queue|Stack|HashSet|ISet|SortedSet|SortedDictionary|Seedling|Wiese|Feld|Pos|Math|FeldK|FeldE|FeldR|FeldM|MacAdresse|Geraet|HashCode|ISensor|Thermometer|Rauchmelder|FakeSensor|Alarmanlage|Logdatei|StreamWriter|IDisposable|IComparer|IComparable|NachName|Fahrzeug|EAuto|IAufladbar|IVernetzt|ServiceCollection|InvalidOperationException|Func|Action|Comparison|Vergleich|Task|EventHandler|Kaffeemaschine|Sensor|Thread|Stopwatch)\b)|(\b\d+(?:\.\d+)?\b)/g;
+  let out = '', last = 0, m;
+  while ((m = re.exec(line)) !== null) {
+    out += esc(line.slice(last, m.index));
+    const cls = m[1] ? 'tk-com' : m[2] ? 'tk-str' : m[3] ? 'tk-kw' : m[4] ? 'tk-tp' : m[5] ? 'tk-ty' : 'tk-num';
+    out += `<span class="${cls}">${esc(m[0])}</span>`;
+    last = re.lastIndex;
+  }
+  return out + esc(line.slice(last));
+}
+function renderCode(lines, hl) {
+  const box = $('codebox'); box.innerHTML = '';
+  (lines || []).forEach((l, i) => {
+    const d = el('div', 'cl' + ((hl || []).includes(i) ? ' hl' : ''), highlight(l) || ' ');
+    d.id = 'code-' + i; box.appendChild(d);
+  });
+}
+// Code in zwei Spalten (links/rechts) + Rest darunter
+function splitCode(lines, [rechts, unten]) {
+  const box = $('codebox'), r = at(lines, rechts), u = at(lines, unten);
+  const kids = [...box.children];
+  const sp = (a, b) => { const d = el('div', 'splitcol'); kids.slice(a, b).forEach(k => d.appendChild(k)); return d; };
+  const grid = el('div', 'splitgrid'); grid.appendChild(sp(0, r)); grid.appendChild(sp(r, u < 0 ? kids.length : u));
+  box.innerHTML = ''; box.appendChild(grid);
+  if (u >= 0) { const rest = sp(u, kids.length); rest.classList.add('splitrest'); box.appendChild(rest); }
+}
+function setHl(hl) {
+  document.querySelectorAll('.cl').forEach((d, i) => d.classList.toggle('hl', hl.includes(i)));
+  const f = $('code-' + hl[0]); if (f) f.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+function vbox(id, name, val, cls) {
+  const v = el('div', 'vb mono ' + (cls || '')); v.id = id;
+  v.innerHTML = `<span class="vn">${name}</span><span class="vv" id="${id}-v">${val}</span>`;
+  return v;
+}
+function setV(id, val) { const e = $(id + '-v') || $(id); if (!e) return; e.innerHTML = val; e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); }
+function objCard(id, head, fields, methods) {
+  const c = el('div', 'obj'); c.id = id;
+  c.appendChild(el('div', 'objhead mono', head));
+  fields.forEach(([f, v]) => c.appendChild(el('div', 'frow mono', `<span class="fn">${f}</span><span class="eq">=</span><span class="fv" id="${id}-${f}">${v}</span>`)));
+  if (methods) {
+    const sec = el('div', 'msec');
+    methods.forEach(m => { const r = el('div', 'mrow mono', '+ ' + m); r.id = id + '-m-' + m.split('(')[0]; sec.appendChild(r); });
+    c.appendChild(sec);
+  }
+  return c;
+}
+function setF(id, f, v) { setV(id + '-' + f, v); }
+function blinkM(id, m) { const e = $(id + '-m-' + m); if (!e) return; e.classList.remove('mblink'); void e.offsetWidth; e.classList.add('mblink'); }
+function cells(id, vals, labels) {
+  const w = el('div', 'col'); w.style.gap = '2px';
+  const a = el('div', 'arr');
+  vals.forEach((v, i) => { const c = el('div', 'cell', v); c.id = id + '-' + i; a.appendChild(c); });
+  w.appendChild(a);
+  if (labels !== false) { const ix = el('div', 'arr'); vals.forEach((_, i) => { const d = el('div', 'idx', '[' + i + ']'); d.style.minWidth = '54px'; ix.appendChild(d); }); w.appendChild(ix); }
+  return w;
+}
+function setCell(id, v, cls) { const c = $(id); if (!c) return; c.innerHTML = v; c.className = 'cell pop' + (cls ? ' ' + cls : ''); }
+function konsole(id) { const k = el('div', 'console'); k.id = id; return k; }
+function print(id, t) { const k = $(id); if (k) k.innerHTML += esc(t) + '<br>'; }
+function show_(id) { const e = $(id); if (e) { e.classList.remove('hidden'); e.classList.add('pop'); } }
+function shake(id) { const e = $(id); if (!e) return; e.classList.remove('shake'); void e.offsetWidth; e.classList.add('shake'); }
+function lab(t) { return el('div', 'lbl', t); }
+function wrap(cls, kids) { const d = el('div', cls); kids.forEach(k => d.appendChild(k)); return d; }
+function hid(e) { e.classList.add('hidden'); return e; }
+function hide_(id) { const e = $(id); if (e) e.classList.add('hidden'); }
+function grid(n, kids, gap) { const g = wrap('', kids); g.style.cssText = `display:grid;grid-template-columns:repeat(${n},auto);gap:${gap || '22px 60px'};align-items:center;justify-items:center`; return g; }
+function arrBox(id, label, v) { const w = wrap('col', [lab(label), cells(id, [v], false)]); w.style.gap = '2px'; w.id = id + 'box'; return w; }
+function say(t) { const c = $('info'); if (!c) return; c.classList.remove('hidden'); c.innerHTML = t; c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); }
+function infoBox() { const i = hid(el('div', 'okbox', '')); i.id = 'info'; i.style.fontFamily = 'Inter, sans-serif'; i.style.maxWidth = '640px'; return i; }
+function relink(sc, from, to, opts) { unlink(sc, from); link(sc, from, to, opts); }
+
+// Szene für Tausche ohne ref: Hauptprogramm, Methode, Arrays im Speicher
+function swapScene(st, head, withInt, isRef) {
+  const pa = isRef ? 'ref a' : 'a  (Kopie)', pb = isRef ? 'ref b' : 'b  (Kopie)';
+  const sc = scene();
+  const tp = el('div', 'tpc', 'T = ?'); tp.id = 'tp';
+  const main = el('div', 'frame'); main.appendChild(el('div', 'fh', 'Hauptprogramm'));
+  main.appendChild(withInt
+    ? grid(2, [vbox('x', 'int x', '?'), vbox('s1', 'string[] s1', '?', 'ref'), vbox('y', 'int y', '?'), vbox('s2', 'string[] s2', '?', 'ref')], '14px 30px')
+    : grid(1, [vbox('s1', 'string[] s1', '?', 'ref'), vbox('s2', 'string[] s2', '?', 'ref')], '14px 30px'));
+  const fr = el('div', 'frame'); fr.appendChild(el('div', 'fh', head));
+  fr.appendChild(grid(2, [vbox('a', pa, '–', 'ref'), vbox('tmp', 'T temp', '–'), vbox('b', pb, '–', 'ref'), el('div')], '14px 30px'));
+  const arrs = wrap('col', [hid(arrBox('A', 'Array', '🐶')), hid(arrBox('B', 'Array', '🐱'))]); arrs.style.gap = '20px';
+  const row = wrap('row', [main, arrs, fr]); row.style.gap = '70px'; row.style.flexWrap = 'nowrap';
+  if (isRef) { row.style.margin = '40px 0'; }
+  sc.appendChild(wrap('col', [tp, row, infoBox(), konsole('k')])); st.appendChild(sc);
+  return sc;
+}
+function setT(t) { const e = $('tp'); if (!e) return; e.textContent = 'T = ' + t; e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); }
+
+// Schritte innerhalb einer Folie
+function seq(acts, delay) {
+  let i = 0;
+  return {
+    next() { if (i >= acts.length) return false; acts[i++](); return true; },
+    auto() { const t = () => { if (this.next()) timers.push(setTimeout(t, delay || 1300)); }; t(); }
+  };
+}
+
+// ---------- Szene mit SVG-Pfeilen ----------
+function scene() {
+  const s = el('div', 'scene');
+  const svg = document.createElementNS(SVGNS, 'svg'); svg.setAttribute('class', 'ov');
+  svg.innerHTML = '<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>';
+  s.appendChild(svg); s._svg = svg; s._links = [];
+  return s;
+}
+function link(sc, fromId, toId, opts = {}) { sc._links.push({ fromId, toId, opts }); redraw(sc); setTimeout(() => redraw(sc), 450); }
+function unlink(sc, fromId) { sc._links = sc._links.filter(l => l.fromId !== fromId); redraw(sc); }
+function anchor(r, side, base) {
+  const cx = r.left - base.left + r.width / 2, cy = r.top - base.top + r.height / 2;
+  if (side === 'bottom') return [cx, r.bottom - base.top];
+  if (side === 'top') return [cx, r.top - base.top];
+  if (side === 'left') return [r.left - base.left, cy];
+  if (side === 'right') return [r.right - base.left, cy];
+  return [cx, cy];
+}
+function redraw(sc) {
+  if (!sc || !sc._svg) return;
+  const base = sc.getBoundingClientRect();
+  sc._svg.querySelectorAll('.ln').forEach(e => e.remove());
+  sc._links.forEach(({ fromId, toId, opts }) => {
+    const a = $(fromId), b = $(toId); if (!a || !b) return;
+    const [x1, y1] = anchor(a.getBoundingClientRect(), opts.from || 'right', base);
+    let [x2, y2] = anchor(b.getBoundingClientRect(), opts.to || 'left', base);
+    const cx = (x1 + x2) / 2, cy = opts.down ? Math.max(y1, y2) + opts.curve : Math.min(y1, y2) - (opts.curve || 0);
+    { const [px, py] = opts.curve ? [cx, cy] : [x1, y1]; const d = Math.hypot(x2 - px, y2 - py) || 1; x2 -= (x2 - px) / d * 16; y2 -= (y2 - py) / d * 16; }
+    const g = document.createElementNS(SVGNS, 'g'); g.setAttribute('class', 'ln'); g.style.color = opts.color || 'var(--accent)';
+    let l;
+    if (opts.curve) { l = document.createElementNS(SVGNS, 'path'); l.setAttribute('d', `M${x1},${y1} Q${cx},${cy} ${x2},${y2}`); l.setAttribute('fill', 'none'); }
+    else { l = document.createElementNS(SVGNS, 'line'); l.setAttribute('x1', x1); l.setAttribute('y1', y1); l.setAttribute('x2', x2); l.setAttribute('y2', y2); }
+    l.setAttribute('stroke', 'currentColor'); l.setAttribute('stroke-width', opts.width || '2.5'); l.setAttribute('marker-end', 'url(#ah)');
+    if (opts.dash) l.setAttribute('stroke-dasharray', '6 5');
+    g.appendChild(l);
+    if (opts.label) { const t = document.createElementNS(SVGNS, 'text'); t.setAttribute('x', x1 + (x2 - x1) * (opts.at || 0.3)); t.setAttribute('y', y1 + (y2 - y1) * (opts.at || 0.3) + (y2 < y1 ? -10 : 20)); t.setAttribute('text-anchor', 'middle'); t.setAttribute('stroke', 'var(--bg, #0b1020)'); t.setAttribute('stroke-width', '5'); t.setAttribute('paint-order', 'stroke'); t.setAttribute('font-weight', '600'); t.setAttribute('fill', 'currentColor'); t.setAttribute('font-size', '13'); t.setAttribute('font-family', 'Fira Code, monospace'); t.textContent = opts.label; g.appendChild(t); }
+    sc._svg.appendChild(g);
+  });
+}
+
+// ===================== Helfer für diese Folien =====================
+const at = (code, s) => code.findIndex(l => l.includes(s));
+const H = (code, ...subs) => setHl(subs.map(s => at(code, s)));
+// Code tauschen + einzelne Wörter markieren: marks = [[zeilenTeil, wort, 'neu'|'weg'], ...]
+function setCode(code, marks) {
+  renderCode(code, []);
+  (marks || []).forEach(([teil, wort, art]) => {
+    const d = $('code-' + at(code, teil)); if (!d) return;
+    const k = d.textContent.indexOf(wort); if (k < 0) return;
+    const w = document.createTreeWalker(d, NodeFilter.SHOW_TEXT), teile = [];
+    let n, pos = 0;
+    while ((n = w.nextNode())) {
+      const von = Math.max(k, pos), bis = Math.min(k + wort.length, pos + n.data.length);
+      if (von < bis) teile.push([n, von - pos, bis - pos]);
+      pos += n.data.length;
+    }
+    teile.forEach(([t, x, y]) => { const r = document.createRange(); r.setStart(t, x); r.setEnd(t, y); r.surroundContents(el('mark', 'm-' + art)); });
+  });
+}
+function tree(nodes) {
+  const t = el('div', 'tree');
+  nodes.forEach(([k, txt, d, id]) => { const l = el('div', 'tl ' + k, esc((d ? '   '.repeat(d - 1) + '└─ ' : '') + txt)); l.id = id; t.appendChild(l); });
+  return t;
+}
+const hot = ids => document.querySelectorAll('.tree .tl').forEach(l => l.classList.toggle('hot', ids.includes(l.id)));
+const legend = () => el('div', 'lbl', '<span style="color:var(--accent)">■ Interface</span> &nbsp; <span style="color:#6ee7b7">■ Klasse</span>');
+function counter(id, label) { const c = el('div', 'pill', `${label}: <b id="${id}">0</b>`); return c; }
+function setCount(id, n) { const e = $(id); if (e) { e.textContent = n; e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); } }
+function arrRow(id, vals, cap) {
+  const w = el('div', 'col'); w.style.gap = '2px';
+  const a = el('div', 'arr');
+  for (let i = 0; i < cap; i++) { const c = el('div', 'cell' + (i < vals.length ? '' : ' dim'), i < vals.length ? vals[i] : ''); c.id = id + '-' + i; a.appendChild(c); }
+  const ix = el('div', 'arr'); for (let i = 0; i < cap; i++) { const d = el('div', 'idx', '[' + i + ']'); d.style.minWidth = '54px'; ix.appendChild(d); }
+  w.appendChild(a); w.appendChild(ix); return w;
+}
+function setArr(id, vals, cap, cls = {}) {
+  for (let i = 0; i < cap; i++) { const c = $(id + '-' + i); if (!c) continue; c.textContent = i < vals.length ? vals[i] : ''; c.className = 'cell' + (i < vals.length ? '' : ' dim') + (cls[i] ? ' ' + cls[i] : ''); }
+}
+// Linked List: Knoten mit Pfeilen
+function llView(id, vals, marks = {}) {
+  const r = el('div', 'row'); r.style.gap = '4px'; r.id = id;
+  r.appendChild(el('div', 'pill', 'head'));
+  vals.forEach((v, i) => {
+    r.appendChild(el('div', 'ar k', '→'));
+    const n = el('div', 'cell' + (marks[i] ? ' ' + marks[i] : ''), v); n.style.borderRadius = '14px'; r.appendChild(n);
+  });
+  r.appendChild(el('div', 'ar k', '→')); r.appendChild(el('div', 'cell null', 'null'));
+  return r;
+}
+function setLL(id, vals, marks = {}) { const o = $(id); if (o) o.replaceWith(llView(id, vals, marks)); }
+// Hash-Buckets
+function bucketsView(id, n, entries, marks = {}) {
+  const g = el('div', 'row'); g.id = id; g.style.alignItems = 'flex-start'; g.style.gap = '8px';
+  for (let b = 0; b < n; b++) {
+    const col = el('div', 'col'); col.style.gap = '4px';
+    col.appendChild(el('div', 'idx', 'Bucket ' + b));
+    const box = el('div', 'bucket' + (marks['b' + b] ? ' ' : '')); box.style.minWidth = '120px'; box.style.minHeight = '70px'; box.style.borderColor = marks['b' + b] === 'hot' ? 'var(--ok)' : marks['b' + b] === 'bad' ? 'var(--bad)' : 'var(--line)';
+    entries.filter(e => e.b === b).forEach(e => box.appendChild(el('div', 'chip' + (marks[e.k] ? ' ' + marks[e.k] : ''), esc(e.k + ' → ' + e.v))));
+    col.appendChild(box); g.appendChild(col);
+  }
+  return g;
+}
+function setBuckets(id, n, entries, marks) { const o = $(id); if (o) o.replaceWith(bucketsView(id, n, entries, marks)); }
+// Wiese für den Hamster
+function wieseView(id, w, h, seeds, ham, marks = {}) {
+  const g = el('div', 'grid'); g.id = id; g.style.gridTemplateColumns = `repeat(${w}, auto)`;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let t = '🟫'; if (seeds.some(s => s[0] === x && s[1] === y)) t = '🌱'; if (ham && ham[0] === x && ham[1] === y) t = '🐹';
+    const c = el('div', 'cell small' + (marks[x + ',' + y] ? ' ' + marks[x + ',' + y] : ''), t); c.title = `(${x}, ${y})`; g.appendChild(c);
+  }
+  return g;
+}
+function setWiese(id, w, h, seeds, ham, marks) { const o = $(id); if (o) o.replaceWith(wieseView(id, w, h, seeds, ham, marks)); }
+const chipRow = (id, items) => { const r = el('div', 'row'); r.id = id; r.style.flexWrap = 'wrap'; r.style.justifyContent = 'center'; items.forEach((t, i) => { const c = el('div', 'chip', esc(t)); c.id = id + '-' + i; r.appendChild(c); }); return r; };
+const markChip = (id, i, cls) => { const c = $(id + '-' + i); if (c) { c.classList.remove('yes', 'no'); if (cls) c.classList.add(cls); } };
+
+// ===================== Code der Folien =====================
+const cSync = C(`
+static string KaffeeKochen()
+{
+    Console.WriteLine("Kaffee: start");
+    Thread.Sleep(3000);            // blockiert: das Programm steht 3 s
+    Console.WriteLine("Kaffee: fertig");
+    return "☕";
+}
+
+static string ToastMachen()
+{
+    Console.WriteLine("Toast: start");
+    Thread.Sleep(2000);            // blockiert: 2 s
+    Console.WriteLine("Toast: fertig");
+    return "🍞";
+}
+
+string k = KaffeeKochen();
+string t = ToastMachen();
+Console.WriteLine($"{k}{t}");      // nach 5 s`);
+
+const cTask = C(`
+// Task<T> = ein VERSPRECHEN auf ein Ergebnis vom Typ T
+// (in JavaScript heißt das Promise)
+
+static async Task<string> KaffeeAsync()
+{
+    Console.WriteLine("Kaffee: start");
+    await Task.Delay(3000);        // warten, ohne zu blockieren
+    Console.WriteLine("Kaffee: fertig");
+    return "☕";                    // erfüllt das Versprechen
+}
+
+Task<string> kaffee = KaffeeAsync();   // Versprechen – sofort zurück
+Console.WriteLine("Ich warte nicht, ich mache weiter ...");
+string k = await kaffee;               // erst HIER auf das Ergebnis warten
+Console.WriteLine(k);`);
+
+const cParallel = C(`
+static async Task<string> KaffeeAsync()
+{
+    Console.WriteLine("Kaffee: start");
+    await Task.Delay(3000);
+    Console.WriteLine("Kaffee: fertig");
+    return "☕";
+}
+
+static async Task<string> ToastAsync()
+{
+    Console.WriteLine("Toast: start");
+    await Task.Delay(2000);
+    Console.WriteLine("Toast: fertig");
+    return "🍞";
+}
+
+// A) nacheinander: await sofort
+string k1 = await KaffeeAsync();
+string t1 = await ToastAsync();
+Console.WriteLine($"{k1}{t1} nach 5 s");
+
+// B) gleichzeitig: erst beide starten, dann warten
+Task<string> kt = KaffeeAsync();
+Task<string> tt = ToastAsync();
+Console.WriteLine("Frühstück wird gemacht ...");
+string k2 = await kt;
+string t2 = await tt;
+Console.WriteLine($"{k2}{t2} nach 3 s");`);
+
+const cCallback = C(`
+// Callback-Stil: "wenn fertig, dann ruf diese Lambda"
+KaffeeAsync().ContinueWith(task => Console.WriteLine($"ContinueWith: {task.Result}"));
+
+// await-Stil: liest sich wie normaler Code von oben nach unten
+string k = await KaffeeAsync();
+Console.WriteLine($"await: {k}");
+
+// JavaScript zum Vergleich:
+// kaffee().then(k => console.log(k));   // Callback
+// const k = await kaffee();             // await`);
+
+// ===================== Folien =====================
+const chapters = ['Warten blockiert', 'Task = Versprechen', 'nacheinander vs. gleichzeitig', 'Callback oder await', 'Zusammenfassung'];
+const mk = (id, t, cls) => { const p = el('div', cls || 'pill', t); p.id = id; return p; };
+
+// Zeitleiste: Balken wachsen in Echtzeit (1 s = 1 Teilstrich)
+function zeitleiste(id) {
+  const w = el('div', 'col'); w.style.gap = '6px'; w.style.alignItems = 'flex-start';
+  const skala = el('div', 'row'); skala.style.gap = '0'; skala.style.marginLeft = '90px';
+  for (let s = 0; s <= 6; s++) { const d = el('div', 'idx', s + ' s'); d.style.width = '70px'; d.style.textAlign = 'left'; skala.appendChild(d); }
+  w.appendChild(skala);
+  ['kaffee', 'toast'].forEach((n, i) => {
+    const r = el('div', 'row'); r.style.gap = '0'; r.style.flexWrap = 'nowrap';
+    const l = el('div', 'lbl', i === 0 ? '☕ Kaffee' : '🍞 Toast'); l.style.width = '90px'; r.appendChild(l);
+    const bahn = el('div'); bahn.style.cssText = 'width:420px;height:26px;border:1px solid var(--line);border-radius:6px;position:relative;background:var(--panel)';
+    const bar = el('div'); bar.id = id + '-' + n; bar.style.cssText = `position:absolute;top:2px;height:20px;border-radius:4px;left:0;width:0;background:${i === 0 ? 'var(--x)' : 'var(--y)'};transition:none`;
+    bahn.appendChild(bar); r.appendChild(bahn); w.appendChild(r);
+  });
+  const uhr = el('div', 'pill', 'Zeit: <b id="' + id + '-uhr">0,0 s</b>'); w.appendChild(uhr);
+  return w;
+}
+// Balken von start bis ende (Sekunden) animiert zeichnen; schnell: 1 s echte Zeit = 0,5 s Animation
+const laeufe = {};
+function lauf(id, plan, fertig) {
+  const t0 = performance.now(), ende = Math.max(...plan.map(p => p[2]));
+  const t = setInterval(() => {
+    const s = Math.min(ende, (performance.now() - t0) / 500);
+    $(id + '-uhr').textContent = s.toFixed(1).replace('.', ',') + ' s';
+    plan.forEach(([n, a, b]) => { const bar = $(id + '-' + n); if (s > a) { bar.style.left = (a * 70) + 'px'; bar.style.width = (Math.min(s, b) - a) * 70 + 'px'; } });
+    if (s >= ende) { clearInterval(t); if (fertig) { fertig(); } }
+  }, 30);
+  if (laeufe[id]) { clearInterval(laeufe[id]); }   // alten Lauf derselben Zeitleiste stoppen
+  laeufe[id] = t;
+  timers.push(t);
+}
+
+const steps = [
+{ ch: 0, title: 'Warten blockiert das ganze Programm', code: cSync, hl: [],
+  text: `<p>Manche Arbeit dauert: eine Datei laden, eine Webseite abfragen, auf einen Sensor warten. Mit <code>Thread.Sleep</code> simulieren wir so eine Wartezeit.</p>
+<p>Während <code>KaffeeKochen</code> wartet, ist das Programm <b>blockiert</b>. Es kann nichts anderes tun – nicht einmal Toast machen. In einer App würde das Fenster „einfrieren“.</p>
+<p>Gesamt: 3 s + 2 s = <b>5 s</b>.</p>`,
+  render(st) {
+    st.appendChild(wrap('col', [zeitleiste('z'), konsole('k'), infoBox()]));
+    const code = steps[cur].code;
+    return seq([
+      () => { H(code, 'string k = KaffeeKochen();', 'Thread.Sleep(3000);'); print('k', 'Kaffee: start'); lauf('z', [['kaffee', 0, 3]], () => print('k', 'Kaffee: fertig')); say('Kaffee kochen: Das Programm <b>steht</b> 3 Sekunden.'); },
+      () => { H(code, 'string t = ToastMachen();', 'Thread.Sleep(2000);'); $('k').innerHTML = ''; ['Kaffee: start', 'Kaffee: fertig', 'Toast: start'].forEach(x => print('k', x)); lauf('z', [['kaffee', 0, 3], ['toast', 3, 5]], () => print('k', 'Toast: fertig')); say('Erst <b>danach</b> startet der Toast. Wir stehen neben dem Toaster und tun nichts.'); },
+      () => { H(code, 'Console.WriteLine($"{k}{t}");'); print('k', '☕🍞'); say('Nach <b>5 s</b> ist das Frühstück fertig. Geht das schneller? → <code>Task</code>.'); },
+    ]);
+  } },
+
+{ ch: 1, title: 'Task: ein Versprechen auf ein Ergebnis', code: cTask, hl: [],
+  text: `<p>Ein <code>Task&lt;string&gt;</code> ist ein <b>Versprechen</b>: „Du bekommst einen string – aber vielleicht erst später.“ In JavaScript heißt das <b>Promise</b>.</p>
+<p><code>async</code> markiert eine Methode, die <code>await</code> benutzen darf. Sie gibt sofort einen <code>Task</code> zurück.</p>
+<p><code>await</code> heißt: „Hier brauche ich das Ergebnis. Bis es da ist, darf das Programm etwas anderes tun.“ Es blockiert <b>nicht</b>.</p>
+<table class="t"><tr><th>Zustand des Task</th><th>Bedeutung</th></tr><tr><td>läuft</td><td>Versprechen noch offen</td></tr><tr><td>fertig</td><td>Ergebnis ist da (<code>await</code> liefert es)</td></tr><tr><td>fehlerhaft</td><td><code>await</code> wirft die Exception weiter</td></tr></table>`,
+  render(st) {
+    const sc = scene();
+    const task = mk('task', 'Task&lt;string&gt; kaffee<br><b id="tz">läuft …</b>', 'pill konstr');
+    const prog = mk('prog', 'Program', 'pill hat');
+    const row = wrap('row', [prog, task]); row.style.gap = '140px';
+    sc.appendChild(wrap('col', [row, konsole('k'), infoBox()])); st.appendChild(sc);
+    const code = steps[cur].code;
+    return seq([
+      () => { H(code, 'static async Task<string> KaffeeAsync()'); say('<code>async Task&lt;string&gt;</code>: Die Methode verspricht einen string.'); },
+      () => { H(code, 'Task<string> kaffee = KaffeeAsync();'); link(sc, 'prog', 'task', { label: 'Versprechen' }); print('k', 'Kaffee: start'); say('Aufruf: Die Methode läuft bis zum ersten <code>await</code> und gibt dann <b>sofort</b> den Task zurück.'); },
+      () => { H(code, 'Console.WriteLine("Ich warte nicht'); print('k', 'Ich warte nicht, ich mache weiter ...'); say('Das Hauptprogramm macht <b>weiter</b>, während der Kaffee läuft.'); },
+      () => { H(code, 'string k = await kaffee;', 'await Task.Delay(3000);'); shake('task'); timers.push(setTimeout(() => { $('tz').textContent = 'fertig: ☕'; $('task').classList.add('pop'); print('k', 'Kaffee: fertig'); print('k', '☕'); }, 1500)); say('<code>await kaffee</code>: Jetzt brauchen wir das Ergebnis. Sobald das Versprechen erfüllt ist, geht es weiter.'); },
+    ]);
+  } },
+
+{ ch: 2, title: 'Nacheinander oder gleichzeitig?', code: cParallel, hl: [],
+  text: `<p><b>A) nacheinander:</b> <code>await</code> direkt beim Aufruf. Der Toast startet erst, wenn der Kaffee fertig ist → <b>5 s</b>.</p>
+<p><b>B) gleichzeitig:</b> Erst <b>beide Tasks starten</b>, dann warten. Während der Kaffee durchläuft, wird getoastet → <b>3 s</b> (die längste Zeit).</p>
+<p>Die Ausgaben stammen aus einem echten Lauf. Bei B ist der Toast <b>vor</b> dem Kaffee fertig.</p>`,
+  render(st) {
+    st.appendChild(wrap('col', [zeitleiste('z'), konsole('k'), infoBox()]));
+    const code = steps[cur].code;
+    let warte = null;
+    const reset = () => { clearTimeout(warte); $('k').innerHTML = ''; ['kaffee', 'toast'].forEach(n => { $('z-' + n).style.width = '0'; }); };
+    return seq([
+      () => { H(code, 'static async Task<string> KaffeeAsync()', 'static async Task<string> ToastAsync()'); say('Zwei async-Methoden: Kaffee 3 s, Toast 2 s.'); },
+      () => { H(code, 'string k1 = await KaffeeAsync();', 'string t1 = await ToastAsync();'); reset(); print('k', 'Kaffee: start');
+        warte = setTimeout(() => { print('k', 'Kaffee: fertig'); print('k', 'Toast: start'); }, 1500); timers.push(warte);
+        lauf('z', [['kaffee', 0, 3], ['toast', 3, 5]], () => { print('k', 'Toast: fertig'); print('k', '☕🍞 nach 5 s'); }); say('<b>A:</b> <code>await</code> sofort → wir warten auf den Kaffee, <b>bevor</b> der Toast startet.'); },
+      () => { H(code, 'Task<string> kt = KaffeeAsync();', 'Task<string> tt = ToastAsync();', 'Console.WriteLine("Frühstück wird gemacht ...");'); reset(); ['Kaffee: start', 'Toast: start', 'Frühstück wird gemacht ...'].forEach(x => print('k', x));
+        lauf('z', [['kaffee', 0, 3], ['toast', 0, 2]]); say('<b>B:</b> Beide Tasks starten <b>sofort</b>. Das Programm läuft weiter.'); },
+      () => { H(code, 'string k2 = await kt;', 'string t2 = await tt;', 'Console.WriteLine($"{k2}{t2} nach 3 s");'); ['Toast: fertig', 'Kaffee: fertig', '☕🍞 nach 3 s'].forEach(x => print('k', x)); say('Erst jetzt wird gewartet. Der Toast ist schon nach 2 s fertig, der Kaffee nach 3 s → gesamt <b>3 s</b>.'); },
+    ]);
+  } },
+
+{ ch: 3, title: 'Callback oder await?', code: cCallback, hl: [],
+  text: `<p>Man kann einem Task auch einen <b>Callback</b> mitgeben: <code>ContinueWith(task =&gt; …)</code> – „wenn du fertig bist, ruf diese Lambda auf“. In JavaScript heißt das <code>.then(…)</code>.</p>
+<p><code>await</code> macht dasselbe, aber der Code liest sich <b>von oben nach unten</b> wie normaler Code. Der Compiler baut den Callback für uns.</p>
+<p>Darum gilt heute: <b>await</b> verwenden. <code>ContinueWith</code> sieht man noch in altem Code.</p>`,
+  render(st) {
+    const a = mk('a', 'Callback: KaffeeAsync().ContinueWith(task => …)', 'pill');
+    const b = mk('b', 'await: string k = await KaffeeAsync();', 'pill hat');
+    a.style.opacity = b.style.opacity = '.3';
+    st.appendChild(wrap('col', [a, b, konsole('k'), infoBox()]));
+    const code = steps[cur].code;
+    return seq([
+      () => { H(code, 'KaffeeAsync().ContinueWith'); $('a').style.opacity = '1'; print('k', 'Kaffee: start'); print('k', 'Kaffee: fertig'); print('k', 'ContinueWith: ☕'); say('<code>ContinueWith</code> bekommt eine Lambda – das ist ein <b>Callback</b> wie in L04.2.'); },
+      () => { H(code, 'string k = await KaffeeAsync();', 'Console.WriteLine($"await: {k}");'); $('b').style.opacity = '1'; print('k', 'Kaffee: start'); print('k', 'Kaffee: fertig'); print('k', 'await: ☕'); say('Mit <code>await</code>: gleiches Ergebnis, aber ohne verschachtelte Lambdas.'); },
+      () => { H(code, '// kaffee().then', '// const k = await kaffee();'); say('In JavaScript heißt der Task <b>Promise</b>, der Callback <code>then</code>. <code>async</code>/<code>await</code> gibt es dort genauso.'); },
+    ]);
+  } },
+
+{ ch: 4, title: 'Zusammenfassung', code: C(`
+static async Task<string> KaffeeAsync() { ... await Task.Delay(3000); ... }
+Task<string> kt = KaffeeAsync();   // starten (Versprechen)
+Task<string> tt = ToastAsync();    // gleichzeitig starten
+string k = await kt;               // auf das Ergebnis warten
+string t = await tt;`), hl: [],
+  text: `<p><b>Merksätze:</b></p>
+<p>1. Ein <code>Task&lt;T&gt;</code> ist ein <b>Versprechen</b> auf ein Ergebnis vom Typ T (JavaScript: Promise).<br>
+2. <code>async</code> erlaubt <code>await</code> in einer Methode. Namen enden mit <code>Async</code>.<br>
+3. <code>await</code> wartet auf das Ergebnis, <b>ohne</b> das Programm zu blockieren.<br>
+4. Gleichzeitig arbeiten: erst alle Tasks starten, dann <code>await</code>.<br>
+5. <code>ContinueWith</code> ist der Callback-Stil, <code>await</code> der moderne Stil.</p>`,
+  render(st) {
+    st.appendChild(el('table', 't pop', `<tr><th>Begriff</th><th>C#</th><th>JavaScript</th></tr>
+<tr><td>Versprechen</td><td><code>Task&lt;T&gt;</code></td><td><code>Promise</code></td></tr>
+<tr><td>Callback danach</td><td><code>ContinueWith(…)</code></td><td><code>.then(…)</code></td></tr>
+<tr><td>warten</td><td><code>await</code></td><td><code>await</code></td></tr>
+<tr><td>warten ohne Task</td><td><code>Thread.Sleep</code> (blockiert!)</td><td>–</td></tr>`));
+  } },
+];
+
+// ===================== Navigation =====================
+let cur = 0, ctrl = null;
+function buildTabs() {
+  chapters.forEach((c, i) => {
+    const b = el('button', '', (i + 1) + '. ' + c);
+    b.onclick = () => show(steps.findIndex(s => s.ch === i));
+    $('tabs').appendChild(b);
+  });
+}
+function show(i) {
+  clearTimers();
+  cur = Math.max(0, Math.min(steps.length - 1, i));
+  const s = steps[cur];
+  document.querySelectorAll('#tabs button').forEach((b, k) => b.classList.toggle('active', k === s.ch));
+  $('title').textContent = s.title;
+  $('counter').textContent = `Schritt ${cur + 1} / ${steps.length}`;
+  $('text').innerHTML = s.text;
+  renderCode(s.code, s.hl);
+  if (s.split) splitCode(s.code, s.split);
+  const st = $('stage'); st.innerHTML = ''; st.style.flexDirection = ''; st.style.gap = '';
+  ctrl = s.render(st) || null;
+  $('autoBtn').disabled = !(ctrl && ctrl.auto);
+}
+function go(d) { if (d > 0 && ctrl && ctrl.next && ctrl.next()) return; show(cur + d); }
+function runAuto() { if (ctrl && ctrl.auto) { $('autoBtn').disabled = true; ctrl.auto(); } }
+function replay() { show(cur); }
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); go(1); }
+  if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(-1); }
+  if (e.key === 'r' || e.key === 'R') replay();
+  if (e.key === 'p' || e.key === 'P') togglePresenter();
+  if (e.key === '1' || e.key === '2' || e.key === '3') setView(Number(e.key) - 1);
+});
+// ===================== Trennlinien mit der Maus verschieben =====================
+function dragger(handle, onMove) {
+  handle.addEventListener('pointerdown', e => {
+    e.preventDefault(); handle.setPointerCapture(e.pointerId); handle.classList.add('drag'); document.body.classList.add('dragging');
+    const mv = ev => onMove(ev);
+    const up = () => { handle.removeEventListener('pointermove', mv); handle.removeEventListener('pointerup', up); handle.classList.remove('drag'); document.body.classList.remove('dragging'); redrawAll(); };
+    handle.addEventListener('pointermove', mv); handle.addEventListener('pointerup', up);
+  });
+}
+dragger($('sv'), e => {
+  const r = $('content').getBoundingClientRect();
+  const pct = Math.max(15, Math.min(75, (e.clientX - r.left) / r.width * 100));
+  $('left').style.width = pct + '%'; $('right').style.width = 'auto'; $('right').style.flex = '1';
+  redrawAll();
+});
+dragger($('sh'), e => {
+  const r = $('right').getBoundingClientRect();
+  const y = Math.max(80, Math.min(r.height - 60, e.clientY - r.top));
+  $('stage').parentElement.style.flex = String(y); $('text').parentElement.style.flex = String(r.height - y);
+  redrawAll();
+});
+function redrawAll() { document.querySelectorAll('.scene').forEach(redraw); }
+// ===================== Presenter-Modus und Ansicht =====================
+let presenter = false, view = 0;   // 0 = Code + Animation, 1 = nur Animation, 2 = nur Code
+function applyLayout() {
+  const L = $('left'), R = $('right'), sp = $('stage').parentElement, tp = $('text').parentElement;
+  if (presenter) { L.style.width = '30%'; R.style.width = '70%'; R.style.flex = 'none'; sp.style.flex = '1'; }
+  else { L.style.width = '40%'; R.style.width = '60%'; R.style.flex = ''; sp.style.flex = '1.9'; tp.style.flex = '1'; }
+  tp.style.display = presenter ? 'none' : ''; $('sh').style.display = presenter ? 'none' : '';
+  L.style.display = view === 1 ? 'none' : ''; $('sv').style.display = view === 0 ? '' : 'none'; R.style.display = view === 2 ? 'none' : '';
+  if (view === 1) { R.style.width = '100%'; R.style.flex = '1'; }
+  if (view === 2) { L.style.width = '100%'; }
+  $('presBtn').classList.toggle('on', presenter); [0, 1, 2].forEach(k => $('vb' + k).classList.toggle('on', view === k));
+  setTimeout(redrawAll, 50);
+}
+function togglePresenter() { presenter = !presenter; applyLayout(); }
+function setView(v) { view = v; applyLayout(); }
+window.addEventListener('resize', redrawAll);
+
+buildTabs();
+show(0);
+applyLayout();
+</script>
+</body>
+</html>

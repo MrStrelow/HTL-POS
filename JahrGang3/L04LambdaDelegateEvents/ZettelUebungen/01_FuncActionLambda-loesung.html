@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Auflösung: Funktionen in Variablen</title>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; font-variant-ligatures: none; }
+  :root { --bg: #020617; --panel: #0f172a; --panel2: #1e293b; --line: #334155; --text: #f8fafc; --muted: #94a3b8;
+          --accent: #38bdf8; --x: #f59e0b; --ok: #10b981; --bad: #ef4444; --kw: #c084fc; --str: #fbbf24; --num: #34d399; --com: #64748b; }
+  html, body { margin: 0; height: 100%; }
+  body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); display: flex; flex-direction: column; }
+  header { background: var(--panel); border-bottom: 1px solid var(--line); padding: 10px 18px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 19px; color: var(--accent); }
+  #tabs { display: flex; gap: 6px; }
+  #tabs button { background: var(--panel2); color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; font-weight: 700; cursor: pointer; }
+  #tabs button.active { background: #0284c7; color: #fff; border-color: var(--accent); }
+  main { flex: 1; display: flex; gap: 16px; padding: 16px; min-height: 0; }
+  .pane { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: auto; }
+  #code { width: 42%; padding: 12px 0; font-family: 'Fira Code', monospace; font-size: 15px; line-height: 1.7; }
+  .cl { padding: 0 14px; white-space: pre; border-left: 4px solid transparent; transition: background .3s; }
+  .cl.hl { background: rgba(56,189,248,.18); border-left-color: var(--accent); }
+  #right { flex: 1; padding: 18px 24px; font-size: 19px; line-height: 1.6; }
+  #right h2 { margin: 0 0 12px; font-size: 22px; }
+  .frage { color: var(--muted); margin-bottom: 14px; }
+  .teil { opacity: 0; transform: translateY(8px); transition: all .4s; margin: 10px 0; }
+  .teil.on { opacity: 1; transform: none; }
+  code, .mono { font-family: 'Fira Code', monospace; font-size: 16px; background: var(--panel2); padding: 1px 6px; border-radius: 4px; }
+  pre.console { background: #000; color: #d1fae5; border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; font-family: 'Fira Code', monospace; font-size: 17px; margin: 6px 0; }
+  table { border-collapse: collapse; font-size: 17px; width: 100%; max-width: 560px; table-layout: fixed; margin: 0; }
+  th, td { border: 1px solid var(--line); padding: 6px 14px; text-align: left; }
+  th { color: var(--muted); font-size: 14px; }
+  td.r { color: var(--x); font-weight: 700; }
+  .err { border: 2px solid var(--bad); background: rgba(239,68,68,.12); color: #fca5a5; border-radius: 8px; padding: 8px 12px; font-family: 'Fira Code', monospace; font-size: 15px; }
+  .ok { border: 2px solid var(--ok); background: rgba(16,185,129,.12); color: #a7f3d0; border-radius: 8px; padding: 8px 12px; }
+  .tk-kw { color: var(--kw); } .tk-str { color: var(--str); } .tk-num { color: var(--num); } .tk-ty { color: var(--accent); }
+  nav { display: flex; gap: 10px; justify-content: center; padding: 0 0 14px; align-items: center; }
+  nav button { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 20px; font-size: 15px; cursor: pointer; }
+  nav button:hover { border-color: var(--accent); }
+  nav span { color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>λ Auflösung Zettelübung 01: Funktionen in Variablen</h1>
+  <div id="tabs"></div>
+</header>
+<main>
+  <section class="pane" id="code"></section>
+  <section class="pane" id="right"></section>
+</main>
+<nav>
+  <button onclick="go(-1)">◀ zurück</button>
+  <button onclick="go(1)">weiter ▶</button>
+  <span>Pfeiltasten ← → · jeder Klick deckt den nächsten Teil auf</span>
+</nav>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+function hl(line) {
+  const re = /("(?:[^"\\]|\\.)*"|'.')|(\b(?:new|foreach|in|if|int|string|bool|var)\b)|(\b(?:Func|Action|List|Console|IComparer|Geraet)\b)|(\b\d+\b)/g;
+  let out = '', last = 0, m;
+  while ((m = re.exec(line)) !== null) {
+    out += esc(line.slice(last, m.index));
+    out += `<span class="${m[1] ? 'tk-str' : m[2] ? 'tk-kw' : m[3] ? 'tk-ty' : 'tk-num'}">${esc(m[0])}</span>`;
+    last = re.lastIndex;
+  }
+  return out + esc(line.slice(last));
+}
+const ANGABE = `Func<int, int> doppelt = x => x * 2;
+Func<int, int, int> plus = (a, b) => a + b;
+Func<int, bool> istGerade = x => x % 2 == 0;
+Action<string> sag = text => Console.WriteLine($">> {text}");
+
+List<int> zahlen = new List<int> { 3, 4, 7, 10 };
+foreach (int z in zahlen)
+{
+    if (istGerade(z))
+    {
+        sag($"{z} -> {doppelt(z)}");
+    }
+}
+sag($"Summe: {plus(doppelt(3), 1)}");`.split('\n');
+const A3 = `Func<string, int> laenge = s => s.Length;
+Action<int> zeige = n => Console.WriteLine(new string('*', n));
+zeige(laenge("Hallo"));`.split('\n');
+const A4 = `Action<int> quadrat = x => x * x;
+Func<int> f = x => x;`.split('\n');
+const A5 = `class NachPing : IComparer<Geraet> { ... Compare ... }
+geraete.Sort(new NachPing());
+
+geraete.Sort((a, b) => a.PingMs.CompareTo(b.PingMs));`.split('\n');
+
+// Folie: code, frage, teile = [[html, zuMarkierendeZeilen], ...]
+const folien = [
+  { code: ANGABE, frage: '1. Gib Parameter-Typen und Rückgabetyp an.', teile: [
+    ['<p>Regel: Bei <code>Func</code> ist der <b>letzte</b> Typ die Rückgabe. <code>Action</code> hat keine Rückgabe.</p>', []],
+    ['<table><tr><th>Variable</th><th>Parameter</th><th>Rückgabe</th></tr><tr><td><code>doppelt</code></td><td>int</td><td class="r">int</td></tr></table>', [0]],
+    ['<table><tr><td><code>plus</code></td><td>int, int</td><td class="r">int</td></tr><tr><td><code>istGerade</code></td><td>int</td><td class="r">bool</td></tr></table>', [1, 2]],
+    ['<table><tr><td><code>sag</code></td><td>string</td><td class="r">keine (void)</td></tr></table>', [3]],
+  ] },
+  { code: ANGABE, frage: '2. Berechne die Ausgabe.', teile: [
+    ['<p><code>z = 3</code> → <code>istGerade(3)</code> = false → nichts.</p>', [6, 8]],
+    ['<p><code>z = 4</code> → gerade → <code>doppelt(4)</code> = 8</p><pre class="console">&gt;&gt; 4 -&gt; 8</pre>', [8, 10]],
+    ['<p><code>z = 7</code> → ungerade. <code>z = 10</code> → <code>doppelt(10)</code> = 20</p><pre class="console">&gt;&gt; 10 -&gt; 20</pre>', [8, 10]],
+    ['<p><code>doppelt(3)</code> = 6, <code>plus(6, 1)</code> = 7</p><pre class="console">&gt;&gt; Summe: 7</pre>', [13]],
+  ] },
+  { code: A3, frage: '3. Ergänze die Lambdas, sodass ***** ausgegeben wird.', teile: [
+    ['<p><code>Func&lt;string, int&gt;</code>: ein string hinein, ein int heraus → die Länge: <code>s =&gt; s.Length</code></p>', [0]],
+    ['<p><code>Action&lt;int&gt;</code>: n Sterne ausgeben → <code>new string(\'*\', n)</code></p>', [1]],
+    ['<p><code>laenge("Hallo")</code> = 5 → <code>zeige(5)</code></p><pre class="console">*****</pre>', [2]],
+  ] },
+  { code: A4, frage: '4. Finde den Fehler in beiden Zeilen und begründe.', teile: [
+    ['<p><code>Action</code> hat <b>keine Rückgabe</b>. <code>x * x</code> ist nur ein Wert, keine Anweisung.</p><div class="err">CS0201: Only assignment, call, increment, decrement, await, and new object expressions can be used as a statement</div>', [0]],
+    ['<div class="ok">richtig: <code>Func&lt;int, int&gt; quadrat = x =&gt; x * x;</code></div>', [0]],
+    ['<p><code>Func&lt;int&gt;</code> hat <b>keinen Parameter</b> – nur die Rückgabe int. Die Lambda hat aber <code>x</code>.</p><div class="err">CS1593: Delegate \'Func&lt;int&gt;\' does not take 1 arguments</div>', [1]],
+    ['<div class="ok">richtig: <code>Func&lt;int, int&gt; f = x =&gt; x;</code></div>', [1]],
+  ] },
+  { code: A5, frage: '5. Erkläre: Warum geht eine Lambda statt IComparer – aber nicht bei zwei Methoden?', teile: [
+    ['<p><code>IComparer&lt;Geraet&gt;</code> hat <b>nur eine</b> Methode. Die Klasse verpackt also nur <b>eine Funktion</b> <code>(Geraet, Geraet) → int</code>.</p>', [0, 1]],
+    ['<p>Genau diese Signatur hat der Delegate <code>Comparison&lt;Geraet&gt;</code>. <code>Sort</code> nimmt ihn an → eine Lambda genügt.</p>', [3]],
+    ['<p>Eine Lambda ist <b>eine</b> Methode. Ein Interface mit zwei Methoden braucht zwei Funktionen (und oft gemeinsamen Zustand) → dafür bleibt die <b>Klasse</b> das richtige Werkzeug.</p>', []],
+  ] },
+];
+
+let f = 0, t = 0;
+function render() {
+  const s = folien[f];
+  document.querySelectorAll('#tabs button').forEach((b, i) => b.classList.toggle('active', i === f));
+  $('code').innerHTML = s.code.map((l, i) => `<div class="cl" id="c${i}">${hl(l) || ' '}</div>`).join('');
+  $('right').innerHTML = `<h2>Aufgabe ${f + 1}</h2><div class="frage">${s.frage}</div>` + s.teile.map((p, i) => `<div class="teil" id="t${i}">${p[0]}</div>`).join('');
+  aufdecken();
+}
+function aufdecken() {
+  const s = folien[f];
+  s.teile.forEach((p, i) => $('t' + i).classList.toggle('on', i < t));
+  const zeilen = t > 0 ? s.teile[t - 1][1] : [];
+  document.querySelectorAll('.cl').forEach((d, i) => d.classList.toggle('hl', zeilen.includes(i)));
+  if (t > 0) { $('t' + (t - 1)).scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+  if (zeilen.length) { $('c' + zeilen[0]).scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+}
+function go(d) {
+  if (d > 0 && t < folien[f].teile.length) { t++; aufdecken(); return; }
+  if (d < 0 && t > 0) { t--; aufdecken(); return; }
+  const n = f + d;
+  if (n < 0 || n >= folien.length) { return; }
+  f = n; t = d > 0 ? 0 : folien[f].teile.length; render();
+}
+folien.forEach((_, i) => {
+  const b = document.createElement('button'); b.textContent = 'Aufgabe ' + (i + 1);
+  b.onclick = () => { f = i; t = 0; render(); };
+  $('tabs').appendChild(b);
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); go(1); }
+  if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); }
+});
+render();
+</script>
+</body>
+</html>

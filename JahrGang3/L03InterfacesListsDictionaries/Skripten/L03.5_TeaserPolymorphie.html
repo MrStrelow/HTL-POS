@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Teaser: Polymorphie – viele Gestalten, ein Stecker</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  :root {
+    --bg: #020617; --panel: #0f172a; --panel2: #1e293b; --line: #334155;
+    --text: #f8fafc; --muted: #94a3b8; --accent: #38bdf8; --ok: #10b981; --bad: #ef4444; --gelb: #facc15;
+  }
+  html, body { margin: 0; height: 100%; }
+  body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); display: flex; flex-direction: column; overflow: hidden; }
+  header { background: var(--panel); border-bottom: 1px solid var(--line); padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+  header h1 { margin: 0; font-size: 20px; color: var(--accent); }
+  header p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+  #tabs { display: flex; gap: 6px; }
+  #tabs button { background: var(--panel2); color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; font-size: 13px; font-weight: 700; cursor: pointer; }
+  #tabs button.active { background: #0284c7; color: #fff; border-color: var(--accent); }
+  main { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 12px 16px; min-height: 0; }
+  .scene { flex: 1; display: none; gap: 14px; min-height: 0; }
+  .scene.on { display: flex; }
+  .side { flex: 1; border-radius: 14px; border: 2px solid; display: flex; flex-direction: column; min-width: 0; overflow: hidden; position: relative; }
+  .side.links { border-color: rgba(239,68,68,.6); background: linear-gradient(180deg, rgba(127,29,29,.28), rgba(2,6,23,.6) 40%); }
+  .side.rechts { border-color: rgba(16,185,129,.6); background: linear-gradient(180deg, rgba(6,95,70,.30), rgba(2,6,23,.6) 40%); }
+  .sidehead { padding: 10px 16px 6px; }
+  .sidehead h2 { margin: 0; font-size: 22px; }
+  .links .sidehead h2 { color: #fca5a5; } .rechts .sidehead h2 { color: #6ee7b7; }
+  .sidehead p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+  .zaehler { display: flex; gap: 10px; padding: 4px 16px 8px; flex-wrap: wrap; }
+  .zaehler span { background: rgba(15,23,42,.85); border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; font-size: 14px; color: var(--muted); }
+  .zaehler b { color: var(--text); font-size: 18px; display: inline-block; min-width: 18px; text-align: center; }
+  .zaehler b.pop { animation: pop .5s ease; }
+  @keyframes pop { 0% { transform: scale(1.9); color: var(--gelb); } 100% { transform: none; } }
+  .buehne { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: space-around; gap: 8px; padding: 8px 12px 12px; min-height: 0; }
+
+  /* ---------- Szene 1: Geräte und Zentrale ---------- */
+  .reihe { display: flex; align-items: center; justify-content: center; gap: 22px; width: 100%; }
+  .platz { width: 140px; height: 136px; border: 2px dashed rgba(148,163,184,.35); border-radius: 14px; display: flex; align-items: center; justify-content: center; position: relative; }
+  .platz .lbl { position: absolute; top: -10px; left: 10px; background: var(--bg); padding: 0 6px; font-size: 12px; color: var(--muted); border-radius: 4px; }
+  .karte { width: 122px; height: 120px; background: var(--panel2); border: 2px solid var(--line); border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 8px 6px 6px; position: relative; animation: rein .5s ease; }
+  @keyframes rein { from { opacity: 0; transform: translateY(-30px) scale(.8); } }
+  .karte .emo { font-size: 40px; line-height: 1; }
+  .karte .nm { font-weight: 700; font-size: 15px; }
+  .stecker { min-width: 46px; height: 30px; border-radius: 6px; background: #0b1220; border: 2px solid var(--muted); display: flex; align-items: center; justify-content: center; font-size: 20px; padding: 0 6px; color: var(--gelb); }
+  .stecker.std { color: #6ee7b7; border-color: var(--ok); font-size: 13px; font-weight: 800; }
+  .karte.passt { border-color: var(--ok); box-shadow: 0 0 18px rgba(16,185,129,.6); }
+  .karte.fremd { border-color: var(--bad); animation: wackeln .5s ease 2; }
+  @keyframes wackeln { 0%, 100% { transform: none; } 25% { transform: translateX(-8px) rotate(-3deg); } 75% { transform: translateX(8px) rotate(3deg); } }
+  .zentrale { background: rgba(15,23,42,.92); border: 2px solid var(--line); border-radius: 16px; padding: 10px 14px 12px; min-width: 300px; position: relative; text-align: center; }
+  .zentrale .zt { font-weight: 800; font-size: 17px; margin-bottom: 8px; }
+  .zentrale .zs { font-size: 13px; color: var(--muted); margin-top: 6px; }
+  .dosen { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+  .dose { width: 76px; border: 2px solid var(--line); border-radius: 10px; padding: 6px 2px 4px; background: #0b1220; transition: background .2s, border-color .2s; }
+  .dose .form { font-size: 26px; color: var(--gelb); line-height: 1.1; }
+  .dose .dn { font-size: 11.5px; color: var(--muted); }
+  .dose .anl { font-size: 11px; color: #93c5fd; }
+  .dose.versuch { border-color: var(--gelb); background: rgba(250,204,21,.18); }
+  .dose.nein { border-color: var(--bad); background: rgba(239,68,68,.25); }
+  .dose.ja { border-color: var(--ok); background: rgba(16,185,129,.3); }
+  .dose.neu { animation: gebaut 1.2s ease; }
+  @keyframes gebaut { 0% { transform: scale(0) rotate(-20deg); } 60% { transform: scale(1.2); } 100% { transform: none; } }
+  .dose.std { width: 150px; }
+  .dose.std .form { color: #6ee7b7; font-size: 18px; font-weight: 800; padding: 4px 0; }
+  .blase { position: absolute; left: 50%; top: -18px; transform: translate(-50%, -100%); background: #fff; color: #0f172a; font-weight: 700; border-radius: 12px; padding: 6px 12px; font-size: 15px; white-space: nowrap; z-index: 5; animation: blasein .25s ease; box-shadow: 0 4px 16px rgba(0,0,0,.4); }
+  .blase::after { content: ''; position: absolute; left: 50%; bottom: -8px; border: 8px solid transparent; border-top-color: #fff; border-bottom: 0; transform: translateX(-50%); }
+  .blase.rot { background: #fecaca; } .blase.rot::after { border-top-color: #fecaca; }
+  .blase.gruen { background: #bbf7d0; } .blase.gruen::after { border-top-color: #bbf7d0; }
+  @keyframes blasein { from { opacity: 0; transform: translate(-50%, -80%) scale(.8); } }
+  .karte .blase { top: -6px; font-size: 14px; }
+  .erledigt { display: flex; gap: 4px; font-size: 22px; min-height: 30px; align-items: center; color: var(--muted); }
+  .erledigt small { font-size: 12px; margin-right: 6px; }
+  .umbauen { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 6; white-space: nowrap; background: #7f1d1d; color: #fff; border: 2px solid var(--bad); border-radius: 10px; padding: 8px 16px; font-size: 16px; font-weight: 800; cursor: pointer; animation: pulsrot 1s ease infinite; }
+  @keyframes pulsrot { 50% { box-shadow: 0 0 0 10px rgba(239,68,68,.3); } }
+  .hammer { position: absolute; font-size: 40px; right: -10px; top: -20px; animation: haemmern .25s ease 5; transform-origin: bottom left; }
+  @keyframes haemmern { 50% { transform: rotate(-40deg); } }
+  /* Effekte: jedes Gerät arbeitet auf seine Art */
+  .fx { position: absolute; inset: 0; pointer-events: none; border-radius: 12px; }
+  .fx-blink::before { content: '● ● ●'; position: absolute; top: 60px; left: 0; right: 0; text-align: center; font-size: 13px; color: #22c55e; animation: leds .35s steps(2) 6; }
+  @keyframes leds { 50% { color: #facc15; } }
+  .fx-screen::before { content: 'Hallo!'; position: absolute; top: 20px; left: 32px; right: 32px; text-align: center; background: #38bdf8; color: #0f172a; font-weight: 800; border-radius: 4px; font-size: 13px; animation: blasein .4s ease; }
+  .fx-paper::before { content: '📄'; position: absolute; left: 50%; top: 40px; font-size: 30px; animation: papier 1.4s ease forwards; }
+  @keyframes papier { from { transform: translate(-50%, 0); opacity: 0; } 30% { opacity: 1; } to { transform: translate(-50%, 70px); opacity: 1; } }
+  .fx-flash { animation: blitz .7s ease 2; }
+  @keyframes blitz { 0% { background: rgba(255,255,255,.95); } 100% { background: transparent; } }
+  .fx-wave::before { content: '👋'; position: absolute; right: 4px; top: 6px; font-size: 26px; animation: winken .3s ease 6 alternate; transform-origin: bottom center; }
+  @keyframes winken { from { transform: rotate(-25deg); } to { transform: rotate(25deg); } }
+  .fx-funk::before { content: ')))'; position: absolute; right: 8px; top: 12px; font-size: 18px; font-weight: 800; color: #a855f7; animation: funk .5s ease 5; }
+  @keyframes funk { 0% { opacity: .2; transform: scale(.8); } 100% { opacity: 1; transform: scale(1.3); } }
+  .fx-tanz::before { content: '♪ ♫'; position: absolute; left: 6px; top: 8px; font-size: 18px; color: #f472b6; animation: funk .4s ease 6 alternate; }
+
+  /* ---------- Szene 2: Kisten ---------- */
+  .kiste { width: 230px; min-height: 140px; border: 3px solid #a16207; background: repeating-linear-gradient(90deg, rgba(161,98,7,.22) 0 22px, rgba(120,53,15,.22) 22px 44px); border-radius: 6px 6px 14px 14px; position: relative; display: flex; flex-wrap: wrap-reverse; align-content: flex-start; justify-content: center; gap: 4px; padding: 28px 8px 8px; }
+  .kiste .aufschrift { position: absolute; top: -14px; left: 50%; transform: translateX(-50%); background: #fef3c7; color: #78350f; font-weight: 800; border-radius: 6px; padding: 3px 10px; font-size: 14px; white-space: nowrap; border: 2px solid #a16207; }
+  .kiste .ding { font-size: 34px; animation: rein .4s ease; }
+  .kiste.klein { width: 170px; min-height: 110px; }
+  .kiste.zu { animation: wackeln .4s ease 2; border-color: var(--bad); }
+  .kiste.neu { animation: gebaut 1s ease; }
+  .bauplan { border: 2px dashed #60a5fa; background: rgba(30,58,138,.35); color: #bfdbfe; border-radius: 10px; padding: 8px 16px; font-weight: 800; font-size: 16px; position: relative; }
+  .bauplan .luecke { display: inline-block; min-width: 54px; border-bottom: 3px solid #93c5fd; text-align: center; color: #fff; }
+  .bauplan.stempel { animation: stempeln .6s ease; }
+  @keyframes stempeln { 40% { transform: translateY(10px) scale(.95); } }
+  .kisten { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; align-items: flex-end; }
+  .hand { min-height: 70px; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 16px; }
+  .hand .ding { font-size: 44px; animation: rein .4s ease; }
+  .boom { font-size: 44px; animation: wackeln .4s ease 3; }
+  .flieg { position: fixed; font-size: 40px; z-index: 50; pointer-events: none; transition: transform .7s cubic-bezier(.4,0,.2,1), opacity .7s; }
+
+  /* ---------- Steuerung und Erzähler ---------- */
+  #reihe { flex: 1; display: flex; gap: 14px; min-height: 0; }
+  #spalte { flex: none; width: 230px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+  #polyBtn { background: rgba(16,185,129,.15); color: #6ee7b7; border: 1px solid var(--ok); border-radius: 10px; padding: 8px 12px; font-size: 14px; font-weight: 700; cursor: pointer; text-align: left; }
+  #polyBtn.on { background: rgba(239,68,68,.15); color: #fca5a5; border-color: var(--bad); }
+  #steuer { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+  #steuer button { text-align: left; }
+  #steuer button { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; font-size: 15px; font-weight: 600; cursor: pointer; }
+  #steuer button:hover:not(:disabled) { border-color: var(--accent); }
+  #steuer button:disabled { opacity: .35; cursor: default; }
+  #steuer button.neu { border-color: #a855f7; color: #e9d5ff; }
+  #steuer button.aufl { border-color: var(--gelb); color: #fde68a; }
+  #steuer .trenn { height: 1px; width: 100%; background: var(--line); margin: 4px 0; }
+  #erzaehler { text-align: center; font-size: 18px; min-height: 28px; color: #e2e8f0; }
+  #erzaehler b.r { color: #fca5a5; } #erzaehler b.g { color: #6ee7b7; }
+  .tempo { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+  .tempo select { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font-size: 13px; }
+  .stellen { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+  .stelle { background: rgba(15,23,42,.92); border: 2px solid var(--line); border-radius: 12px; padding: 5px 10px 7px; min-width: 150px; text-align: center; position: relative; }
+  .stelle .st { font-weight: 800; font-size: 14px; margin-bottom: 4px; }
+  .stelle .chips2 { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; }
+  .regal { background: rgba(30,58,138,.28); border: 2px dashed #60a5fa; border-radius: 12px; padding: 5px 10px 7px; text-align: center; }
+  .regal .st { font-weight: 800; font-size: 14px; color: #bfdbfe; margin-bottom: 4px; }
+  .cg { display: inline-block; background: #0b1220; border: 1px solid var(--line); border-radius: 6px; padding: 2px 7px; font-size: 12.5px; color: #93c5fd; }
+  .cg.basis { color: #fde68a; border-color: #a16207; }
+  .cg.std { color: #6ee7b7; border-color: var(--ok); }
+  .cg.neu { animation: gebaut 1s ease; border-color: var(--ok); color: #fff; background: rgba(16,185,129,.35); }
+  .cg.aendern { border-color: var(--gelb); background: rgba(250,204,21,.3); color: #fff; animation: wackeln .4s ease 2; }
+  .cg.geaendert { border-color: var(--ok); background: rgba(16,185,129,.3); color: #fff; }
+  .cg.vergessen { border-color: var(--bad); background: rgba(239,68,68,.4); color: #fff; animation: wackeln .4s ease 3; }
+  .cg.erbt { border-color: var(--ok); color: #6ee7b7; }
+  #konzept { display: none; margin: 0 auto; max-width: 1100px; background: rgba(168,85,247,.15); border: 2px solid #a855f7; border-radius: 12px; padding: 8px 16px; font-size: 17px; text-align: center; }
+  #konzept.on { display: block; animation: rein .4s ease; }
+  #konzept b { color: #e9d5ff; }
+  nav { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; }
+  nav button { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 14px; font-size: 14px; cursor: pointer; }
+  nav button:hover { border-color: var(--accent); }
+  nav button:disabled { opacity: .35; cursor: default; }
+  nav button.on { border-color: var(--accent); color: var(--accent); background: rgba(56,189,248,.15); }
+  nav span { color: var(--muted); font-size: 12px; }
+  #schritt { color: var(--muted); font-size: 13px; min-width: 150px; text-align: center; }
+  .split-v { flex: none; width: 8px; margin: 0 -10px; cursor: col-resize; border-radius: 4px; position: relative; z-index: 2; }
+  .split-v:hover, .split-v.drag { background: var(--accent); }
+  body.dragging { user-select: none; }
+  body.presenter header p, body.presenter #erzaehler { display: none; }
+  #aufloesung { position: fixed; inset: 0; background: rgba(2,6,23,.88); display: none; align-items: center; justify-content: center; z-index: 100; }
+  #aufloesung.on { display: flex; animation: rein .4s ease; }
+  #aufloesung .inhalt { background: var(--panel); border: 2px solid var(--gelb); border-radius: 18px; padding: 24px 32px; max-width: 1000px; width: 92%; }
+  #aufloesung h2 { margin: 0 0 6px; font-size: 32px; color: var(--gelb); }
+  #aufloesung .kern { font-size: 22px; line-height: 1.45; margin: 10px 0 18px; }
+  #aufloesung .zwei { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  #aufloesung .zwei div { background: var(--panel2); border-radius: 12px; padding: 12px 16px; font-size: 16px; line-height: 1.45; }
+  #aufloesung .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  #aufloesung .chip { background: rgba(56,189,248,.14); border: 1px solid var(--accent); border-radius: 999px; padding: 6px 14px; font-size: 15px; opacity: 0; animation: chip .4s ease forwards; }
+  @keyframes chip { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  #aufloesung .zu { float: right; background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 8px; padding: 4px 10px; cursor: pointer; font-size: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>✨ Polymorphie: viele Gestalten – ein Stecker</h1>
+    <p>Links: die Welt <b>ohne</b> Polymorphie. Rechts: <b>mit</b> Polymorphie. Weiter: → oder Leertaste · eigene Knöpfe jederzeit · L = Auflösung</p>
+  </div>
+  <label class="tempo">⏱️ Tempo
+    <select id="tempo" onchange="tempo = +this.value">
+      <option value="1">wie bisher</option>
+      <option value="1.8" selected>langsamer</option>
+      <option value="2.6">sehr langsam</option>
+    </select>
+  </label>
+  <div id="tabs">
+    <button id="tab1" class="active" onclick="szene(1)">1 · Ein Stecker für alle</button>
+    <button id="tab2" onclick="szene(2)">2 · Ein Bauplan für alles</button>
+  </div>
+</header>
+<main>
+  <div id="reihe">
+  <aside id="spalte">
+    <button id="polyBtn" onclick="togglePoly()" title="Taste H">🙈 Polymorphie ausblenden</button>
+    <div id="steuer"></div>
+  </aside>
+  <!-- ===================== Szene 1 ===================== -->
+  <section class="scene on" id="s1">
+    <div class="side links">
+      <div class="sidehead"><h2>😓 Ohne Polymorphie</h2><p>Die Zentrale muss <b>jedes</b> Gerät kennen und probiert nach.</p></div>
+      <div class="zaehler"><span>Fragen gestellt <b id="lFragen">0</b></span><span>Änderungen an bestehendem Code <b id="lUmbau">0</b></span><span>Geräte bedient <b id="lBedient">0</b></span></div>
+      <div class="buehne">
+        <div class="reihe"><div class="platz"><span class="lbl">Eingang</span><div id="lEingang"></div></div><div class="platz"><span class="lbl">Arbeitsplatz</span><div id="lArbeit"></div></div></div>
+        <div class="zentrale" id="lZentrale"><div class="zt">🏢 Zentrale</div><div class="dosen" id="lDosen"></div><div class="zs">für jedes Gerät eine eigene Steckdose und eine eigene Anleitung 📘</div></div>
+        <div class="stellen" id="lStellen"></div>
+        <div class="erledigt" id="lErledigt"><small>erledigt:</small></div>
+      </div>
+    </div>
+    <div class="split-v" title="ziehen: Breite links / rechts"></div>
+    <div class="side rechts">
+      <div class="sidehead"><h2>😎 Mit Polymorphie</h2><p>Die Zentrale kennt <b>kein</b> Gerät – nur den gemeinsamen Stecker.</p></div>
+      <div class="zaehler"><span>Fragen gestellt <b id="rFragen">0</b></span><span>Änderungen an bestehendem Code <b id="rUmbau">0</b></span><span>Geräte bedient <b id="rBedient">0</b></span></div>
+      <div class="buehne">
+        <div class="reihe"><div class="platz"><span class="lbl">Eingang</span><div id="rEingang"></div></div><div class="platz"><span class="lbl">Arbeitsplatz</span><div id="rArbeit"></div></div></div>
+        <div class="zentrale" id="rZentrale"><div class="zt">🏢 Zentrale</div><div class="dosen"><div class="dose std" id="rDose"><div class="form">⬢ Leg los!</div><div class="dn">eine Steckdose für alle</div><div class="anl">keine Anleitung nötig</div></div></div><div class="zs">jedes Gerät weiß <b>selbst</b>, wie es arbeitet</div></div>
+        <div class="stellen" id="rStellen"></div>
+        <div class="regal"><div class="st">📚 Das Wissen steckt in den Geräte-Klassen</div><div class="chips2" id="rRegal"></div></div>
+        <div class="erledigt" id="rErledigt"><small>erledigt:</small></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== Szene 2 ===================== -->
+  <section class="scene" id="s2">
+    <div class="side links">
+      <div class="sidehead"><h2>😓 Ohne Polymorphie</h2><p>Eine Wühlkiste für <b>alles</b>. Hinein geht alles – heraus kommt eine Überraschung.</p></div>
+      <div class="zaehler"><span>Nachschauen beim Herausholen <b id="kFragen">0</b></span><span>Fehler beim Herausholen <b id="kFehler">0</b></span></div>
+      <div class="buehne">
+        <div class="kisten"><div class="kiste" id="wuehl"><span class="aufschrift">Kiste für ALLES</span></div></div>
+        <div class="hand" id="lHand"></div>
+      </div>
+    </div>
+    <div class="split-v" title="ziehen: Breite links / rechts"></div>
+    <div class="side rechts">
+      <div class="sidehead"><h2>😎 Mit Polymorphie</h2><p><b>Ein</b> Bauplan mit einer Lücke. Der Typ wird beim Bauen eingesetzt.</p></div>
+      <div class="zaehler"><span>Baupläne <b id="bPlaene">1</b></span><span>Kisten <b id="bKisten">1</b></span><span>Fehler beim Herausholen <b id="bFehler">0</b></span></div>
+      <div class="buehne">
+        <div class="bauplan" id="bauplan">📐 Bauplan: Kiste für <span class="luecke" id="luecke">___</span></div>
+        <div class="kisten" id="kisten"></div>
+        <div class="hand" id="rHand"></div>
+      </div>
+    </div>
+  </section>
+  </div>
+
+  <div id="konzept"></div>
+  <div id="erzaehler"></div>
+  <nav>
+    <button id="backBtn" onclick="nav(-1)">◀ zurück</button>
+    <button onclick="nav(0)" title="Taste R">↻ nochmal</button>
+    <button id="nextBtn" onclick="nav(1)">weiter ▶</button>
+    <span id="schritt"></span>
+    <button id="autoBtn" onclick="runAuto()" title="Taste A">⏩ automatisch</button>
+    <button id="presBtn" onclick="togglePresenter()" title="Taste P">🎤 Presenter</button>
+    <button class="vbtn" id="vb0" onclick="setView(0)" title="Taste 1">😓😎 beide Seiten</button>
+    <button class="vbtn" id="vb1" onclick="setView(1)" title="Taste 2">😓 nur ohne</button>
+    <button class="vbtn" id="vb2" onclick="setView(2)" title="Taste 3">😎 nur mit</button>
+    <span>R = nochmal · A = automatisch · P = Presenter · 1/2/3 = Ansicht · H = Polymorphie aus/ein · L = Auflösung · Tab-Wechsel: Q / W</span>
+  </nav>
+</main>
+
+<div id="aufloesung" onclick="if (event.target === this) aufloesung(false)">
+  <div class="inhalt">
+    <button class="zu" onclick="aufloesung(false)">schließen ✕</button>
+    <h2>💡 Polymorphie = „viele Gestalten“</h2>
+    <div class="kern">Wer etwas benutzt, fragt nicht <b>„Was bist du?“</b> – er sagt nur <b>„Leg los!“</b>.<br>Jedes Objekt weiß selbst, wie es das macht. Neues kommt dazu, <b>ohne</b> dass wir Bestehendes umbauen.</div>
+    <div class="zwei">
+      <div><b>🔌 Ein Stecker für alle</b><br>Alle Geräte haben denselben Stecker. Die Zentrale kennt nur den Stecker, nicht die Geräte. Welches Gerät dahintersteckt, zeigt sich erst beim Arbeiten.</div>
+      <div><b>📐 Ein Bauplan für alles</b><br>Ein Bauplan mit einer Lücke für den Typ. Jede Kiste weiß, was hineingehört. Falsches fällt <b>sofort</b> auf – nicht erst beim Herausholen.</div>
+    </div>
+    <p style="margin:18px 0 4px;color:#94a3b8">Wo steckt der Stecker in L02 und L03?</p>
+    <div class="chips" id="chips"></div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let tempo = 1.8;   // 1 = wie bisher, größer = langsamer
+const warte = ms => new Promise(r => setTimeout(r, ms * tempo));
+// CSS-Animationen im selben Tempo abspielen
+document.addEventListener('animationstart', e => { e.target.getAnimations().forEach(a => { if (a.playbackRate !== 1 / tempo) a.updatePlaybackRate(1 / tempo); }); }, true);
+let beschaeftigt = false, aktSzene = 1;
+
+const GERAET = {
+  switch:  { e: '🔀', n: 'Switch', pl: 'Switches',  form: '●', sagt: 'Ich blinke!',      fx: 'blink',  anl: 'Lämpchen blinken lassen' },
+  laptop:  { e: '💻', n: 'Laptop', pl: 'Laptops',  form: '■', sagt: 'Ich starte!',      fx: 'screen', anl: 'Bildschirm einschalten' },
+  drucker: { e: '🖨️', n: 'Drucker', pl: 'Drucker', form: '▲', sagt: 'Ich drucke!',      fx: 'paper',  anl: 'Papier ausgeben' },
+  kamera:  { e: '📷', n: 'Kamera',  form: '◆', sagt: 'Ich fotografiere!', fx: 'flash', anl: 'Blitz auslösen' },
+  roboter: { e: '🤖', n: 'Roboter', form: '★', sagt: 'Ich winke!',       fx: 'wave',   anl: 'Arm bewegen' },
+  antenne: { e: '📡', n: 'Antenne', form: '⬟', sagt: 'Ich funke!',       fx: 'funk',   anl: 'Funksignal senden' },
+  fake:    { e: '🧸', n: 'Test-Gerät', form: '?', sagt: 'Ich tue nur so! ✅', fx: 'blink', anl: '' },
+  box:     { e: '🔊', n: 'Lautsprecher', form: '✚', sagt: 'Ich spiele Musik!', fx: 'tanz', anl: 'Musik abspielen' },
+};
+const ERFINDUNGEN = ['kamera', 'roboter', 'antenne', 'box'];
+
+function erzaehl(html) { $('erzaehler').innerHTML = html; }
+function zaehl(id, plus) { const b = $(id); b.textContent = (+b.textContent) + plus; b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
+function blase(el, text, farbe, ms) {
+  el.querySelectorAll(':scope > .blase').forEach(b => b.remove());
+  const b = document.createElement('div'); b.className = 'blase ' + (farbe || ''); b.textContent = text; el.appendChild(b);
+  if (ms) setTimeout(() => b.remove(), ms * tempo);
+  return b;
+}
+function karte(key, standard) {
+  const g = GERAET[key];
+  const k = document.createElement('div'); k.className = 'karte';
+  k.innerHTML = `<div class="emo">${g.e}</div><div class="nm">${g.n}</div><div class="stecker ${standard ? 'std' : ''}">${standard ? '⬢ Stecker' : g.form}</div><div class="fx"></div>`;
+  return k;
+}
+function effekt(k, key) { const fx = k.querySelector('.fx'); fx.className = 'fx'; void fx.offsetWidth; fx.classList.add('fx-' + GERAET[key].fx); }
+function steuerung(knoepfe) {
+  const st = $('steuer'); st.innerHTML = '';
+  knoepfe.forEach(k => {
+    if (k === '|') { const t = document.createElement('span'); t.className = 'trenn'; st.appendChild(t); return; }
+    const b = document.createElement('button'); b.innerHTML = k.t; if (k.c) b.className = k.c; if (k.id) b.id = k.id;
+    b.onclick = () => { if (k.immer) { k.f(); return; } fuehreAus(k.f); };
+    st.appendChild(b);
+  });
+}
+async function fuehreAus(f) {
+  if (beschaeftigt) return false;
+  beschaeftigt = true; sperren(true);
+  try { await f(); } finally { beschaeftigt = false; sperren(false); }
+  return true;
+}
+function sperren(an) { document.querySelectorAll('#steuer button').forEach(b => { if (!b.classList.contains('aufl')) b.disabled = an; }); if (!an) aktualisiereErfinden(); }
+
+// ===================== Szene 1: Ein Stecker für alle =====================
+let bekannt, erfunden;
+function szene1Start() {
+  bekannt = ['switch', 'laptop', 'drucker']; erfunden = 0;
+  ['lFragen', 'lUmbau', 'lBedient', 'rFragen', 'rUmbau', 'rBedient'].forEach(id => $(id).textContent = '0');
+  ['lEingang', 'lArbeit', 'rEingang', 'rArbeit'].forEach(id => $(id).innerHTML = '');
+  ['lErledigt', 'rErledigt'].forEach(id => $(id).innerHTML = '<small>erledigt:</small>');
+  $('lDosen').innerHTML = '';
+  bekannt.forEach(key => $('lDosen').appendChild(dose(key)));
+  version = 1; konzept('');
+  $('lStellen').innerHTML = STELLEN.map(st => `<div class="stelle" data-st="${st.id}"><div class="st">${st.t}</div><div class="chips2">${bekannt.map(k => chipL(k)).join('')}</div></div>`).join('');
+  $('rStellen').innerHTML = STELLEN.map(st => `<div class="stelle"><div class="st">${st.t}</div><div class="chips2"><span class="cg std">⬢ kennt nur den Stecker</span></div></div>`).join('');
+  $('rRegal').innerHTML = `<span class="cg basis" id="basis">Netzgerät (Basisklasse)</span>` + bekannt.map(k => chipR(k)).join('');
+  steuerung([
+    { t: '🔀 Switch kommt', f: () => bedienen('switch') },
+    { t: '💻 Laptop kommt', f: () => bedienen('laptop') },
+    { t: '🖨️ Drucker kommt', f: () => bedienen('drucker') },
+    '|',
+    { t: '✨ Neues Gerät erfinden', c: 'neu', id: 'erfinden', f: () => bedienen(ERFINDUNGEN[erfunden++]) },
+    { t: '✏️ Ein Detail ändert sich', c: 'neu', f: () => detail() },
+    { t: '➕ Neue Fähigkeit für alle', c: 'neu', f: () => faehigkeit() },
+    { t: '🧪 Testen ohne echtes Gerät', c: 'neu', f: () => testen() },
+    '|',
+    { t: '↺ von vorne', f: async () => szene1Start() },
+    { t: '💡 Auflösung', c: 'aufl', immer: true, f: () => aufloesung(true) },
+  ]);
+  erzaehl('Ein Gerät kommt in die Zentrale. Die Zentrale soll es <b>arbeiten</b> lassen. Klickt auf ein Gerät!');
+}
+function dose(key) {
+  const g = GERAET[key], d = document.createElement('div');
+  d.className = 'dose'; d.dataset.key = key;
+  d.innerHTML = `<div class="form">${g.form}</div><div class="dn">${g.n}</div><div class="anl">📘 Anleitung</div>`;
+  return d;
+}
+function aktualisiereErfinden() { const b = $('erfinden'); if (b) { b.disabled = erfunden >= ERFINDUNGEN.length; } }
+
+async function bedienen(key) {
+  const g = GERAET[key];
+  const neu = !bekannt.includes(key);
+  erzaehl(neu ? `Ein <b>neues</b> Gerät: ${g.e} ${g.n}. So etwas gab es noch nie …`
+              : `${g.e} ${g.n} kommt. <b class="r">Links</b> probiert die Zentrale Steckdose um Steckdose. <b class="g">Rechts</b> sagt sie nur: „Leg los!“`);
+  if (!neu) konzept('');
+  await Promise.all([links(key, neu), rechts(key)]);
+  erzaehl(neu ? `<b class="r">Links</b>: Die Zentrale musste <b>umgebaut</b> werden. <b class="g">Rechts</b>: Das neue Gerät hatte denselben Stecker – es lief <b>sofort</b>.`
+              : `<b class="r">Links</b>: Die Zentrale hat gefragt und die Anleitung gelesen. <b class="g">Rechts</b>: Das Gerät wusste <b>selbst</b>, was zu tun ist.`);
+}
+
+async function links(key, neu) {
+  const g = GERAET[key];
+  const k = karte(key, false);
+  $('lEingang').innerHTML = ''; $('lEingang').appendChild(k);
+  await warte(500);
+  const z = $('lZentrale');
+  let treffer = null;
+  for (const d of [...$('lDosen').children]) {
+    d.className = 'dose versuch';
+    blase(z, `Bist du ein ${GERAET[d.dataset.key].n}?`);
+    zaehl('lFragen', 1);
+    await warte(600);
+    if (d.dataset.key === key) { d.className = 'dose ja'; treffer = d; blase(z, 'Ja! Stecker passt.', 'gruen'); await warte(500); break; }
+    d.className = 'dose nein'; await warte(250); d.className = 'dose';
+  }
+  if (!treffer) {
+    k.classList.add('fremd');
+    blase(z, '❓ Kenne ich nicht! Kein passender Stecker.', 'rot');
+    erzaehl(`<b class="r">Links</b>: Die Zentrale kennt ${g.e} ${g.n} nicht. Jemand muss sie <b>umbauen</b>: neue Steckdose, neue Anleitung – und auch Wartung und Inventur. <b class="g">Rechts</b>: schon fertig.`);
+    await umbauKnopf();
+    const h = document.createElement('div'); h.className = 'hammer'; h.textContent = '🔨'; z.appendChild(h);
+    blase(z, 'Umbau läuft …', 'rot');
+    await warte(1300); h.remove();
+    const d = dose(key); d.classList.add('neu'); $('lDosen').appendChild(d);
+    bekannt.push(key); zaehl('lUmbau', 1);
+    await warte(600);
+    for (const st of document.querySelectorAll('#lStellen .stelle')) {
+      const h2 = document.createElement('div'); h2.className = 'hammer'; h2.textContent = '🔨'; st.appendChild(h2);
+      await warte(700); h2.remove();
+      st.querySelector('.chips2').insertAdjacentHTML('beforeend', chipL(key, 'neu'));
+      zaehl('lUmbau', 1); await warte(300);
+    }
+    await warte(400);
+    d.className = 'dose versuch'; blase(z, `Bist du ein ${g.n}?`); zaehl('lFragen', 1); await warte(600);
+    d.className = 'dose ja'; treffer = d; blase(z, 'Ja! Stecker passt.', 'gruen'); await warte(500);
+    k.classList.remove('fremd');
+  }
+  $('lArbeit').innerHTML = ''; $('lArbeit').appendChild(k); k.classList.add('passt');
+  blase(z, `📘 Anleitung „${g.n}“: ${g.anl}`, '', 2200);
+  effekt(k, key);
+  zaehl('lBedient', 1);
+  await warte(2200);
+  treffer.className = 'dose';
+  $('lArbeit').innerHTML = ''; erledigt('lErledigt', g.e);
+}
+function umbauKnopf() {
+  return new Promise(res => {
+    const b = document.createElement('button'); b.className = 'umbauen'; b.textContent = '🔧 Zentrale umbauen';
+    b.onclick = () => { b.remove(); res(); };
+    $('lZentrale').appendChild(b);
+    if (autoUmbau) { warte(1500).then(() => { if (b.isConnected) { b.remove(); res(); } }); }
+  });
+}
+async function rechts(key) {
+  const g = GERAET[key];
+  if (key !== 'fake' && !$('rRegal').querySelector(`[data-key="${key}"]`)) {
+    konzept(`🧠 Konzept: <b>neue abgeleitete Klasse anlegen</b> – <code>class ${g.n} : Netzgeraet</code>. Bestehender Code bleibt, wie er ist.`);
+    $('rRegal').insertAdjacentHTML('beforeend', chipR(key, 'neu'));
+    blase($('rRegal').parentElement, `neue Klasse ${g.n} – sonst nichts!`, 'gruen', 2200);
+    await warte(900);
+  }
+  const k = karte(key, true);
+  $('rEingang').innerHTML = ''; $('rEingang').appendChild(k);
+  await warte(500);
+  const z = $('rZentrale'), d = $('rDose');
+  d.className = 'dose std ja';
+  blase(z, 'Leg los!', 'gruen', 1800);
+  await warte(500);
+  $('rArbeit').innerHTML = ''; $('rArbeit').appendChild(k); k.classList.add('passt');
+  blase(k, g.sagt, 'gruen');
+  effekt(k, key);
+  zaehl('rBedient', 1);
+  await warte(2200);
+  d.className = 'dose std';
+  $('rArbeit').innerHTML = ''; erledigt('rErledigt', g.e);
+}
+const STELLEN = [{ id: 'wartung', t: '🛠️ Wartung' }, { id: 'inventur', t: '📋 Inventur' }];
+let version = 1;
+function chipL(k, cls) { return `<span class="cg ${cls || ''}" data-key="${k}">📘 ${GERAET[k].n}</span>`; }
+function chipR(k, cls) { return `<span class="cg ${cls || ''}" data-key="${k}">${GERAET[k].e} ${GERAET[k].n}</span>`; }
+function konzept(html) { $('konzept').innerHTML = html; $('konzept').classList.toggle('on', !!html); }
+
+// Szenario: ein Detail ändert sich (Kapselung, override)
+async function detail() {
+  version++;
+  const g = GERAET.drucker;
+  konzept(`🧠 Konzept: <b>Kapselung + override</b> – das Detail steht nur in der Klasse <code>Drucker</code>. Wer den Drucker benutzt, kennt nur den Stecker.`);
+  erzaehl(`Ein Detail ändert sich: Der ${g.e} Drucker druckt ab jetzt <b>doppelseitig</b> (Version ${version}).`);
+  await warte(1200);
+  // links: jede Stelle, die den Drucker kennt, muss angepasst werden
+  const stellen = [$('lDosen').querySelector('[data-key="drucker"] .anl'), ...document.querySelectorAll('#lStellen [data-key="drucker"]')];
+  for (let i = 0; i < stellen.length; i++) {
+    const c = stellen[i];
+    c.classList.add('cg'); c.classList.remove('geaendert', 'vergessen'); c.classList.add('aendern');
+    const ort = i === 0 ? 'Zentrale' : STELLEN[i - 1].t;
+    if (i === stellen.length - 1) {
+      erzaehl(`<b class="r">Links</b>: Zentrale angepasst, Wartung angepasst … und ${ort}? <b>Vergessen!</b> → Fehler, der erst später auffällt.`);
+      await warte(900);
+      c.classList.remove('aendern'); c.classList.add('vergessen'); c.textContent = '⚠️ Drucker v' + (version - 1);
+      await warte(1400);
+      break;
+    }
+    erzaehl(`<b class="r">Links</b>: Das Wissen über den Drucker steckt an <b>vielen Stellen</b>. Jetzt anpassen: ${ort} …`);
+    await warte(1000);
+    c.classList.remove('aendern'); c.classList.add('geaendert'); c.textContent = '📘 Drucker v' + version;
+    zaehl('lUmbau', 1);
+    await warte(500);
+  }
+  // rechts: genau eine Stelle
+  const r = $('rRegal').querySelector('[data-key="drucker"]');
+  r.classList.remove('geaendert'); r.classList.add('aendern');
+  erzaehl(`<b class="g">Rechts</b>: Nur die Klasse Drucker ändert sich – <b>eine</b> Stelle.`);
+  await warte(1000);
+  r.classList.remove('aendern'); r.classList.add('geaendert'); r.textContent = `🖨️ Drucker v${version}`;
+  zaehl('rUmbau', 1);
+  await warte(800);
+  erzaehl(`<b class="r">Links</b>: viele Änderungen – und eine Stelle vergessen. <b class="g">Rechts</b>: eine Änderung, nichts kann vergessen werden.`);
+}
+
+// Szenario: neue Fähigkeit für alle Geräte (gemeinsamer Code in der Basisklasse)
+async function faehigkeit() {
+  konzept(`🧠 Konzept: <b>gemeinsamer Code in der abstrakten Basisklasse</b> – <code>Steckbrief()</code> einmal in <code>Netzgeraet</code> schreiben, alle Unterklassen erben ihn.`);
+  erzaehl(`Neue Anforderung: <b>Jedes</b> Gerät soll einen Steckbrief ausdrucken können.`);
+  await warte(1200);
+  erzaehl(`<b class="r">Links</b>: Jede Stelle braucht für <b>jedes</b> Gerät eigenen Code.`);
+  const alle = [...$('lDosen').querySelectorAll('.anl'), ...document.querySelectorAll('#lStellen .cg')];
+  for (const c of alle) {
+    c.classList.add('cg', 'aendern'); await warte(350);
+    c.classList.remove('aendern'); c.classList.add('geaendert');
+    if (!c.textContent.includes('+')) c.textContent += ' +📝';
+    zaehl('lUmbau', 1);
+  }
+  await warte(500);
+  const b = $('basis');
+  b.classList.add('aendern');
+  erzaehl(`<b class="g">Rechts</b>: <b>einmal</b> in der Basisklasse – alle Geräte erben es.`);
+  await warte(1000);
+  b.classList.remove('aendern'); b.classList.add('geaendert'); if (!b.textContent.includes('+')) b.textContent += ' +📝 Steckbrief';
+  zaehl('rUmbau', 1);
+  $('rRegal').querySelectorAll('[data-key]').forEach(c => { c.classList.add('erbt'); if (!c.textContent.includes('📝')) c.textContent += ' 📝'; });
+  await warte(800);
+  erzaehl(`<b class="r">Links</b>: ${alle.length} Änderungen. <b class="g">Rechts</b>: 1 Änderung.`);
+}
+
+// Szenario: testen ohne echtes Gerät (DI + Fake)
+async function testen() {
+  konzept(`🧠 Konzept: <b>Dependency Injection + Fake</b> – ein Test-Gerät mit demselben Stecker wird von außen hineingesteckt (Unit Test).`);
+  erzaehl(`Wir wollen die Zentrale <b>testen</b> – ohne echtes Papier, ohne echten Toner.`);
+  await warte(1000);
+  const lk = karte('fake', false); $('lEingang').innerHTML = ''; $('lEingang').appendChild(lk);
+  const rk = karte('fake', true); $('rEingang').innerHTML = ''; $('rEingang').appendChild(rk);
+  await warte(700);
+  lk.classList.add('fremd');
+  blase($('lZentrale'), '❓ Kenne ich nicht – nimm einen echten Drucker!', 'rot', 2200);
+  const z = $('rZentrale'); $('rDose').className = 'dose std ja';
+  blase(z, 'Leg los!', 'gruen', 1800);
+  await warte(600);
+  $('rArbeit').innerHTML = ''; $('rArbeit').appendChild(rk); rk.classList.add('passt');
+  blase(rk, 'Ich tue nur so! ✅', 'gruen'); effekt(rk, 'fake');
+  await warte(1800);
+  $('rDose').className = 'dose std'; $('rArbeit').innerHTML = ''; erledigt('rErledigt', '🧸');
+  erzaehl(`<b class="g">Rechts</b>: Test grün – ohne Papier. <b class="r">Links</b>: Der Test muss mit dem <b>echten</b> Drucker laufen …`);
+  $('lEingang').innerHTML = '';
+  await links('drucker', false);
+  erzaehl(`<b class="r">Links</b>: Jeder Testlauf druckt echtes Papier 📄. <b class="g">Rechts</b>: Der Fake hat denselben Stecker – die Zentrale merkt keinen Unterschied.`);
+}
+
+function erledigt(id, e) { const s = document.createElement('span'); s.textContent = e; s.style.animation = 'rein .4s ease'; $(id).appendChild(s); }
+
+// ===================== Szene 2: Ein Bauplan für alles =====================
+let wuehl, kistenInhalt;
+function szene2Start() {
+  wuehl = []; kistenInhalt = {};
+  ['kFragen', 'kFehler', 'bFehler'].forEach(id => $(id).textContent = '0');
+  $('bPlaene').textContent = '1'; $('bKisten').textContent = '0';
+  $('wuehl').innerHTML = '<span class="aufschrift">Kiste für ALLES</span>';
+  $('kisten').innerHTML = ''; $('lHand').innerHTML = ''; $('rHand').innerHTML = ''; $('luecke').textContent = '___';
+  steuerung([
+    { t: '🔀 Switch hineinlegen', f: () => hinein('switch') },
+    { t: '💻 Laptop hineinlegen', f: () => hinein('laptop') },
+    { t: '🖨️ Drucker hineinlegen', f: () => hinein('drucker') },
+    '|',
+    { t: '🫳 Einen Switch herausholen', f: () => heraus('switch') },
+    '|',
+    { t: '↺ von vorne', f: async () => szene2Start() },
+    { t: '💡 Auflösung', c: 'aufl', immer: true, f: () => aufloesung(true) },
+  ]);
+  stempeln('switch', true);
+  erzaehl('Wir wollen Geräte in Kisten aufbewahren – und später genau das herausholen, was wir brauchen.');
+}
+function kisteFuer(key) { return $('kisten').querySelector(`[data-key="${key}"]`); }
+async function stempeln(key, still) {
+  const g = GERAET[key];
+  $('luecke').textContent = g.e + ' ' + g.pl;
+  const bp = $('bauplan'); bp.classList.remove('stempel'); void bp.offsetWidth; bp.classList.add('stempel');
+  const k = document.createElement('div'); k.className = 'kiste klein' + (still ? '' : ' neu'); k.dataset.key = key;
+  k.innerHTML = `<span class="aufschrift">Kiste für ${g.e} ${g.pl}</span>`;
+  $('kisten').appendChild(k); kistenInhalt[key] = [];
+  if (!still) zaehl('bKisten', 1); else $('bKisten').textContent = '1';
+  await warte(900);
+  $('luecke').textContent = '___';
+}
+function ding(e) { const s = document.createElement('span'); s.className = 'ding'; s.textContent = e; return s; }
+
+async function hinein(key) {
+  const g = GERAET[key];
+  // links: alles geht hinein, niemand prüft
+  wuehl.push(key); $('wuehl').appendChild(ding(g.e));
+  // rechts: die Kiste weiß, was hineingehört
+  let k = kisteFuer(key);
+  if (!k) {
+    const sw = kisteFuer('switch');
+    sw.classList.remove('zu'); void sw.offsetWidth; sw.classList.add('zu'); setTimeout(() => sw.classList.remove('zu'), 900);
+    blase(sw, `❌ ${g.n} passt nicht in die Kiste für Switches!`, 'rot', 2000);
+    erzaehl(`<b class="r">Links</b>: ${g.e} rutscht einfach hinein – niemand prüft. <b class="g">Rechts</b>: Die Switch-Kiste lehnt ${g.e} <b>sofort</b> ab.`);
+    await warte(2000);
+    erzaehl(`<b class="g">Rechts</b>: Kein neuer Bauplan nötig – derselbe Bauplan stempelt eine <b>Kiste für ${g.pl}</b>.`);
+    await stempeln(key, false);
+    k = kisteFuer(key);
+  } else {
+    erzaehl(`${g.e} kommt in die Kisten. <b class="r">Links</b>: Wühlkiste. <b class="g">Rechts</b>: die Kiste für ${g.pl}.`);
+  }
+  kistenInhalt[key].push(key); k.appendChild(ding(g.e));
+  await warte(500);
+}
+async function heraus(key) {
+  const g = GERAET[key];
+  $('lHand').innerHTML = ''; $('rHand').innerHTML = '';
+  // links: oben liegt irgendetwas
+  if (!wuehl.length) { $('lHand').innerHTML = 'Wühlkiste ist leer.'; }
+  else {
+    const oben = wuehl.pop(); $('wuehl').lastElementChild.remove();
+    $('lHand').appendChild(ding(GERAET[oben].e));
+    const frage = document.createElement('span'); frage.textContent = `Bist du ein ${g.n}?`; $('lHand').appendChild(frage);
+    zaehl('kFragen', 1);
+    await warte(900);
+    if (oben === key) { frage.textContent = '… Glück gehabt, ein Switch.'; }
+    else {
+      frage.innerHTML = `<span class="boom">💥</span> Das ist ein <b>${GERAET[oben].n}</b>! Fehler erst <b>beim Herausholen</b>.`;
+      zaehl('kFehler', 1);
+    }
+  }
+  // rechts: aus der Switch-Kiste kommt immer ein Switch
+  const k = kisteFuer(key);
+  if (!kistenInhalt[key].length) { $('rHand').innerHTML = 'Kiste für Switches ist leer.'; }
+  else {
+    kistenInhalt[key].pop(); k.lastElementChild.remove();
+    $('rHand').appendChild(ding(g.e));
+    const ok = document.createElement('span'); ok.textContent = '✅ Sicher ein Switch – keine Frage nötig.'; $('rHand').appendChild(ok);
+  }
+  erzaehl(`<b class="r">Links</b> muss man nachschauen – und kann sich irren. <b class="g">Rechts</b> steht auf der Kiste, was drin ist.`);
+  await warte(600);
+}
+
+// ===================== Auflösung und Tabs =====================
+const CHIPS = ['abstrakte Klasse: „ist ein“ Netzgerät', 'Interface: „kann“ Distanzen messen', 'IComparable / IComparer: Sort sagt „Vergleich dich!“', 'IDisposable + using: „Räum auf!“', 'Dependency Injection: der Stecker kommt von außen', 'Unit Tests: ein Fake mit demselben Stecker', 'Generics: ein Bauplan mit einer Lücke', 'Varianz: Kisten sicher weitergeben'];
+function aufloesung(an) {
+  $('aufloesung').classList.toggle('on', an);
+  if (an) { $('chips').innerHTML = CHIPS.map((c, i) => `<span class="chip" style="animation-delay:${0.5 + i * 0.35}s">${c}</span>`).join(''); }
+}
+function szene(n) {
+  if (beschaeftigt) return;
+  stopAuto(); schritt = 0;
+  aktSzene = n;
+  $('s1').classList.toggle('on', n === 1); $('s2').classList.toggle('on', n === 2);
+  $('tab1').classList.toggle('active', n === 1); $('tab2').classList.toggle('active', n === 2);
+  if (n === 1) szene1Start(); else szene2Start();
+  zeigeSchritt();
+}
+
+// ===================== geführter Ablauf: weiter / zurück / nochmal / automatisch =====================
+const ABLAUF = {
+  1: [['🔀 Switch kommt', () => bedienen('switch')], ['💻 Laptop kommt', () => bedienen('laptop')], ['🖨️ Drucker kommt', () => bedienen('drucker')],
+      ['✨ neues Gerät', () => bedienen(ERFINDUNGEN[erfunden++])], ['✏️ Detail ändert sich', () => detail()], ['➕ neue Fähigkeit', () => faehigkeit()],
+      ['🧪 Testen', () => testen()], ['✨ noch ein neues Gerät', () => bedienen(ERFINDUNGEN[erfunden++])]],
+  2: [['🔀 hinein', () => hinein('switch')], ['🔀 hinein', () => hinein('switch')], ['💻 hinein', () => hinein('laptop')], ['🫳 Switch heraus', () => heraus('switch')],
+      ['🖨️ hinein', () => hinein('drucker')], ['🫳 Switch heraus', () => heraus('switch')], ['🫳 Switch heraus', () => heraus('switch')]],
+};
+let schritt = 0, autoUmbau = false, autoLauf = false;
+function zeigeSchritt() {
+  const a = ABLAUF[aktSzene];
+  $('schritt').textContent = schritt < a.length ? `Schritt ${schritt + 1}/${a.length}: ${a[schritt][0]}` : `fertig (${a.length}/${a.length})`;
+  $('backBtn').disabled = schritt === 0; $('nextBtn').disabled = schritt >= a.length;
+}
+async function nav(d) {
+  if (beschaeftigt) return;
+  if (d !== 1) stopAuto();
+  const a = ABLAUF[aktSzene];
+  if (d === 1) {
+    if (schritt >= a.length) return;
+    const f = a[schritt][1]; schritt++; zeigeSchritt();
+    await fuehreAus(f);
+    return;
+  }
+  // zurück bzw. nochmal: von vorne, im Zeitraffer bis vor den Schritt, dann (bei nochmal) den Schritt normal
+  const ziel = d === -1 ? Math.max(0, schritt - 1) : Math.max(0, schritt - 1);
+  const alt = tempo, altAuto = autoUmbau;
+  if (aktSzene === 1) szene1Start(); else szene2Start();
+  tempo = 0.01; autoUmbau = true;
+  for (let i = 0; i < ziel; i++) { await fuehreAus(a[i][1]); }
+  tempo = alt; autoUmbau = altAuto;
+  schritt = ziel; zeigeSchritt();
+  if (d === 0 && ziel < a.length) { await nav(1); }
+}
+async function runAuto() {
+  if (autoLauf) { stopAuto(); return; }
+  autoLauf = true; autoUmbau = true; $('autoBtn').classList.add('on'); $('autoBtn').textContent = '⏸ stopp';
+  while (autoLauf && schritt < ABLAUF[aktSzene].length) { await nav(1); await warte(1200); }
+  stopAuto();
+}
+function stopAuto() { autoLauf = false; autoUmbau = false; const b = $('autoBtn'); if (b) { b.classList.remove('on'); b.textContent = '⏩ automatisch'; } }
+
+// ===================== Trennlinie verschieben =====================
+document.querySelectorAll('.split-v').forEach(h => h.addEventListener('pointerdown', e => {
+  e.preventDefault(); h.setPointerCapture(e.pointerId); h.classList.add('drag'); document.body.classList.add('dragging');
+  const L = h.previousElementSibling, R = h.nextElementSibling;
+  const mv = ev => { const r = h.parentElement.getBoundingClientRect(); const pct = Math.max(20, Math.min(80, (ev.clientX - r.left) / r.width * 100)); L.style.flex = `0 0 ${pct}%`; R.style.flex = '1'; };
+  const up = () => { h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.classList.remove('drag'); document.body.classList.remove('dragging'); };
+  h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up);
+}));
+// ===================== Presenter-Modus und Ansicht =====================
+let presenter = false, view = 0;   // 0 = beide Seiten, 1 = nur ohne Polymorphie, 2 = nur mit Polymorphie
+function applyLayout() {
+  document.body.classList.toggle('presenter', presenter);
+  document.querySelectorAll('.side.links').forEach(e => { e.style.display = view === 2 ? 'none' : ''; if (view !== 0) e.style.flex = ''; });
+  document.querySelectorAll('.side.rechts').forEach(e => { e.style.display = view === 1 ? 'none' : ''; });
+  document.querySelectorAll('.split-v').forEach(e => { e.style.display = view === 0 ? '' : 'none'; });
+  $('presBtn').classList.toggle('on', presenter); [0, 1, 2].forEach(k => $('vb' + k).classList.toggle('on', view === k));
+  $('polyBtn').classList.toggle('on', view === 1); $('polyBtn').textContent = view === 1 ? '👁️ Polymorphie einblenden' : '🙈 Polymorphie ausblenden';
+}
+function togglePresenter() { presenter = !presenter; applyLayout(); }
+// Polymorphie (rechte Seite) aus- und einblenden
+function togglePoly() { setView(view === 1 ? 0 : 1); }
+function setView(v) { view = v; applyLayout(); }
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') aufloesung(false);
+  if (e.key === 'l' || e.key === 'L') aufloesung(!$('aufloesung').classList.contains('on'));
+  if (e.key === 'q' || e.key === 'Q') szene(1); if (e.key === 'w' || e.key === 'W') szene(2);
+  if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); nav(1); }
+  if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); nav(-1); }
+  if (e.key === 'r' || e.key === 'R') nav(0);
+  if (e.key === 'a' || e.key === 'A') runAuto();
+  if (e.key === 'p' || e.key === 'P') togglePresenter();
+  if (e.key === 'h' || e.key === 'H') togglePoly();
+  if (e.key === '1' || e.key === '2' || e.key === '3') setView(Number(e.key) - 1);
+});
+szene(1);
+applyLayout();
+</script>
+</body>
+</html>

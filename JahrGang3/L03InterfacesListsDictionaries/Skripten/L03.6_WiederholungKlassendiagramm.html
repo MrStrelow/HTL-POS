@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<script>
+/* LANGSAMES-SCROLLEN: Springt die Animation zu einer anderen Code-Stelle, wird langsam
+   dorthin gescrollt (sanft an- und abbremsen), damit man mit den Augen folgen kann. */
+(function () {
+  function langsam(box, ziel, ms) {
+    const start = box.scrollTop, max = box.scrollHeight - box.clientHeight;
+    ziel = Math.max(0, Math.min(max, ziel));
+    const weg = ziel - start;
+    if (Math.abs(weg) < 2) { return; }
+    const dauer = Math.min(1400, ms + Math.abs(weg) * 0.6);
+    const t0 = performance.now(), id = (box._scrollId || 0) + 1;
+    box._scrollId = id;
+    const schritt = (t) => {
+      if (box._scrollId !== id) { return; }
+      const x = Math.min(1, (t - t0) / dauer);
+      const e = x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
+      box.scrollTop = start + weg * e;
+      if (x < 1) { requestAnimationFrame(schritt); }
+    };
+    requestAnimationFrame(schritt);
+  }
+  function scrollBox(e) {
+    let p = e.parentElement;
+    while (p && p !== document.body && p !== document.documentElement) {
+      const oy = getComputedStyle(p).overflowY;
+      if ((oy === 'auto' || oy === 'scroll') && p.scrollHeight > p.clientHeight) { return p; }
+      p = p.parentElement;
+    }
+    return document.scrollingElement || document.documentElement;
+  }
+  window.slowScroll = langsam;
+  Element.prototype.scrollIntoView = function (opt) {
+    const block = (opt && typeof opt === 'object' && opt.block) || (opt === false ? 'end' : 'start');
+    const box = scrollBox(this);
+    const r = this.getBoundingClientRect();
+    const seite = box === document.scrollingElement || box === document.documentElement;
+    const b = seite ? { top: 0, bottom: window.innerHeight, height: window.innerHeight } : box.getBoundingClientRect();
+    let d;
+    if (block === 'center') { d = r.top + r.height / 2 - (b.top + b.height / 2); }
+    else if (block === 'nearest') {
+      if (r.top < b.top) { d = r.top - b.top - 8; }
+      else if (r.bottom > b.bottom) { d = r.bottom - b.bottom + 8; }
+      else { return; }
+    }
+    else if (block === 'end') { d = r.bottom - b.bottom; }
+    else { d = r.top - b.top; }
+    langsam(box, box.scrollTop + d, 700);
+  };
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wiederholung L02 + L03: Das Kabelnetz als Klassendiagramm</title>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  * { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; box-sizing: border-box; }
+  :root {
+    --bg: #020617; --panel: #0f172a; --panel2: #1e293b; --line: #334155;
+    --text: #f8fafc; --muted: #94a3b8; --accent: #38bdf8;
+    --ok: #10b981; --okbg: #062a22; --bad: #ef4444; --badbg: #3b0d10; --kw: #c084fc; --str: #fbbf24;
+  }
+  html, body { margin: 0; height: 100%; }
+  body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); display: flex; flex-direction: column; overflow: hidden; }
+  header { background: var(--panel); border-bottom: 1px solid var(--line); padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+  header h1 { margin: 0; font-size: 19px; color: var(--accent); }
+  header p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+  .legend { display: flex; gap: 10px; align-items: center; font-size: 12px; color: var(--muted); }
+  .chip { display: inline-block; padding: 2px 8px; border-radius: 6px; font-weight: 700; font-size: 12px; }
+  .chip.bad { background: var(--badbg); color: #fca5a5; border: 1px solid var(--bad); }
+  .chip.ok { background: var(--okbg); color: #6ee7b7; border: 1px solid var(--ok); }
+  main { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 12px 16px; overflow: hidden; min-height: 0; }
+  #titlebar { display: flex; align-items: baseline; gap: 12px; }
+  #title { font-size: 22px; font-weight: 700; margin: 0; }
+  #title .nr { color: var(--muted); font-weight: 600; margin-right: 6px; }
+  #counter { color: #e2e8f0; font-size: 38px; font-weight: 800; white-space: nowrap; padding: 2px 14px; border-radius: 12px; }
+  #counter.glare { animation: zaehlerglare 1.2s ease; }
+  @keyframes zaehlerglare { 0% { background: transparent; text-shadow: none; } 30% { background: rgba(250,204,21,.35); color: #fff; text-shadow: 0 0 18px #facc15, 0 0 36px #facc15; box-shadow: 0 0 28px 8px rgba(250,204,21,.55); } 100% { background: transparent; text-shadow: none; box-shadow: none; } }
+  #content { flex: 1; min-height: 0; display: flex; gap: 12px; }
+  .pane { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; min-height: 0; }
+  .panehead { background: #020617; border-bottom: 1px solid var(--line); padding: 6px 14px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); display: flex; justify-content: space-between; }
+  #left { width: 72%; }
+  #right { flex: 1; min-width: 0; }
+  #viewport { flex: 1; position: relative; overflow: hidden; background: radial-gradient(circle at center, #0b1430 0%, #020617 80%); }
+  #canvas { position: absolute; left: 0; top: 0; width: 1760px; height: 1000px; transform-origin: 0 0; transition: transform .9s cubic-bezier(.4, 0, .2, 1); }
+  #edges { position: absolute; left: 0; top: 0; width: 1760px; height: 1000px; overflow: visible; pointer-events: none; z-index: 1; }
+  #text { flex: 1; min-height: 0; overflow: auto; padding: 10px 16px; font-size: 15px; line-height: 1.5; }
+  #text p { margin: 7px 0; }
+  #text code { font-family: 'Fira Code', monospace; background: var(--panel2); padding: 1px 5px; border-radius: 4px; font-size: 13px; }
+  #text .k { font-weight: 700; padding: 6px 10px; border-radius: 8px; margin: 4px 0 8px; }
+  #text .k.bad { background: var(--badbg); border-left: 4px solid var(--bad); }
+  #text .k.ok { background: var(--okbg); border-left: 4px solid var(--ok); }
+  #text .k.info { background: rgba(56,189,248,.12); border-left: 4px solid var(--accent); }
+  #text .test { background: var(--panel2); border-radius: 8px; padding: 6px 10px; margin: 8px 0; font-size: 14px; }
+  #text .frage { border: 1px dashed var(--str); color: #fde68a; border-radius: 8px; padding: 6px 10px; margin: 8px 0; }
+  #text .stoff { color: var(--muted); font-size: 12.5px; margin-top: 10px; }
+  #text table { border-collapse: collapse; font-size: 13px; margin: 6px 0; width: 100%; }
+  #text td, #text th { border: 1px solid var(--line); padding: 4px 6px; text-align: left; vertical-align: top; }
+  nav { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; }
+  nav button { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 7px 18px; font-size: 15px; cursor: pointer; }
+  nav button:hover { border-color: var(--accent); }
+  nav button:disabled { opacity: .35; cursor: default; }
+  nav button.on { border-color: var(--accent); color: var(--accent); background: rgba(56,189,248,.15); }
+  nav span { color: var(--muted); font-size: 12px; }
+  nav button#autoBtn.on { border-color: var(--ok); color: var(--ok); }
+  nav select { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 7px 8px; font-size: 14px; }
+  .split-v { flex: none; width: 8px; margin: 0 -6px; cursor: col-resize; border-radius: 4px; position: relative; z-index: 2; }
+  .split-v:hover, .split-v.drag { background: var(--accent); }
+  body.dragging { user-select: none; }
+  body.presenter header p, body.presenter .legend { display: none; }
+  #dots { display: flex; gap: 4px; }
+  #dots i { width: 11px; height: 11px; border-radius: 50%; background: var(--panel2); border: 1px solid var(--line); cursor: pointer; }
+  #dots i.rot { background: #7f1d1d; } #dots i.gruen { background: #065f46; } #dots i.info { background: #0c4a6e; }
+  #dots i.cur { outline: 2px solid var(--text); outline-offset: 1px; }
+
+  /* ---------- Klassendiagramm ---------- */
+  .box { position: absolute; z-index: 2; min-width: 80px; width: max-content; background: var(--okbg); border: 2px solid var(--ok); border-radius: 6px; font-size: 13px; color: #d1fae5; }
+  .box.lib { border-style: dashed; }
+  .box.libif { box-shadow: 0 0 18px 6px rgba(250,204,21,.55), 0 0 0 2px rgba(250,204,21,.5); background: linear-gradient(rgba(250,204,21,.12), rgba(250,204,21,.12)), var(--okbg); }
+  .box.libif .lib-tag { color: #fde68a; }
+  .box.bad { background: var(--badbg); border-color: var(--bad); color: #fecaca; }
+  .box .bh { text-align: center; padding: 5px 10px 4px; border-bottom: 1px solid rgba(16,185,129,.55); }
+  .box.bad .bh { border-bottom-color: rgba(239,68,68,.6); }
+  .box .st { font-size: 11px; color: var(--muted); }
+  .box .bn { font-weight: 700; font-size: 15px; color: #fff; }
+  .box .bn.it { font-style: italic; }
+  .box .lib-tag { font-size: 10px; color: var(--muted); }
+  .box .sec { padding: 3px 0; min-height: 8px; }
+  .box .sec + .sec { border-top: 1px solid rgba(16,185,129,.55); }
+  .box.bad .sec + .sec { border-top-color: rgba(239,68,68,.6); }
+  .row { padding: 1px 10px; white-space: nowrap; font-family: 'Inter', sans-serif; }
+  .row.it { font-style: italic; }
+  .row.wh { font-size: 11.5px; color: var(--muted); padding-left: 26px; }
+  .row.bad { background: rgba(239,68,68,.35); color: #fff; }
+  .row.spaeter { background: rgba(245,158,11,.32); color: #fff; box-shadow: inset 3px 0 0 #f59e0b; }
+  .row.spaeter.neu { animation: rowneuorange 2.4s ease forwards; }
+  @keyframes rowneuorange { 0% { background: rgba(245,158,11,.95); } 100% { background: rgba(245,158,11,.32); } }
+  .regel { margin: 10px 0; padding: 8px 12px; border-left: 4px solid #a855f7; background: rgba(168,85,247,.14); border-radius: 6px; color: #f3e8ff; }
+  .note.regel { border-color: #a855f7; background: #1e1030; }
+  .note.spaeter { border-color: #f59e0b; background: #261a05; }
+  .chip.spaeter { background: rgba(245,158,11,.18); color: #fcd34d; border: 1px solid #f59e0b; }
+  .row.neu { animation: rowneu 2.4s ease forwards; }
+  .row.bad.neu { animation: rowneubad 2.4s ease forwards; }
+  @keyframes rowneu { 0% { background: rgba(16,185,129,.85); color: #fff; } 100% { background: rgba(16,185,129,.28); } }
+  @keyframes rowneubad { 0% { background: rgba(239,68,68,.95); } 100% { background: rgba(239,68,68,.35); } }
+  .row.weg { background: rgba(239,68,68,.25); text-decoration: line-through 2px #f87171; animation: rowweg 1.4s ease forwards; overflow: hidden; }
+  .row.weg { opacity: .85; }
+  @keyframes rowweg { 0% { background: rgba(239,68,68,.75); text-decoration-color: transparent; } 100% { background: rgba(239,68,68,.25); } }
+  .box.neu { animation: boxneu 2.2s ease; }
+  .box.bad.neu { animation: boxneubad 2.2s ease; }
+  @keyframes boxneu { 0% { box-shadow: 0 0 0 10px rgba(16,185,129,.75); transform: scale(1.04); } 100% { box-shadow: 0 0 0 0 rgba(16,185,129,0); transform: none; } }
+  @keyframes boxneubad { 0% { box-shadow: 0 0 0 10px rgba(239,68,68,.8); transform: scale(1.04); } 100% { box-shadow: 0 0 0 0 rgba(239,68,68,0); transform: none; } }
+  .box.weg { animation: boxweg 1.4s ease forwards; background: var(--badbg); border-color: var(--bad); }
+  .box.weg .bn { text-decoration: line-through 3px #f87171; }
+  @keyframes boxweg { 0% { box-shadow: 0 0 0 10px rgba(239,68,68,.8); } 100% { box-shadow: 0 0 0 0 rgba(239,68,68,0); } }
+  .box.weg { opacity: .8; }
+  .tag { position: absolute; top: -13px; right: 8px; background: #0c4a6e; color: #e0f2fe; border: 1px solid var(--accent); border-radius: 10px; font-size: 11px; font-weight: 700; padding: 1px 8px; white-space: nowrap; animation: tagin .6s ease; }
+  @keyframes tagin { from { opacity: 0; transform: translateY(6px); } }
+  .still { animation: none !important; }
+  .note { position: absolute; z-index: 3; background: #1c1917; border: 2px dashed var(--ok); border-radius: 4px 14px 4px 4px; padding: 7px 10px; font-size: 13.5px; line-height: 1.4; color: #e7e5e4; animation: tagin .6s ease; }
+  .note.bad { border-color: var(--bad); background: #2a0a0c; }
+  .note code { font-family: 'Fira Code', monospace; font-size: 12.5px; color: #fde68a; }
+  .note b { color: #fff; }
+  #edges text { font-family: 'Inter', sans-serif; font-size: 12px; paint-order: stroke; stroke: #020617; stroke-width: 4px; stroke-linejoin: round; }
+  #edges .e { fill: none; stroke-width: 2; }
+  #edges .e.neu { animation: eneu 1.6s ease; }
+  @keyframes eneu { 0% { stroke-width: 6; } 100% { stroke-width: 2; } }
+  #edges .e.dash { stroke-dasharray: 7 5; }
+  #edges .e.weg { opacity: .55; stroke: #f87171 !important; stroke-dasharray: 3 5; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>🔌 Wiederholung L02 + L03: Das Kabelnetz als Klassendiagramm</h1>
+    <p>Weiter: Pfeiltasten ← → oder Leertaste · F = Fokus / Gesamtbild · R = nochmal · A = automatisch · P = Presenter · 1/2/3 = Ansicht</p>
+  </div>
+  <div class="legend">
+    <span class="chip bad">rot = schlecht für Polymorphie</span>
+    <span class="chip ok">grün = gut</span>
+    <span class="chip spaeter">orange = geht nur mit if – später LINQ / Visitor</span>
+  </div>
+</header>
+<main>
+  <div id="titlebar"><h2 id="title"></h2><span id="counter"></span></div>
+  <div id="content">
+    <section id="left" class="pane"><div class="panehead"><span>🗺️ Klassendiagramm</span><span id="viewinfo"></span></div><div id="viewport"><div id="canvas"><svg id="edges"></svg></div></div></section>
+    <div class="split-v" id="sv" title="ziehen: Breite von Diagramm / Erklärung"></div>
+    <section id="right" class="pane"><div class="panehead"><span>💡 Erklärung</span></div><div id="text"></div></section>
+  </div>
+  <nav>
+    <button id="backBtn" onclick="go(-1)">◀ zurück</button>
+    <button onclick="replay()" title="Taste R">↻ nochmal</button>
+    <button id="nextBtn" onclick="go(1)">weiter ▶</button>
+    <button id="autoBtn" onclick="runAuto()" title="Taste A">⏩ automatisch</button>
+    <button id="focusBtn" onclick="toggleFocus()" title="Taste F">🗺️ Gesamtbild</button>
+    <button id="presBtn" onclick="togglePresenter()" title="Taste P">🎤 Presenter</button>
+    <button class="vbtn" id="vb0" onclick="setView(0)" title="Taste 1">🗺️💡 Diagramm + Erklärung</button>
+    <button class="vbtn" id="vb1" onclick="setView(1)" title="Taste 2">🗺️ nur Diagramm</button>
+    <button class="vbtn" id="vb2" onclick="setView(2)" title="Taste 3">💡 nur Erklärung</button>
+    <select id="tempo" title="Tempo der Animation" onchange="tempo = +this.value; canvas.style.transitionDuration = (0.9 * tempo) + 's'"><option value="1">⏱️ normal</option><option value="1.8" selected>⏱️ langsamer</option><option value="2.6">⏱️ sehr langsam</option></select>
+    <div id="dots"></div>
+    <span>R = nochmal · A = automatisch · P = Presenter · 1/2/3 = Ansicht · F = Fokus</span>
+  </nav>
+</main>
+
+<script>
+// ===================== Positionen im Diagramm (x, y, Mindestbreite) =====================
+const P = {
+  Position: [20, 20, 190], IHatPosition: [300, 20, 230],
+  Netzgeraet: [40, 170, 300], IComparable: [440, 215, 175],
+  Switch: [20, 400, 280], Laptop: [330, 400, 220],
+  Verzeichnis: [20, 660, 410],
+  Kabelnetz: [585, 300, 480],
+  IComparer: [1330, 20, 220], NachAnzahlKabel: [1075, 145, 260], NachDistanzZu: [1360, 145, 330],
+  IDistanz: [1200, 370, 300],
+  Luftlinie: [1090, 540, 110], Kabelkanal: [1215, 540, 125], Hops: [1355, 540, 170], FakeDistanz: [1540, 540, 190],
+  Exception: [745, 640, 150], KabelnetzException: [585, 750, 280], KabelnetzFehler: [585, 750, 300],
+  SwitchNichtGefundenException: [455, 880, 280], KeinKabelException: [760, 880, 270],
+  IDisposable: [1210, 720, 170], IEnumerable: [950, 650, 210], Protokoll: [1160, 840, 270],
+};
+
+// ===================== Werkzeuge zum Beschreiben eines Schritts =====================
+// Zeile: "!" am Anfang = rot (schlecht), "{abstract}" = kursiv, "§" = where-Zeile
+function box(s, id, o) { const p = P[id]; s.boxes[id] = Object.assign({ x: p[0], y: p[1], w: p[2], f: [], m: [] }, o); }
+function del(s, ...ids) { ids.forEach(id => { delete s.boxes[id]; Object.keys(s.edges).forEach(e => { if (s.edges[e].a === id || s.edges[e].b === id) delete s.edges[e]; }); }); }
+function edge(s, id, a, b, t, l, o) { s.edges[id] = Object.assign({ a, b, t, l: l || '' }, o || {}); }
+function note(s, id, x, y, w, to, html, bad) { s.notes[id] = { x, y, w, to, html, bad: bad === true, spaeter: bad === 'spaeter', regel: bad === 'regel' }; }
+function add(s, id, sec, rows, nach) {
+  const arr = s.boxes[id][sec];
+  if (nach === undefined) { arr.push(...rows); return; }
+  const i = arr.indexOf(nach); arr.splice(i + 1, 0, ...rows);
+}
+function swap(s, id, sec, alt, neu) { const arr = s.boxes[id][sec]; const i = arr.indexOf(alt); arr.splice(i, 1, ...[].concat(neu)); }
+function rem(s, id, sec, rows) { s.boxes[id][sec] = s.boxes[id][sec].filter(r => !rows.includes(r)); }
+
+// ===================== Die Schritte =====================
+const STEPS = [
+{ k: 'info', t: 'Das Kabelnetz – heute nur als Klassendiagramm',
+  run(s) {},
+  text: `<div class="k info">Wir bauen das Kabelnetz aus Aufgabe02 noch einmal auf – diesmal nur das Klassendiagramm.</div>
+  <p>Bei jedem Schritt machen wir zuerst einen <b>typischen Fehler</b>: <span class="chip bad">rot</span> = schlecht für Polymorphie.</p>
+  <p>Danach bessern wir aus: <span class="chip ok">grün</span> = gut. Am Ende ist das ganze Diagramm grün – bis auf zwei <span class="chip spaeter">orange</span> Stellen: Dort brauchen wir noch ein <code>if</code>. Die Lösung dafür lernen wir später.</p>
+  <div class="test">🧪 <b>Polymorphie-Test</b> bei jedem Schritt:<br>Kommt etwas <b>Neues</b> dazu (ein Gerät, eine Messart, eine Reihenfolge) – muss ich dann eine <b>bestehende</b> Klasse ändern?</div>
+  <p><b>Die Pfeile im Diagramm</b></p>
+  <table>
+    <tr><td><svg width="74" height="16"><line x1="2" y1="8" x2="60" y2="8" stroke="#10b981" stroke-width="2"/><path d="M60,2 L72,8 L60,14 Z" fill="#0f172a" stroke="#10b981" stroke-width="2"/></svg></td><td><b>erbt</b> von einer Klasse – „ist ein“</td></tr>
+    <tr><td><svg width="74" height="16"><line x1="2" y1="8" x2="60" y2="8" stroke="#10b981" stroke-width="2" stroke-dasharray="7 5"/><path d="M60,2 L72,8 L60,14 Z" fill="#0f172a" stroke="#10b981" stroke-width="2"/></svg></td><td><b>setzt ein Interface um</b> – „kann“</td></tr>
+    <tr><td><svg width="74" height="16"><line x1="2" y1="8" x2="70" y2="8" stroke="#10b981" stroke-width="2"/><path d="M60,2 L71,8 L60,14" fill="none" stroke="#10b981" stroke-width="2"/></svg></td><td><b>hat</b> (Feld oder Property)</td></tr>
+    <tr><td><svg width="74" height="16"><line x1="2" y1="8" x2="70" y2="8" stroke="#10b981" stroke-width="2" stroke-dasharray="7 5"/><path d="M60,2 L71,8 L60,14" fill="none" stroke="#10b981" stroke-width="2"/></svg></td><td><b>verwendet</b> bzw. <b>wirft</b></td></tr>
+  </table>
+  <p>Gestrichelter Rahmen = kommt fertig aus .NET. Gelb leuchtend = ein <b>Interface</b>, das es in .NET schon gibt.</p>` },
+
+{ k: 'gruen', n: 1, t: 'Position und IHatPosition',
+  run(s) {
+    box(s, 'Position', { name: 'Position', st: '«record»', f: ['+ X : int {get}', '+ Y : int {get}'] });
+    box(s, 'IHatPosition', { name: 'IHatPosition', st: '«interface»', it: true, f: ['+ Name : string {get}', '+ Position : Position {get}'] });
+    edge(s, 'hp-pos', 'IHatPosition', 'Position', 'assoc', 'Position');
+    note(s, 'r1', 560, 20, 260, 'IHatPosition', `📏 <b>Mit Interface beginnen</b>`, 'regel');
+  },
+  text: `<div class="k ok">✅ Zwei Bausteine, die alle anderen verwenden.</div>
+  <p><code>Position</code> ist ein <b>record</b>: ein Referenztyp mit <b>Wertsemantik</b>. Er ist unveränderlich.</p>
+  <p><code>new Position(30, 40)</code> ist gleich jeder anderen <code>Position(30, 40)</code>. Darum ist sie ein guter <b>Key</b> für ein Dictionary.</p>
+  <p><code>IHatPosition</code> ist ein <b>Vertrag</b>: Wer ihn umsetzt, <b>hat</b> einen Namen und eine Position. Ein Interface hat keine Felder – aber es darf Properties verlangen.</p>
+  <div class="test">🧪 Alles, was eine Position hat, können wir später <b>gleich behandeln</b> – egal ob Switch, Laptop oder Drucker.</div>
+  <div class="regel">📏 Daumenregel 1: <b>Mit einem Interface beginnen</b> („kann“).</div>
+  <div class="stoff">Stoff: L03.1 (Was darf ein Key sein?) · L03.2 (hat-Beziehung im Vertrag)</div>` },
+
+{ k: 'rot', n: 2, t: 'Switch und Laptop – jeder für sich',
+  run(s) {
+    box(s, 'Switch', { name: 'Switch', bad: true, f: ['!+ Name : string {get}', '!+ Mac : string {get}', '!+ Position : Position {get}', '- _nachbarn : List<Switch>', '+ Nachbarn : IReadOnlyList<Switch> {get}'], m: ['+ Switch(name, mac, position)', '!+ Steckbrief() : string', '+ Verbinden(anderer : Switch) : bool'] });
+    box(s, 'Laptop', { name: 'Laptop', bad: true, f: ['!+ Name : string {get}', '!+ Mac : string {get}', '!+ Position : Position {get}'], m: ['+ Laptop(name, mac, position)', '!+ Steckbrief() : string'] });
+    edge(s, 'sw-self', 'Switch', 'Switch', 'self', 'Nachbarn *');
+    note(s, 'n2', 40, 615, 470, null, `<b>List&lt;???&gt;</b> geraete = { server, anna };<br>Switch und Laptop haben <b>keinen gemeinsamen Typ</b>.<br>Name, Position und Steckbrief() stehen <b>zweimal</b> da.`, true);
+  },
+  text: `<div class="k bad">❌ Switch und Laptop schreiben Name, Position und Steckbrief() jeweils selbst.</div>
+  <p>Das ist <b>doppelter Code</b>. Eine Änderung am Steckbrief müssen wir an zwei Stellen machen.</p>
+  <p>Es gibt <b>keinen gemeinsamen Typ</b>. In welche Liste passen beide? Nur in <code>List&lt;object&gt;</code> – und <code>object</code> kennt weder Name noch Steckbrief().</p>
+  <div class="frage">❓ Begründe, warum hier eine Basisklasse fehlt.</div>
+  <div class="test">🧪 Ein <b>Drucker</b> kommt dazu → die dritte Kopie von Name, Position und Steckbrief(). ❌</div>` },
+
+{ k: 'gruen', n: 2, t: 'Netzgeraet: eine abstrakte Basisklasse',
+  run(s) {
+    box(s, 'Netzgeraet', { name: 'Netzgeraet', st: '«abstract»', it: true, f: ['+ Name : string {get}', '+ Mac : string {get}', '+ Position : Position {get}', '+ {abstract} Art : string {get}'], m: ['# Netzgeraet(name, mac, position)', '+ Steckbrief() : string'] });
+    box(s, 'Switch', { name: 'Switch', f: ['- _nachbarn : List<Switch>', '+ Nachbarn : IReadOnlyList<Switch> {get}', '+ Art : string {get}'], m: ['+ Switch(name, mac, position)', '+ Verbinden(anderer : Switch) : bool'] });
+    box(s, 'Laptop', { name: 'Laptop', f: ['+ Art : string {get}'], m: ['+ Laptop(name, mac, position)'] });
+    edge(s, 'ng-hp', 'Netzgeraet', 'IHatPosition', 'impl');
+    edge(s, 'sw-ng', 'Switch', 'Netzgeraet', 'ext');
+    edge(s, 'lt-ng', 'Laptop', 'Netzgeraet', 'ext');
+    note(s, 'r2', 400, 190, 300, 'Netzgeraet', `📏 <b>Abstrakte Klasse dazwischen</b>, wenn Code doppelt wird – <b>Interface bleibt darüber</b>`, 'regel');
+  },
+  text: `<div class="k ok">✅ Gemeinsamer Zustand und gemeinsamer Code wandern in die abstrakte Klasse <code>Netzgeraet</code>.</div>
+  <p>Switch und Laptop <b>sind</b> Netzgeräte (durchgezogener Pfeil). Name, Mac, Position und Steckbrief() erben sie. Jedes Netzgerät hat <b>immer</b> eine MAC-Adresse – darum steht sie im Konstruktor.</p>
+  <p><code>Art</code> ist <b>abstract</b> (kursiv): Jede Unterklasse muss sie mit <code>override</code> schreiben.</p>
+  <p>Warum abstrakt? Eine normale Klasse bräuchte für Art einen Platzhalter. <code>new Netzgeraet(…)</code> ergäbe ein sinnloses Objekt – abstrakt verbietet es (CS0144).</p>
+  <p><code>Netzgeraet</code> setzt <code>IHatPosition</code> um (gestrichelter Pfeil). Damit erfüllen auch Switch und Laptop den Vertrag.</p>
+  <div class="test">🧪 <code>List&lt;Netzgeraet&gt;</code> nimmt Switch <b>und</b> Laptop. <code>g.Art</code> antwortet jedes Mal anders – <b>dynamische Polymorphie</b>.<br>Drucker kommt dazu → <code>class Drucker : Netzgeraet</code>, sonst nichts. ✅</div>
+  <div class="regel">📏 Daumenregel 2: <b>Abstrakte Klasse dazwischen, wenn Code doppelt wird – das Interface bleibt darüber</b> (Skelett-Implementierung).</div>
+  <div class="stoff">Stoff: L03.2 (Klasse → abstrakte Klasse → Interface, Interface oder abstrakte Klasse?)</div>` },
+
+{ k: 'rot', n: 3, t: 'Das Kabelnetz bekommt die Messart als Text',
+  run(s) {
+    box(s, 'Kabelnetz', { name: 'Kabelnetz', f: ['!- _messart : string'], m: ['!+ Kabelnetz(messart : string)', '!+ Kabellaenge(a : Switch, b : Switch) : double'] });
+    note(s, 'n3', 1085, 310, 420, 'Kabelnetz', `<b>Kabellaenge</b> fragt nach:<br><code>if (_messart == "Luftlinie") { … }</code><br><code>else if (_messart == "Kabelkanal") { … }</code><br><code>else if (_messart == "Hops") { … }</code>`, true);
+  },
+  text: `<div class="k bad">❌ Das Kabelnetz bekommt die Messart als <code>string</code> und entscheidet selbst, wie es rechnet.</div>
+  <p>In <code>Kabellaenge</code> steht eine if-Kette. Das Kabelnetz <b>fragt</b>: Bist du Luftlinie? Bist du Kabelkanal? Bist du Hops?</p>
+  <p>Das Kabelnetz kennt damit <b>jede</b> Messart. Es ist fest damit verdrahtet.</p>
+  <div class="frage">❓ Begründe, was passiert, wenn eine neue Messart „Laser“ dazukommt.</div>
+  <div class="test">🧪 Laser kommt dazu → <b>Kabelnetz ändern</b>. ❌<br>Ein Tippfehler (<code>"Luftlinei"</code>) fällt erst beim Ausführen auf.</div>` },
+
+{ k: 'gruen', n: 3, t: 'IDistanz und Dependency Injection',
+  run(s) {
+    box(s, 'IDistanz', { name: 'IDistanz', st: '«interface»', it: true, f: ['+ Name : string {get}'], m: ['+ Berechnen(a : Position, b : Position) : double'] });
+    box(s, 'Luftlinie', { name: 'Luftlinie' });
+    box(s, 'Kabelkanal', { name: 'Kabelkanal' });
+    box(s, 'Hops', { name: 'Hops', f: ['- _wert : double'], m: ['+ Hops(wert : double = 1)'] });
+    box(s, 'Kabelnetz', { name: 'Kabelnetz', f: ['- _distanz : IDistanz'], m: ['+ Kabelnetz(distanz : IDistanz)', '+ Kabellaenge(a : Switch, b : Switch) : double'] });
+    edge(s, 'lu-id', 'Luftlinie', 'IDistanz', 'impl');
+    edge(s, 'kk-id', 'Kabelkanal', 'IDistanz', 'impl');
+    edge(s, 'ho-id', 'Hops', 'IDistanz', 'impl');
+    edge(s, 'kn-id', 'Kabelnetz', 'IDistanz', 'assoc', '_distanz', { pa: [1, .3], pb: [0, .5] });
+  },
+  text: `<div class="k ok">✅ Jede Messart ist eine eigene Klasse und setzt den Vertrag <code>IDistanz</code> um.</div>
+  <p>Das Kabelnetz <b>hat</b> ein <code>IDistanz</code> (Pfeil). Es bekommt es über den <b>Konstruktor</b>: <b>Dependency Injection</b>.</p>
+  <p><code>Kabellaenge</code> fragt nicht mehr. Es sagt nur: <code>_distanz.Berechnen(a, b)</code>. Wie gerechnet wird, weiß das Objekt selbst.</p>
+  <p>Welche Messart verwendet wird, entscheidet <code>Program.cs</code> (Composition Root): <b>Inversion of Control</b>.</p>
+  <div class="test">🧪 Laser kommt dazu → <code>class Laser : IDistanz</code>. Das Kabelnetz bleibt, wie es ist. ✅</div>
+  <div class="stoff">Stoff: L03.2 (Interfaces) · L03.3 (gegen ein Interface, DI, IoC)</div>` },
+
+{ k: 'rot', n: 4, t: 'Ein Verzeichnis für alles – mit object',
+  run(s) {
+    box(s, 'Verzeichnis', { name: 'Verzeichnis', bad: true, f: ['!- _nachName : Dictionary<string, object>', '!- _nachPosition : Dictionary<Position, object>'], m: ['+ Verzeichnis(kapazitaet : int = 16)', '!+ Hinzufuegen(neu : object) : bool', '!+ Finde(name : string) : object?', '!+ An(position : Position) : object?', '+ Entfernen(name : string) : bool', '!+ Alle() : List<object>'] });
+    add(s, 'Kabelnetz', 'f', ['!+ Geraete : Verzeichnis {get}']);
+    edge(s, 'kn-vz', 'Kabelnetz', 'Verzeichnis', 'assoc', 'Geraete', { bad: true, pa: [0, .45], pb: [1, .3] });
+    note(s, 'n4', 40, 875, 520, 'Verzeichnis', `<code>(Netzgeraet)netz.Geraete.Finde("Ost")</code> → <b>casten</b>!<br><code>netz.Geraete.Hinzufuegen("Hallo")</code> → kompiliert trotzdem.<br>Hinzufuegen: <code>object</code> kennt kein <code>Name</code>.`, true);
+  },
+  text: `<div class="k bad">❌ Das Verzeichnis speichert einfach <code>object</code> – damit passt alles hinein.</div>
+  <p>Alle Geräte wollen wir über <b>Name</b> und <b>Position</b> schnell finden: zwei Dictionaries. Das schreiben wir nur einmal, darum <code>object</code>.</p>
+  <p>Aber: <code>object</code> kennt weder Name noch Position. <code>Hinzufuegen</code> muss casten, um die Keys zu bekommen.</p>
+  <p><code>Finde</code> liefert nur <code>object</code>. Der Aufrufer muss casten. Ein Text im Geräte-Verzeichnis fällt erst beim Ausführen auf: <b>InvalidCastException</b>.</p>
+  <div class="frage">❓ Erkläre, warum der Compiler hier nicht helfen kann.</div>
+  <div class="test">🧪 Die <b>Typsicherheit</b> ist weg – Fehler zeigen sich erst zur Laufzeit. ❌</div>` },
+
+{ k: 'gruen', n: 4, t: 'Verzeichnis<T>: eine generische Klasse',
+  run(s) {
+    box(s, 'Verzeichnis', { name: 'Verzeichnis<T>', st: 'where T : class, IHatPosition', f: ['- _nachName : Dictionary<string, T>', '- _nachPosition : Dictionary<Position, T>'], m: ['+ Verzeichnis(kapazitaet : int = 16)', '+ Hinzufuegen(neu : T) : bool', '+ Finde(name : string) : T?', '+ An(position : Position) : T?', '+ Entfernen(name : string) : bool', '+ Alle() : List<T>'] });
+    swap(s, 'Kabelnetz', 'f', '!+ Geraete : Verzeichnis {get}', '+ Geraete : Verzeichnis<Netzgeraet> {get}');
+    edge(s, 'kn-vz', 'Kabelnetz', 'Verzeichnis', 'assoc', 'Geraete', { pa: [0, .45], pb: [1, .3] });
+  },
+  text: `<div class="k ok">✅ <code>Verzeichnis&lt;T&gt;</code> ist <b>ein</b> Bauplan für viele Typen.</div>
+  <p>Das Kabelnetz nimmt <code>Verzeichnis&lt;Netzgeraet&gt;</code>: <b>ein</b> Verzeichnis für <b>alle</b> Geräte. Hier wird die abstrakte Klasse gebraucht.</p>
+  <p>Derselbe Bauplan geht auch als <code>Verzeichnis&lt;Switch&gt;</code> – der Compiler setzt den Typ ein: <b>statische Polymorphie</b>.</p>
+  <p><code>where T : class, IHatPosition</code>: Jedes T hat Name und Position (für die beiden Keys). <code>class</code> erlaubt, dass <code>Finde</code> <code>null</code> liefert.</p>
+  <p>Ein Text im Geräte-Verzeichnis ist jetzt ein <b>Compilerfehler</b> – nicht erst ein Absturz.</p>
+  <p>Beide Dictionaries zeigen auf <b>dasselbe</b> Objekt (Referenz). Darum: Hinzufuegen und Entfernen immer in <b>beiden</b>.</p>
+  <div class="test">🧪 Drucker kommt dazu → <code>netz.Geraete.Hinzufuegen(drucker)</code>. Das Kabelnetz bleibt, wie es ist. ✅</div>
+  <div class="stoff">Stoff: L02.2 (Generics, where, „Warum nicht einfach object?“) · L03.1 (Dictionary CRUD, Kapazität)</div>` },
+
+{ k: 'rot', n: 5, t: 'Für jede Reihenfolge eine eigene Methode',
+  run(s) {
+    add(s, 'Kabelnetz', 'm', ['!+ SortiertNachName() : List<Switch>', '!+ SortiertNachKabel() : List<Switch>', '!+ SortiertNachDistanz(ziel : Position) : List<Switch>']);
+    note(s, 'n5', 1085, 245, 380, 'Kabelnetz', `<code>List.Sort()</code> ist schon fertig programmiert.<br>Es weiß nur nicht: <b>Wer kommt zuerst?</b><br>Darum steht jede Reihenfolge hier als eigene Methode.`, true);
+  },
+  text: `<div class="k bad">❌ Nach Name, nach Kabeln, nach Distanz – jede Reihenfolge ist eine eigene Methode im Kabelnetz.</div>
+  <p>Die drei Methoden sind fast gleich. Nur die Frage „wer kommt zuerst?“ ist jedes Mal anders.</p>
+  <p>Und für Laptops bräuchten wir alles noch einmal.</p>
+  <div class="frage">❓ Begründe, wie viele Methoden das Kabelnetz nach drei weiteren Wünschen hat.</div>
+  <div class="test">🧪 Neue Reihenfolge → <b>Kabelnetz ändern</b>. ❌</div>` },
+
+{ k: 'gruen', n: '5a', t: 'IComparer: jede Reihenfolge eine eigene Klasse',
+  run(s) {
+    rem(s, 'Kabelnetz', 'm', ['!+ SortiertNachName() : List<Switch>', '!+ SortiertNachKabel() : List<Switch>', '!+ SortiertNachDistanz(ziel : Position) : List<Switch>']);
+    add(s, 'Kabelnetz', 'm', ['~+ Sortiert(vergleicher : IComparer<Switch>) : List<Switch>']);
+    note(s, 'n5a', 640, 150, 400, 'Kabelnetz', `⚠️ <b>Sortiert</b> braucht nur die <b>Switches</b>.<br>In <code>Geraete</code> sind aber alle Geräte:<br><code>if (g is Switch s) { … }</code><br>Ohne if geht das später mit <b>LINQ</b> (<code>OfType&lt;Switch&gt;()</code>) oder dem <b>Visitor</b>-Muster.`, 'spaeter');
+    box(s, 'IComparer', { name: 'IComparer<T>', st: '«interface»', it: true, lib: true, m: ['+ Compare(a : T?, b : T?) : int'] });
+    box(s, 'NachAnzahlKabel', { name: 'NachAnzahlKabel', m: ['+ Compare(a : Switch?, b : Switch?) : int'] });
+    box(s, 'NachDistanzZu', { name: 'NachDistanzZu', f: ['- _ziel : Position', '- _distanz : IDistanz'], m: ['+ NachDistanzZu(ziel, distanz)', '+ Compare(a : IHatPosition?, b : IHatPosition?) : int'] });
+    edge(s, 'na-cr', 'NachAnzahlKabel', 'IComparer', 'impl', 'T = Switch');
+    edge(s, 'nd-cr', 'NachDistanzZu', 'IComparer', 'impl', 'T = IHatPosition');
+    edge(s, 'nd-id', 'NachDistanzZu', 'IDistanz', 'assoc', '_distanz', { pa: [.3, 1], pb: [.8, 0] });
+  },
+  text: `<div class="k ok">✅ <code>Sort</code> ist der Algorithmus. Die Frage „wer kommt zuerst?“ beantwortet ein <b>Vertrag</b>: <code>IComparer&lt;T&gt;</code>.</div>
+  <p><b>Eine</b> Methode <code>Sortiert(vergleicher)</code> statt drei. Jede Reihenfolge ist eine <b>eigene Klasse</b>.</p>
+  <p><code>NachAnzahlKabel</code>: die meisten Kabel zuerst.</p>
+  <p><code>NachDistanzZu</code> hat <b>Zustand</b>: Ziel und Messart kommen über den Konstruktor. <code>Compare(a, b)</code> hat nur zwei Parameter – für das Ziel ist dort kein Platz.</p>
+  <p>Wir rufen <code>Sort</code> auf – aber <code>Sort</code> ruft <b>unser</b> <code>Compare</code> auf. Ein Rückruf: <b>Inversion of Control</b>.</p>
+  <p>🟧 <b>Orange</b>: <code>Sortiert</code> sortiert nur Switches. Dafür muss es sie aus <code>Geraete</code> heraussuchen – mit <code>if (g is Switch s)</code>. Das lassen wir heute so. Ohne <code>if</code> geht es mit <b>LINQ</b> oder dem <b>Visitor-Muster</b> – das lernen wir später.</p>
+  <div class="test">🧪 Neue Reihenfolge → neue Klasse <code>: IComparer&lt;Switch&gt;</code>. Das Kabelnetz bleibt. ✅</div>
+  <div class="frage">❓ Offene Frage: <code>NachDistanzZu</code> ist ein <code>IComparer&lt;IHatPosition&gt;</code>. <code>Sortiert</code> will aber einen <code>IComparer&lt;Switch&gt;</code>. Passt er trotzdem? → klären wir in Schritt 6.</div>
+  <div class="stoff">Stoff: L03.2 (IComparer, Vergleicher mit Zustand) · L03.3 (Rückruf)</div>` },
+
+{ k: 'gruen', n: '5b', t: 'IComparable: die natürliche Ordnung',
+  run(s) {
+    swap(s, 'Kabelnetz', 'm', '~+ Sortiert(vergleicher : IComparer<Switch>) : List<Switch>', '~+ Sortiert(vergleicher : IComparer<Switch>? = null) : List<Switch>');
+    box(s, 'IComparable', { name: 'IComparable<T>', st: '«interface»', it: true, lib: true, m: ['+ CompareTo(other : T?) : int'] });
+    add(s, 'Netzgeraet', 'm', ['+ CompareTo(other : Netzgeraet?) : int']);
+    edge(s, 'ng-ic', 'Netzgeraet', 'IComparable', 'impl', 'T = Netzgeraet');
+  },
+  text: `<div class="k ok">✅ Eine Reihenfolge ist besonders: die <b>natürliche Ordnung</b>. Sie steht im Objekt selbst – <code>IComparable&lt;T&gt;</code>.</div>
+  <p><code>IComparable&lt;Netzgeraet&gt;</code>: sortiert nach <b>MAC-Adresse</b>. Das steht <b>einmal</b> in der Basisklasse <code>Netzgeraet</code>.</p>
+  <p>Switch und Laptop erben <code>CompareTo</code>. Man kann sogar einen Switch mit einem Laptop vergleichen – beide sind Netzgeräte.</p>
+  <p>Darum wird der Vergleicher jetzt <b>optional</b>: <code>Sortiert(IComparer&lt;Switch&gt;? vergleicher = null)</code>. Ist er <code>null</code>, verwendet <code>Sort</code> automatisch <code>CompareTo</code>.</p>
+  <p>Gibt es weder <code>IComparable</code> noch einen Vergleicher, wirft <code>Sort</code> eine <code>InvalidOperationException</code>.</p>
+  <p>Unterschied: <code>IComparer</code> vergleicht <b>von außen</b> und kann Zustand haben (<code>NachDistanzZu</code>). <code>CompareTo</code> kann das nicht.</p>
+  <div class="stoff">Stoff: L03.2 (IComparable + Sortieren)</div>` },
+
+{ k: 'rot', n: 6, t: 'Der nächste Switch, der nächste Laptop',
+  run(s) {
+    add(s, 'Kabelnetz', 'm', ['!+ NaechsterSwitch(ziel : IHatPosition) : Switch?', '!+ NaechsterLaptop(ziel : IHatPosition) : Laptop?']);
+    note(s, 'n6', 1085, 245, 400, 'Kabelnetz', `Zweimal <b>derselbe Algorithmus</b>:<br>Distanz messen → die kleinste merken → bei Gleichstand nach Mac.<br>Nur der <b>Typ</b> ist anders.`, true);
+  },
+  text: `<div class="k bad">❌ <code>NaechsterSwitch</code> und <code>NaechsterLaptop</code> sind derselbe Algorithmus – kopiert.</div>
+  <p>Beide messen die Distanz, merken sich den nächsten und entscheiden bei Gleichstand nach dem Namen.</p>
+  <p>Nur der Typ der Kandidaten ist verschieden.</p>
+  <div class="frage">❓ Beschreibe, was jeder Kandidat können muss, damit der Algorithmus funktioniert.</div>
+  <div class="test">🧪 Drucker kommt dazu → die dritte Kopie. ❌</div>` },
+
+{ k: 'gruen', n: 6, t: 'NaechstesVon<T>: eine generische Methode',
+  run(s) {
+    swap(s, 'Kabelnetz', 'm', '!+ NaechsterSwitch(ziel : IHatPosition) : Switch?', ['+ NaechstesVon<T>(kandidaten : IEnumerable<T>, ziel : IHatPosition) : T?', '§where T : class, IHatPosition, IComparable<T>']);
+    rem(s, 'Kabelnetz', 'm', ['!+ NaechsterLaptop(ziel : IHatPosition) : Laptop?']);
+    s.boxes.IComparable.name = 'IComparable<in T>';
+    s.boxes.IComparer.name = 'IComparer<in T>';
+    note(s, 'n6in2', 1000, 15, 310, 'IComparer', `Auch hier: <code>IComparer&lt;<b>in</b> T&gt;</code><br>→ <code>NachDistanzZu</code> (<code>IComparer&lt;IHatPosition&gt;</code>)<br>passt als <code>IComparer&lt;Switch&gt;</code> in <code>Sortiert</code>.`);
+    note(s, 'n6in', 640, 130, 330, 'IComparable', `Neu im Namen: <code>in</code>!<br><code>public interface IComparable&lt;<b>in</b> T&gt;</code><br>T geht nur <b>hinein</b> (Parameter von CompareTo).<br>→ <code>IComparable&lt;Netzgeraet&gt;</code> passt als <code>IComparable&lt;Laptop&gt;</code>.`);
+  },
+  text: `<div class="k ok">✅ <b>Eine</b> Methode für alle Typen. Das <code>where</code> zählt auf, was T können muss.</div>
+  <p><code>class</code> → wir dürfen <code>null</code> liefern (leere Liste).</p>
+  <p><code>IHatPosition</code> → wir kennen die Position jedes Kandidaten.</p>
+  <p><code>IComparable&lt;T&gt;</code> → bei gleicher Distanz entscheidet <code>CompareTo</code>. Für <code>T = Laptop</code> ist das schon erfüllt: Laptop ist ein <code>IComparable&lt;Netzgeraet&gt;</code>, und <code>IComparable</code> heißt eigentlich <code>IComparable&lt;<b>in</b> T&gt;</code> – das <code>in</code> hat Microsoft schon hingeschrieben. <code>in</code> = <b>kontravariant</b>: Wer alle Netzgeräte vergleichen kann, kann auch Laptops vergleichen.</p>
+  <p>Damit ist auch die offene Frage aus 5a beantwortet: <code>IComparer&lt;<b>in</b> T&gt;</code> ist ebenfalls kontravariant. <code>NachDistanzZu</code> vergleicht alles mit Position – also auch Switches. Er passt in <code>Sortiert(IComparer&lt;Switch&gt;)</code>.</p>
+  <p>Das <code>in</code> steht beim <b>Interface</b>, nicht bei unserer Methode. Wir selbst schreiben es nirgends.</p>
+  <p><code>NaechstesVon(new List&lt;Position&gt; …)</code> → <b>CS0311</b>: Position erfüllt das where nicht.</p>
+  <div class="test">🧪 Drucker kommt dazu → <code>Drucker : Netzgeraet</code> passt sofort – vergleichbar ist er durch die Basisklasse. ✅</div>
+  <div class="stoff">Stoff: L02.2 (generische Methode, mehrere Einschränkungen)</div>` },
+
+{ k: 'rot', n: 7, t: 'Steckbriefe – aber nur für List<Netzgeraet>',
+  run(s) {
+    add(s, 'Kabelnetz', 'm', ['!+ Steckbriefe(geraete : List<Netzgeraet>) : List<string>']);
+    note(s, 'n7', 1085, 245, 410, 'Kabelnetz', `<code>netz.Steckbriefe(nurSwitches)</code><br>→ <b>CS1503</b>: <code>List&lt;Switch&gt;</code> ist keine <code>List&lt;Netzgeraet&gt;</code>.<br><code>List&lt;T&gt;</code> ist <b>invariant</b>.`, true);
+  },
+  text: `<div class="k bad">❌ <code>Steckbriefe</code> soll für Switches <b>und</b> Laptops gehen – also nimmt es eine <code>List&lt;Netzgeraet&gt;</code>.</div>
+  <p>Aber <code>netz.Steckbriefe(nurSwitches)</code> kompiliert nicht: <b>CS1503</b>.</p>
+  <p>Ein Switch ist ein Netzgerät – eine <b>Liste</b> von Switches ist aber keine Liste von Netzgeräten.</p>
+  <div class="frage">❓ Erkläre, warum C# das verbietet. Tipp: Was würde <code>geraete.Add(anna)</code> mit einer Switch-Liste anrichten?</div>
+  <div class="test">🧪 Wir müssten jede Liste erst in eine <code>List&lt;Netzgeraet&gt;</code> umkopieren. ❌</div>` },
+
+{ k: 'gruen', n: 7, t: 'IEnumerable<Netzgeraet>: Kovarianz',
+  run(s) {
+    swap(s, 'Kabelnetz', 'm', '!+ Steckbriefe(geraete : List<Netzgeraet>) : List<string>', '+ Steckbriefe(geraete : IEnumerable<Netzgeraet>) : List<string>');
+    box(s, 'IEnumerable', { name: 'IEnumerable<out T>', st: '«interface»', it: true, lib: true, m: ['+ GetEnumerator() : IEnumerator<T>'] });
+    edge(s, 'kn-ie', 'Kabelnetz', 'IEnumerable', 'dep', 'Steckbriefe');
+    note(s, 'n7a', 1085, 262, 340, 'Kabelnetz', `<b>out T</b>: <code>netz.Steckbriefe(netz.Sortiert())</code><br><code>List&lt;Switch&gt;</code> passt als <code>IEnumerable&lt;Netzgeraet&gt;</code>`);
+    note(s, 'n7b', 1450, 275, 290, 'NachDistanzZu', `<b>in T</b>: <code>IComparer&lt;IHatPosition&gt;</code> passt als <code>IComparer&lt;Switch&gt;</code>`);
+  },
+  text: `<div class="k ok">✅ <code>Steckbriefe</code> liest nur – es braucht kein <code>Add</code>. Also reicht <code>IEnumerable&lt;Netzgeraet&gt;</code>.</div>
+  <p><code>IEnumerable&lt;out T&gt;</code> ist <b>kovariant</b>: T kommt nur <b>heraus</b>. Darum ist <code>List&lt;Switch&gt;</code> → <code>IEnumerable&lt;Netzgeraet&gt;</code> sicher.</p>
+  <p>Umgekehrt bei <code>IComparer&lt;in T&gt;</code> (<b>kontravariant</b>): T geht nur <b>hinein</b>. <code>NachDistanzZu</code> vergleicht beliebige <code>IHatPosition</code> – also auch Switches.</p>
+  <div class="test">🧪 <code>Steckbriefe(switches)</code> und <code>Steckbriefe(laptops)</code> – beides geht. ✅</div>
+  <div class="stoff">Stoff: L02.2 (List&lt;T&gt; ist invariant, Kovarianz out, Kontravarianz in)</div>` },
+
+{ k: 'rot', n: 8, t: 'Ein Fehler mit Fehler-Code',
+  run(s) {
+    add(s, 'Kabelnetz', 'm', ['~+ Routenlaenge(route : List<string>) : double']);
+    box(s, 'Exception', { name: 'Exception', lib: true });
+    box(s, 'KabelnetzFehler', { name: 'KabelnetzFehler', bad: true, f: ['!+ Code : string {get}'], m: ['!+ KabelnetzFehler(code : string, nachricht : string)'] });
+    edge(s, 'kf-ex', 'KabelnetzFehler', 'Exception', 'ext', '', { pa: [.75, 0] });
+    edge(s, 'kn-kf', 'Kabelnetz', 'KabelnetzFehler', 'dep', 'wirft', { bad: true, pa: [.1, 1], pb: [.12, 0] });
+    note(s, 'n8', 920, 640, 400, 'KabelnetzFehler', `<code>catch (KabelnetzFehler ex)</code><br><code>{</code><br><code>&nbsp;&nbsp;if (ex.Code == "KeinKabel") { … }</code><br><code>&nbsp;&nbsp;else if (ex.Code == "Unbekannt") { … }</code><br><code>}</code>`, true);
+  },
+  text: `<div class="k bad">❌ <code>Routenlaenge</code> wirft bei jedem Problem dieselbe Exception <code>KabelnetzFehler</code>.</div>
+  <p>Was los ist, steht nur im Text <code>Code</code>.</p>
+  <p>🟧 <code>Routenlaenge</code> ist orange: <code>Geraete.Finde(name)</code> liefert ein Netzgerät. Ist es ein Switch? → wieder <code>if (g is Switch s)</code> – später LINQ / Visitor.</p>
+  <p>Der Aufrufer fängt sie und <b>fragt</b>: Ist der Code „KeinKabel“? Ist er „Unbekannt“? – wieder eine if-Kette über Text.</p>
+  <div class="frage">❓ Begründe, warum mehrere <code>catch</code>-Blöcke hier nicht helfen.</div>
+  <div class="test">🧪 Neuer Fehler → <b>jedes catch ändern</b>. Ein Tippfehler im Code-Text fällt nicht auf. ❌</div>` },
+
+{ k: 'gruen', n: 8, t: 'Eigene Exceptions mit gemeinsamer Basisklasse',
+  run(s) {
+    del(s, 'KabelnetzFehler');
+    box(s, 'KabelnetzException', { name: 'KabelnetzException', st: '«abstract»', it: true, m: ['# KabelnetzException(nachricht : string)'] });
+    box(s, 'SwitchNichtGefundenException', { name: 'SwitchNichtGefundenException', f: ['+ Name : string {get}'], m: ['+ SwitchNichtGefundenException(name : string)'] });
+    box(s, 'KeinKabelException', { name: 'KeinKabelException', f: ['+ Von : string {get}', '+ Nach : string {get}'], m: ['+ KeinKabelException(von : string, nach : string)'] });
+    edge(s, 'ke-ex', 'KabelnetzException', 'Exception', 'ext', '', { pa: [.75, 0] });
+    edge(s, 'sn-ke', 'SwitchNichtGefundenException', 'KabelnetzException', 'ext');
+    edge(s, 'kk-ke', 'KeinKabelException', 'KabelnetzException', 'ext');
+    edge(s, 'kn-ke', 'Kabelnetz', 'KabelnetzException', 'dep', 'wirft', { pa: [.1, 1], pb: [.12, 0] });
+  },
+  text: `<div class="k ok">✅ Jeder Fehler ist ein <b>eigener Typ</b> mit eigenen Zusatzdaten.</div>
+  <p><code>catch</code> wählt nach dem <b>Typ</b>: In <code>catch (KeinKabelException ex)</code> kennt <code>ex</code> die Properties <code>Von</code> und <code>Nach</code>.</p>
+  <p>Die abstrakte Basisklasse <code>KabelnetzException</code> fasst alle zusammen. <code>catch (KabelnetzException)</code> fängt <b>jede</b> Unterklasse – auch hier gilt „ist ein“.</p>
+  <p>Der speziellste <code>catch</code> steht oben, der allgemeinste unten.</p>
+  <div class="test">🧪 Neuer Fehler → neue Unterklasse. Bestehende catch-Blöcke bleiben. ✅</div>
+  <div class="stoff">Stoff: L02.1 (eigene Exceptions, mehrere catch-Blöcke) · Aufgabe02 Teil 4</div>` },
+
+{ k: 'rot', n: 9, t: 'Ein Protokoll mit Schliessen()',
+  run(s) {
+    add(s, 'Kabelnetz', 'm', ['+ Exportieren(protokoll : Protokoll)']);
+    box(s, 'Protokoll', { name: 'Protokoll', bad: true, f: ['- _writer : StreamWriter', '+ Zeilen : int {get}'], m: ['+ Protokoll(pfad : string)', '+ Schreiben(zeile : string)', '!+ Schliessen()'] });
+    edge(s, 'kn-pr', 'Kabelnetz', 'Protokoll', 'dep', '', { pa: [.85, 1], pb: [.2, 0] });
+    note(s, 'n9', 1450, 790, 290, 'Protokoll', `Wer vergisst <code>Schliessen()</code>?<br>Bei einer Exception wird es <b>nie</b> erreicht.<br><code>using (…)</code> geht nicht.`, true);
+  },
+  text: `<div class="k bad">❌ Das Protokoll hält eine Datei offen, bis jemand <code>Schliessen()</code> aufruft.</div>
+  <p>Wer vergisst es? Und fliegt vorher eine Exception, wird <code>Schliessen()</code> nie erreicht. Die Datei bleibt gesperrt.</p>
+  <p><code>using (…)</code> geht nicht: <code>using</code> kennt keine Methode <code>Schliessen()</code>.</p>
+  <div class="frage">❓ Nenne den Vertrag, den <code>using</code> verlangt.</div>
+  <div class="test">🧪 Jede neue Klasse mit einer Datei erfindet ihren eigenen Namen: Schliessen, Close, Beenden … ❌</div>` },
+
+{ k: 'gruen', n: 9, t: 'IDisposable und using',
+  run(s) {
+    box(s, 'IDisposable', { name: 'IDisposable', st: '«interface»', it: true, lib: true, m: ['+ Dispose()'] });
+    box(s, 'Protokoll', { name: 'Protokoll', f: ['- _writer : StreamWriter', '+ Zeilen : int {get}'], m: ['+ Protokoll(pfad : string)', '+ Schreiben(zeile : string)', '+ Dispose()'] });
+    edge(s, 'pr-di', 'Protokoll', 'IDisposable', 'impl');
+  },
+  text: `<div class="k ok">✅ <code>Protokoll</code> setzt <code>IDisposable</code> um: <code>Dispose()</code> statt <code>Schliessen()</code>.</div>
+  <p><code>using</code> kennt nur den Vertrag <code>IDisposable</code> – nicht die Klasse Protokoll. Darum funktioniert <code>using</code> mit Dateien, Verbindungen, Protokollen …</p>
+  <p><code>Dispose</code> läuft <b>immer</b>, auch bei einer Exception. <code>using</code> ist eine Kurzform für <code>try</code> / <code>finally</code>.</p>
+  <p><code>Exportieren(protokoll)</code> verwendet das Protokoll nur (gestrichelter Pfeil).</p>
+  <div class="test">🧪 Neue Klasse mit Datei → <code>: IDisposable</code>, und <code>using</code> funktioniert sofort. ✅</div>
+  <div class="stoff">Stoff: L03.2 (IDisposable + using) · L02.1 (finally)</div>` },
+
+{ k: 'gruen', n: 10, t: 'FakeDistanz: Polymorphie macht testbar',
+  run(s) {
+    box(s, 'FakeDistanz', { name: 'FakeDistanz', f: ['- _wert : double', '+ Aufrufe : int {get}'], m: ['+ FakeDistanz(wert : double)'] });
+    edge(s, 'fd-id', 'FakeDistanz', 'IDistanz', 'impl');
+    note(s, 'n10', 1440, 700, 300, 'FakeDistanz', `Unit Test:<br><code>new Kabelnetz(new FakeDistanz(10))</code><br>→ jede Kabellänge ist <b>10</b>`);
+  },
+  text: `<div class="k ok">✅ Weil das Kabelnetz nur <code>IDistanz</code> kennt, gibt ein Unit Test einen <b>Fake</b> hinein.</div>
+  <p><code>new Kabelnetz(new FakeDistanz(10))</code>: Jede Kabellänge ist dann 10. Das Ergebnis ist <b>vorhersagbar</b>.</p>
+  <p><code>Aufrufe</code> zählt mit, wie oft das Kabelnetz gemessen hat.</p>
+  <p>Für das Kabelnetz ist der Fake ein <code>IDistanz</code> wie jedes andere. Erst Dependency Injection macht eine Klasse testbar.</p>
+  <div class="stoff">Stoff: L03.4 (Unit Testing, Fake) · Aufgabe03</div>` },
+
+{ k: 'info', t: 'Alles grün (fast) – wo steckt die Polymorphie?', ganz: true,
+  run(s) {
+    note(s, 'r3', 560, 110, 330, 'Netzgeraet', `📏 <b>Abstrakte Klasse auflösen</b>, wenn nicht jede Unterklasse „ist ein“ ist → später SOLID (LSP)`, 'regel');
+    s.tags = { Netzgeraet: 'ist-ein', IDistanz: 'DI', IComparable: 'Rückruf', IComparer: 'Rückruf · in T', Verzeichnis: 'statisch <T>', KabelnetzException: 'catch nach Typ', IDisposable: 'using', Kabelnetz: 'kennt nur Verträge' };
+  },
+  text: `<div class="k info">Das Kabelnetz kennt nur <b>Verträge</b> und <b>Baupläne</b>. Für Neues muss es nie geändert werden.</div>
+  <p>🟧 Offen bleiben <code>Sortiert</code> und <code>Routenlaenge</code>: Sie suchen die Switches mit <code>if (g is Switch s)</code> aus <code>Geraete</code>. Ohne <code>if</code> geht das mit <b>LINQ</b> (<code>OfType&lt;Switch&gt;()</code>) oder dem <b>Visitor-Muster</b> – kommt später.</p>
+  <table>
+    <tr><th>dynamische Polymorphie<br><small>Laufzeit: welches Objekt steckt dahinter?</small></th><th>statische Polymorphie<br><small>Compilezeit: welcher Typ wird eingesetzt?</small></th></tr>
+    <tr><td><code>Netzgeraet.Art</code> (abstrakt)<br><code>IDistanz</code> + DI<br><code>IComparable</code>, <code>IComparer</code><br><code>IDisposable</code> + using<br><code>catch (KabelnetzException)</code></td>
+        <td><code>Verzeichnis&lt;T&gt;</code><br><code>NaechstesVon&lt;T&gt;</code><br><code>where</code>-Einschränkungen<br>Varianz: <code>out T</code>, <code>in T</code></td></tr>
+  </table>
+  <div class="regel">📏 Daumenregel 1: <b>Mit einem Interface beginnen</b> („kann“).</div>
+  <div class="regel">📏 Daumenregel 2: <b>Abstrakte Klasse dazwischen, wenn Code doppelt wird – das Interface bleibt darüber</b> (Skelett-Implementierung).</div>
+  <div class="regel">📏 Daumenregel 3: <b>Abstrakte Klasse wieder auflösen, wenn nicht jede Unterklasse „ist ein“ ist</b> → später: SOLID (LSP), Composition over Inheritance.</div>
+  <p>Gleich schreiben wir <b>genau dieses Diagramm</b> in Code – in derselben Reihenfolge, Schritt 1 bis 10. Nur die Struktur, die Methoden bleiben leer.</p>` },
+];
+
+// ===================== Zustand nachspielen =====================
+const clone = o => JSON.parse(JSON.stringify(o));
+const states = [];
+(function build() {
+  let s = { boxes: {}, edges: {}, notes: {}, tags: {} };
+  STEPS.forEach(st => { s = clone(s); s.notes = {}; st.run(s); states.push(s); });
+})();
+
+// ===================== Zeichnen =====================
+const $ = id => document.getElementById(id);
+const esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const canvas = $('canvas'), svg = $('edges');
+let cur = 0, focusMode = true, ghostTimer = null, lastCam = null, tempo = 1.8, autoTimer = null;
+document.addEventListener('animationstart', e => { e.target.getAnimations().forEach(a => { if (a.playbackRate !== 1 / tempo) a.updatePlaybackRate(1 / tempo); }); }, true);
+
+function rowHtml(r, cls) {
+  let c = 'row', t = r;
+  if (t.startsWith('!')) { c += ' bad'; t = t.slice(1); }
+  if (t.startsWith('§')) { c += ' wh'; t = t.slice(1); }
+  if (t.startsWith('~')) { c += ' spaeter'; t = t.slice(1); }
+  if (t.includes('{abstract} ')) { c += ' it'; t = t.replace('{abstract} ', ''); }
+  return `<div class="${c} ${cls || ''}">${esc(t)}</div>`;
+}
+function mergeRows(prevRows, curRows, ghosts) {
+  // neue Zeilen markieren, weggefallene Zeilen als Geist an ihrer alten Stelle einfügen
+  const out = [];
+  const removed = ghosts ? prevRows.filter(r => !curRows.includes(r)) : [];
+  const anchor = {};
+  removed.forEach(r => { const i = prevRows.indexOf(r); let a = null; for (let j = i - 1; j >= 0; j--) { if (curRows.includes(prevRows[j])) { a = prevRows[j]; break; } } (anchor[a] = anchor[a] || []).push(r); });
+  (anchor[null] || []).forEach(r => out.push(rowHtml(r, 'weg')));
+  curRows.forEach(r => {
+    out.push(rowHtml(r, prevRows && !prevRows.includes(r) ? 'neu' : ''));
+    (anchor[r] || []).forEach(g => out.push(rowHtml(g, 'weg')));
+  });
+  return out.join('');
+}
+function boxHtml(id, b, prev, ghosts, cls) {
+  const el = document.createElement('div');
+  const neu = !prev || prev.bad !== b.bad || prev.name !== b.name;
+  el.className = 'box' + (b.bad ? ' bad' : '') + (b.lib ? ' lib' : '') + (b.lib && b.st === '«interface»' ? ' libif' : '') + (neu && cls !== 'weg' ? ' neu' : '') + (cls ? ' ' + cls : '');
+  el.dataset.id = id;
+  el.style.left = b.x + 'px'; el.style.top = b.y + 'px'; el.style.minWidth = b.w + 'px';
+  const pf = prev && prev.name === b.name ? prev.f : (prev ? prev.f : null);
+  const pm = prev && prev.name === b.name ? prev.m : (prev ? prev.m : null);
+  el.innerHTML = `<div class="bh">${b.st ? `<div class="st">${esc(b.st)}</div>` : ''}<div class="bn${b.it ? ' it' : ''}">${esc(b.name)}</div>${b.lib ? '<div class="lib-tag">.NET</div>' : ''}</div>`
+    + `<div class="sec">${cls === 'weg' ? b.f.map(r => rowHtml(r)).join('') : mergeRows(pf || (prev ? [] : b.f), b.f, ghosts)}</div>`
+    + `<div class="sec">${cls === 'weg' ? b.m.map(r => rowHtml(r)).join('') : mergeRows(pm || (prev ? [] : b.m), b.m, ghosts)}</div>`;
+  return el;
+}
+
+function render(ghosts) {
+  const s = states[cur], p = cur > 0 ? states[cur - 1] : null;
+  canvas.querySelectorAll('.box, .note').forEach(e => e.remove());
+  const showPrev = ghosts && p;
+  Object.entries(s.boxes).forEach(([id, b]) => {
+    const pb = showPrev ? p.boxes[id] : (p ? p.boxes[id] : undefined);
+    const el = boxHtml(id, b, ghosts ? pb : (pb ? b : undefined), ghosts);
+    if (!ghosts) { el.classList.remove('neu'); el.querySelectorAll('.neu').forEach(r => r.classList.remove('neu')); }
+    if (s.tags[id]) { const t = document.createElement('span'); t.className = 'tag' + (ghosts ? '' : ' still'); t.textContent = s.tags[id]; el.appendChild(t); }
+    canvas.appendChild(el);
+  });
+  if (showPrev) {
+    Object.entries(p.boxes).forEach(([id, b]) => { if (!s.boxes[id]) { const g = boxHtml(id, b, b, false, 'weg'); canvas.appendChild(g); ausweichen(g); } });
+  }
+  Object.entries(s.notes).forEach(([id, n]) => {
+    const el = document.createElement('div');
+    el.className = 'note' + (n.bad ? ' bad' : '') + (n.spaeter ? ' spaeter' : '') + (n.regel ? ' regel' : '') + (ghosts ? '' : ' still');
+    el.dataset.id = 'note:' + id;
+    el.style.left = n.x + 'px'; el.style.top = n.y + 'px'; el.style.width = n.w + 'px';
+    el.innerHTML = n.html;
+    canvas.appendChild(el);
+  });
+  drawEdges(ghosts);
+}
+
+// Eine durchgestrichene Box darf keine aktuelle Box verdecken: zur Seite schieben
+function ausweichen(g) {
+  const andere = [...canvas.querySelectorAll('.box:not(.weg), .note')].map(e => ({ x: e.offsetLeft, y: e.offsetTop, w: e.offsetWidth, h: e.offsetHeight }));
+  const x0 = g.offsetLeft, y0 = g.offsetTop, w = g.offsetWidth, h = g.offsetHeight;
+  const frei = (x, y) => andere.every(r => x + w + 12 < r.x || r.x + r.w + 12 < x || y + h + 12 < r.y || r.y + r.h + 12 < y);
+  if (frei(x0, y0)) return;
+  const versuche = [];
+  for (let d = 40; d <= 900; d += 40) { versuche.push([x0, y0 + d], [x0 - d, y0], [x0 + d, y0], [x0, y0 - d], [x0 - d, y0 + d], [x0 + d, y0 + d]); }
+  const ok = versuche.find(([x, y]) => x >= 0 && y >= 0 && frei(x, y));
+  if (ok) { g.style.left = ok[0] + 'px'; g.style.top = ok[1] + 'px'; }
+}
+function rectOf(id) {
+  const e = canvas.querySelector(`[data-id="${CSS.escape(id)}"]:not(.weg)`) || canvas.querySelector(`[data-id="${CSS.escape(id)}"]`);
+  if (!e) return null;
+  return { x: e.offsetLeft, y: e.offsetTop, w: e.offsetWidth, h: e.offsetHeight };
+}
+function exitPoint(r, p, q) {
+  const dx = q.x - p.x, dy = q.y - p.y; let t = Infinity;
+  if (dx > 0) t = Math.min(t, (r.x + r.w - p.x) / dx); if (dx < 0) t = Math.min(t, (r.x - p.x) / dx);
+  if (dy > 0) t = Math.min(t, (r.y + r.h - p.y) / dy); if (dy < 0) t = Math.min(t, (r.y - p.y) / dy);
+  if (!isFinite(t)) t = 0;
+  return { x: p.x + dx * t, y: p.y + dy * t };
+}
+function anchor(r, f) { f = f || [.5, .5]; return { x: r.x + r.w * f[0], y: r.y + r.h * f[1] }; }
+function defs() {
+  const mk = (id, col, tri) => `<marker id="${id}" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto-start-reverse">`
+    + (tri ? `<path d="M1,1 L13,7 L1,13 Z" fill="#0f172a" stroke="${col}" stroke-width="1.8"/>` : `<path d="M2,2 L13,7 L2,12" fill="none" stroke="${col}" stroke-width="2"/>`) + `</marker>`;
+  return `<defs>${mk('t-ok', '#10b981', 1)}${mk('t-bad', '#ef4444', 1)}${mk('a-ok', '#10b981', 0)}${mk('a-bad', '#ef4444', 0)}</defs>`;
+}
+function drawEdges(ghosts) {
+  const s = states[cur], p = cur > 0 ? states[cur - 1] : null;
+  let html = defs();
+  const all = Object.entries(s.edges).map(([id, e]) => [id, e, false]);
+  if (ghosts && p) Object.entries(p.edges).forEach(([id, e]) => { if (!s.edges[id]) all.push([id, e, true]); });
+  all.forEach(([id, e, weg]) => {
+    const ra = rectOf(e.a), rb = rectOf(e.b); if (!ra || !rb) return;
+    const bad = e.bad || (s.boxes[e.a] && s.boxes[e.a].bad && e.t !== 'self') || weg;
+    const col = bad ? '#ef4444' : '#10b981';
+    const neu = ghosts && p && (!p.edges[id] || JSON.stringify(p.edges[id]) !== JSON.stringify(e)) && !weg;
+    const cls = 'e' + (e.t === 'impl' || e.t === 'dep' ? ' dash' : '') + (neu ? ' neu' : '') + (weg ? ' weg' : '');
+    const mark = (e.t === 'ext' || e.t === 'impl') ? (bad ? 't-bad' : 't-ok') : (bad ? 'a-bad' : 'a-ok');
+    if (e.t === 'self') {
+      const x1 = ra.x + ra.w * .22, x2 = ra.x + ra.w * .5, y = ra.y + ra.h;
+      html += `<path class="${cls}" stroke="${col}" d="M${x1},${y} C${x1 - 10},${y + 55} ${x2 + 10},${y + 55} ${x2},${y + 2}" marker-end="url(#${mark})"/>`;
+      html += `<text x="${x2 + 16}" y="${y + 34}" fill="${col}">${esc(e.l)}</text>`;
+      return;
+    }
+    const pa = anchor(ra, e.pa), pb = anchor(rb, e.pb);
+    const A = exitPoint(ra, pa, pb), B = exitPoint(rb, pb, pa);
+    html += `<line class="${cls}" stroke="${col}" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}" marker-end="url(#${mark})"/>`;
+    if (e.l) {
+      // Beschriftung neben die Linie: waagrecht -> darüber, steigt nach rechts -> rechts darunter, sonst rechts daneben
+      const mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2, dx = B.x - A.x, dy = B.y - A.y;
+      let lx = mx + 8, ly = my - 5, anc = 'start';
+      if (Math.abs(dx) > 2.5 * Math.abs(dy)) { lx = mx; ly = my - 8; anc = 'middle'; }
+      else if ((dy < 0 && dx > 0) || (dy > 0 && dx < 0)) { ly = my + 15; }
+      if (e.lo) { lx += e.lo[0]; ly += e.lo[1]; }
+      html += `<text x="${lx}" y="${ly}" text-anchor="${anc}" fill="${col}">${esc(e.l)}</text>`;
+    }
+  });
+  Object.entries(s.notes).forEach(([id, n]) => {
+    if (!n.to) return;
+    const rn = rectOf('note:' + id), rb = rectOf(n.to); if (!rn || !rb) return;
+    const pa = anchor(rn), pb = anchor(rb);
+    const A = exitPoint(rn, pa, pb), B = exitPoint(rb, pb, pa);
+    html += `<line stroke="${n.bad ? '#ef4444' : '#10b981'}" stroke-width="1.5" stroke-dasharray="3 4" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/>`;
+  });
+  svg.innerHTML = html;
+}
+
+// ===================== Kamera: Fokus auf die Änderung oder Gesamtbild =====================
+function changedIds() {
+  const s = states[cur], p = cur > 0 ? states[cur - 1] : { boxes: {}, edges: {} };
+  const ids = new Set();
+  Object.entries(s.boxes).forEach(([id, b]) => { if (JSON.stringify(b) !== JSON.stringify(p.boxes[id])) ids.add(id); });
+  Object.keys(p.boxes).forEach(id => { if (!s.boxes[id]) ids.add(id); });
+  Object.entries(s.edges).forEach(([id, e]) => { if (JSON.stringify(e) !== JSON.stringify(p.edges[id])) { ids.add(e.a); ids.add(e.b); } });
+  Object.keys(s.notes).forEach(id => { ids.add('note:' + id); if (s.notes[id].to) ids.add(s.notes[id].to); });
+  return [...ids];
+}
+function camera() {
+  const vp = $('viewport'), W = vp.clientWidth, H = vp.clientHeight;
+  const st = STEPS[cur];
+  let ids = (focusMode && !st.ganz) ? changedIds() : [];
+  if (!ids.length) ids = Object.keys(states[cur].boxes).concat(Object.keys(states[cur].notes).map(n => 'note:' + n));
+  let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+  ids.forEach(id => { const r = rectOf(id); if (!r) return; x1 = Math.min(x1, r.x); y1 = Math.min(y1, r.y - 16); x2 = Math.max(x2, r.x + r.w); y2 = Math.max(y2, r.y + r.h + 40); });
+  if (!isFinite(x1)) { x1 = 0; y1 = 0; x2 = 1000; y2 = 600; }
+  const pad = 30, bw = x2 - x1 + 2 * pad, bh = y2 - y1 + 2 * pad;
+  const sc = Math.min(W / bw, H / bh, 1.45);
+  const tx = (W - (x2 - x1) * sc) / 2 - x1 * sc, ty = (H - (y2 - y1) * sc) / 2 - y1 * sc;
+  canvas.style.transform = `translate(${tx}px, ${ty}px) scale(${sc})`;
+  $('viewinfo').textContent = (focusMode && !st.ganz ? 'Fokus auf die Änderung' : 'Gesamtbild') + ' · ' + Math.round(sc * 100) + ' %';
+}
+
+// ===================== Navigation =====================
+function show(i, forward) {
+  cur = Math.max(0, Math.min(STEPS.length - 1, i));
+  clearTimeout(ghostTimer);
+  const st = STEPS[cur];
+  const tag = st.k === 'rot' ? '<span class="chip bad">❌ so nicht</span>' : st.k === 'gruen' ? '<span class="chip ok">✅ so</span>' : '';
+  $('title').innerHTML = (st.n ? `<span class="nr">Schritt ${st.n}</span>` : '') + esc(st.t) + ' ' + tag;
+  $('counter').textContent = `Folie ${cur + 1} / ${STEPS.length}`;
+  $('counter').classList.remove('glare'); void $('counter').offsetWidth; $('counter').classList.add('glare');
+  $('text').innerHTML = st.text; $('text').scrollTop = 0;
+  $('backBtn').disabled = cur === 0; $('nextBtn').disabled = cur === STEPS.length - 1;
+  document.querySelectorAll('#dots i').forEach((d, k) => d.classList.toggle('cur', k === cur));
+  render(!!forward);
+  requestAnimationFrame(() => { drawEdges(!!forward); camera(); });
+  // das Durchgestrichene bleibt stehen, bis zum nächsten Weiter
+}
+function go(d) { if (autoTimer && d !== 0) stopAuto(); go2(d); }
+function go2(d) { if (cur + d < 0 || cur + d >= STEPS.length) return; show(cur + d, d === 1); }
+function replay() { show(cur, cur > 0); }
+function toggleFocus() { focusMode = !focusMode; $('focusBtn').classList.toggle('on', !focusMode); $('focusBtn').textContent = focusMode ? '🗺️ Gesamtbild' : '🔍 Fokus'; camera(); }
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); go(1); }
+  else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(-1); }
+  else if (e.key === 'f' || e.key === 'F') toggleFocus();
+  else if (e.key === 'r' || e.key === 'R') replay();
+  else if (e.key === 'a' || e.key === 'A') runAuto();
+  else if (e.key === 'p' || e.key === 'P') togglePresenter();
+  else if (e.key === '1' || e.key === '2' || e.key === '3') setView(Number(e.key) - 1);
+});
+window.addEventListener('resize', () => camera());
+// ===================== automatisch: Folie für Folie =====================
+function runAuto() {
+  if (autoTimer) { stopAuto(); return; }
+  $('autoBtn').classList.add('on'); $('autoBtn').textContent = '⏸ stopp';
+  const tick = () => { if (cur >= STEPS.length - 1) { stopAuto(); return; } go2(1); autoTimer = setTimeout(tick, 7000 * tempo); };
+  autoTimer = setTimeout(tick, 600);
+}
+function stopAuto() { clearTimeout(autoTimer); autoTimer = null; $('autoBtn').classList.remove('on'); $('autoBtn').textContent = '⏩ automatisch'; }
+// ===================== Trennlinie verschieben =====================
+$('sv').addEventListener('pointerdown', e => {
+  e.preventDefault(); const h = $('sv'); h.setPointerCapture(e.pointerId); h.classList.add('drag'); document.body.classList.add('dragging');
+  const mv = ev => { const r = $('content').getBoundingClientRect(); const pct = Math.max(25, Math.min(90, (ev.clientX - r.left) / r.width * 100)); $('left').style.width = pct + '%'; camera(); };
+  const up = () => { h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.classList.remove('drag'); document.body.classList.remove('dragging'); camera(); };
+  h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up);
+});
+// ===================== Presenter-Modus und Ansicht =====================
+let presenter = false, view = 0;   // 0 = Diagramm + Erklärung, 1 = nur Diagramm, 2 = nur Erklärung
+function applyLayout() {
+  const L = $('left'), R = $('right');
+  document.body.classList.toggle('presenter', presenter);
+  const nurDiagramm = presenter || view === 1;
+  L.style.display = view === 2 ? 'none' : ''; R.style.display = nurDiagramm ? 'none' : '';
+  $('sv').style.display = (!nurDiagramm && view === 0) ? '' : 'none';
+  L.style.width = nurDiagramm ? '100%' : (view === 0 ? '72%' : '');
+  R.style.flex = '1';
+  $('presBtn').classList.toggle('on', presenter); [0, 1, 2].forEach(k => $('vb' + k).classList.toggle('on', view === k));
+  setTimeout(camera, 60);
+}
+function togglePresenter() { presenter = !presenter; applyLayout(); }
+function setView(v) { view = v; applyLayout(); }
+applyLayout();
+STEPS.forEach((st, k) => { const d = document.createElement('i'); d.className = st.k; d.title = (st.n ? 'Schritt ' + st.n + ': ' : '') + st.t; d.onclick = () => { stopAuto(); show(k, k === cur + 1); }; $('dots').appendChild(d); });
+document.fonts.ready.then(() => show(0));
+show(0);
+</script>
+</body>
+</html>

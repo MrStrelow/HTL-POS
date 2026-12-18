@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/Material/">
+    <Project Path="Skripten/Skripten.csproj" />
+    <Project Path="ZettelUebungen/ZettelUebungen.csproj" />
+  </Folder>
+  <Folder Name="/Aufgaben/" />
+</Solution>

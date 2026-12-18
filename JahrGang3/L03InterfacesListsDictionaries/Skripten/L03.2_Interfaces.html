@@ -703,43 +703,157 @@ public class NachName : IComparer<Geraet>
 geraete.Sort();                    // IComparable: die EINE natürliche Ordnung
 geraete.Sort(new NachName());      // IComparer: eine von VIELEN Regeln`);
 
-const cDispose = C(`
-public class Logdatei : IDisposable
+const cFarbe = C(`
+public class KonsolenFarbe : IDisposable
 {
-    private StreamWriter _writer;
-    public Logdatei(string pfad)
+    private ConsoleColor _alteFarbe;
+
+    public KonsolenFarbe(ConsoleColor neueFarbe)
     {
-        _writer = new StreamWriter(pfad);
-        Console.WriteLine("🔓 Datei geöffnet");
+        _alteFarbe = Console.ForegroundColor;   // merken
+        Console.ForegroundColor = neueFarbe;    // verändern
     }
-    public void Schreiben(string text) { _writer.WriteLine(text); }
+
     public void Dispose()
     {
-        _writer.Dispose();                     // Datei freigeben
-        Console.WriteLine("🔒 Datei geschlossen");
+        Console.ForegroundColor = _alteFarbe;   // zurücksetzen
     }
 }
 
-using (Logdatei log = new Logdatei("log.txt"))
+public class Notenliste
 {
-    log.Schreiben("Start");
-    throw new InvalidOperationException("Absturz!");
-}   // Dispose() wird HIER aufgerufen – auch bei einer Exception`);
+    public static void Ausgeben(string name, int note)
+    {
+        if (note < 1 || note > 5)
+        {
+            throw new NoteUngueltigException(name, note);
+        }
+        Console.WriteLine($"{name,-6} {note}");
+    }
+}`);
 
-const cUsing = C(`
-// using ist nur eine Kurzschreibweise für:
-Logdatei log = new Logdatei("log.txt");
+const cV1 = C(`
 try
 {
-    log.Schreiben("Start");
+    KonsolenFarbe rot = new KonsolenFarbe(ConsoleColor.Red);
+    Console.WriteLine("Nicht genügend:");
+    Notenliste.Ausgeben("Anna", 5);
+    Notenliste.Ausgeben("Ben", 7);     // wirft NoteUngueltigException
+    rot.Dispose();                      // wird übersprungen!
+}
+catch (NoteUngueltigException e)
+{
+    Console.WriteLine("Fehler: " + e.Message);
+}
+Console.WriteLine("Diese Zeile sollte weiß sein ...");`);
+
+const cV2 = C(`
+KonsolenFarbe farbe = new KonsolenFarbe(ConsoleColor.Red);
+try
+{
+    Console.WriteLine("Nicht genügend:");
+    Notenliste.Ausgeben("Anna", 5);
+    Notenliste.Ausgeben("Ben", 7);     // wirft NoteUngueltigException
+}
+catch (NoteUngueltigException e)
+{
+    Console.WriteLine("Fehler: " + e.Message);
 }
 finally
 {
-    log.Dispose();               // finally läuft IMMER
+    farbe.Dispose();                    // läuft IMMER
+}
+Console.WriteLine("Diese Zeile ist wieder weiß.");`);
+
+const cV3 = C(`
+try
+{
+    using (KonsolenFarbe rot = new KonsolenFarbe(ConsoleColor.Red))
+    {
+        Console.WriteLine("Nicht genügend:");
+        Notenliste.Ausgeben("Anna", 5);
+        Notenliste.Ausgeben("Ben", 7);
+    }                                   // hier ruft C# rot.Dispose() auf
+}
+catch (NoteUngueltigException e)
+{
+    Console.WriteLine("Fehler: " + e.Message + " (Note: " + e.Note + ")");
+}
+Console.WriteLine("Diese Zeile ist wieder weiß.");
+
+// der Compiler macht daraus:
+KonsolenFarbe rot = new KonsolenFarbe(ConsoleColor.Red);
+try { ... }
+finally { rot.Dispose(); }`);
+
+const cV4 = C(`
+using (KonsolenFarbe gruen = new KonsolenFarbe(ConsoleColor.Green))
+{
+    Console.WriteLine("Positiv:");
+    Notenliste.Ausgeben("Cem", 1);
+    using (KonsolenFarbe gelb = new KonsolenFarbe(ConsoleColor.Yellow))
+    {
+        Notenliste.Ausgeben("Dana", 4);
+    }
+    Notenliste.Ausgeben("Emil", 2);    // wieder grün
+}
+Console.WriteLine("Ende – wieder weiß.");`);
+
+const cV5 = C(`
+// ---------- in Notenliste: try / catch und using ----------
+public static void RotAusgeben(Dictionary<string, int> noten)
+{
+    try
+    {
+        using (KonsolenFarbe rot = new KonsolenFarbe(ConsoleColor.Red))
+        {
+            foreach (KeyValuePair<string, int> eintrag in noten)
+            {
+                Ausgeben(eintrag.Key, eintrag.Value);
+            }
+        }                               // hier: rot.Dispose()
+    }
+    catch (NoteUngueltigException e)
+    {
+        Console.WriteLine("RotAusgeben meldet: " + e.Message);
+    }
 }
 
-// noch kürzer: gilt bis zum Ende des Blocks / der Methode
-using Logdatei log2 = new Logdatei("log2.txt");`);
+// ---------- im Program: nur das Dictionary übergeben ----------
+Dictionary<string, int> noten = new Dictionary<string, int>();
+noten.Add("Anna", 5);
+noten.Add("Ben", 7);
+noten.Add("Cem", 5);
+Notenliste.RotAusgeben(noten);`);
+
+const cWann = C(`
+// ✅ IDisposable: etwas wird belegt und muss wieder frei werden
+class Kassabon : IDisposable      // Datei offen      -> schließen
+class KonsolenFarbe : IDisposable // Farbe verändert  -> zurücksetzen
+
+// ❌ kein IDisposable: nach der Arbeit gibt es nichts aufzuräumen
+class Notenliste                  // nur Werte und Listen -> macht der Garbage Collector
+
+// using geht NUR mit IDisposable
+class Farbe { public void Dispose() { } }   // Dispose da, aber kein Vertrag
+using (Farbe f = new Farbe()) { }           // ❌ CS1674`);
+
+// ---------- Hilfen für die Farb-Folien ----------
+const FARBE = { White: '#e5e7eb', Red: '#f87171', Green: '#4ade80', Yellow: '#facc15' };
+function farbSzene(st, mitAlt) {
+  const kids = [wrap('row', [lab('Console.ForegroundColor'), Object.assign(el('div', 'cell', 'White'), { id: 'fg' })])];
+  if (mitAlt) { kids[0].appendChild(lab('_alteFarbe')); kids[0].appendChild(Object.assign(el('div', 'cell', '–'), { id: 'alt' })); }
+  kids.push(konsole('k'));
+  kids.push(Object.assign(hid(el('div', 'errbox', '')), { id: 'err' }));
+  kids.push(infoBox());
+  st.appendChild(wrap('col', kids));
+  ['fg', 'alt'].forEach(id => { const e = $(id); if (e) { e.style.width = '90px'; } });
+  setFg('White');
+}
+function setFg(f) { const e = $('fg'); if (!e) return; e.textContent = f; e.style.color = FARBE[f]; e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); e._f = f; }
+function setAlt(f) { const e = $('alt'); if (!e) return; e.textContent = f; e.style.color = FARBE[f] || ''; e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); }
+function printF(t) { const k = $('k'); if (!k) return; const f = ($('fg') && $('fg')._f) || 'White'; k.innerHTML += `<span style="color:${FARBE[f]}">${esc(t)}</span><br>`; }
+function boom(t) { const e = $('err'); e.textContent = '💥 ' + t; show_('err'); shake('err'); }
 
 // ===================== Folien =====================
 const chapters = ['Was ist ein Interface?', 'Interface vs. abstrakte Klasse', 'Hat-Beziehung', 'IComparable', 'IComparer', 'IDisposable', 'Zusammenfassung'];
@@ -955,43 +1069,134 @@ const steps = [
     ]);
   } },
 
-{ ch: 5, title: 'IDisposable: Ressourcen sicher freigeben', code: cDispose, hl: [],
-  text: `<p>Manche Objekte halten etwas fest, das <b>nicht</b> der Garbage Collector verwaltet: eine offene <b>Datei</b>, eine <b>Netzwerk-</b> oder <b>Datenbankverbindung</b>. Solange sie offen ist, kann z. B. kein anderes Programm die Datei verwenden.</p>
-<p>Wer so etwas festhält, setzt <code>IDisposable</code> um und gibt es in <code>Dispose()</code> wieder frei. Mit <code>using</code> ruft C# <code>Dispose()</code> <b>automatisch</b> am Ende des Blocks auf – <b>auch dann, wenn eine Exception fliegt</b>.</p>
-<p>Fertige Klassen mit <code>IDisposable</code>, die ihr schon kennt: <code>StreamWriter</code>, <code>StreamReader</code>, <code>FileStream</code>, <code>HttpClient</code>.</p>`,
+{ ch: 5, title: 'IDisposable: etwas belegen – und sicher wieder freigeben', code: cFarbe, hl: [],
+  text: `<p>Manche Objekte <b>belegen</b> etwas oder <b>verändern</b> etwas außerhalb von sich selbst: eine offene <b>Datei</b>, eine <b>Verbindung</b> – oder hier die <b>Farbe der Konsole</b>.</p>
+<p>Danach muss jemand <b>aufräumen</b>. Dafür gibt es den Vertrag <code>IDisposable</code> mit genau einer Methode: <code>void Dispose()</code>.</p>
+<p>Bei einer Datei ruft <code>Dispose()</code> nur <code>_writer.Dispose()</code> auf. Hier schreiben wir das Aufräumen <b>selbst</b>.</p>`,
   render(st) {
-    const datei = el('div', 'cell', '📄'); datei.id = 'dat'; datei.style.width = '120px'; datei.style.fontSize = '18px';
-    st.appendChild(wrap('col', [wrap('row', [lab('log.txt'), datei]), konsole('k'), Object.assign(hid(el('div', 'errbox', '💥 InvalidOperationException: Absturz!')), { id: 'err' }), infoBox()]));
-    const d = (t, c) => { const e = $('dat'); e.textContent = t; e.className = 'cell pop ' + (c || ''); e.style.width = '120px'; e.style.fontSize = '18px'; };
+    farbSzene(st, true);
     const code = steps[cur].code;
     return seq([
-      () => { H(code, 'using (Logdatei'); d('🔓 offen', 'colhot'); print('k', '🔓 Datei geöffnet'); say('Der Konstruktor öffnet die Datei. Ab jetzt ist sie <b>gesperrt</b>.'); },
-      () => { H(code, 'log.Schreiben("Start")'); d('🔓 Start', 'colhot'); say('Normal arbeiten.'); },
-      () => { H(code, 'throw new'); show_('err'); shake('err'); say('Eine Exception! Ohne using bliebe die Datei jetzt offen …'); },
-      () => { H(code, '}   // Dispose()', 'public void Dispose()'); d('🔒 zu', 'hot'); print('k', '🔒 Datei geschlossen'); say('… aber <code>using</code> ruft <b>trotzdem</b> Dispose() auf, bevor die Exception weiterfliegt.'); },
+      () => { H(code, 'public class KonsolenFarbe : IDisposable'); say('<code>KonsolenFarbe</code> unterschreibt den Vertrag <code>IDisposable</code>: „Ich habe etwas zum Aufräumen.“'); },
+      () => { H(code, '_alteFarbe = Console.ForegroundColor'); setAlt('White'); say('Konstruktor, Schritt 1: die <b>alte</b> Farbe merken – im Feld <code>_alteFarbe</code>.'); },
+      () => { H(code, 'Console.ForegroundColor = neueFarbe'); setFg('Red'); printF('ab jetzt rot ...'); say('Schritt 2: die Konsole <b>verändern</b>. Alles, was jetzt ausgegeben wird, ist rot.'); },
+      () => { H(code, 'public void Dispose()', 'Console.ForegroundColor = _alteFarbe'); setFg('White'); printF('wieder weiß'); say('<code>Dispose()</code> setzt <b>zurück</b>. Kein fremdes <code>Dispose()</code> – die Klasse weiß selbst, was aufzuräumen ist.'); },
+      () => { H(code, 'throw new NoteUngueltigException'); say('Die <code>Notenliste</code> wirft bei einer Note außerhalb von 1–5 eine <b>eigene Exception</b>. Was passiert dann mit der roten Farbe? → nächste Folien.'); },
     ]);
   } },
 
-{ ch: 5, title: 'Was macht using eigentlich?', code: cUsing, hl: [],
-  text: `<p><code>using</code> ist keine Magie, sondern eine <b>Kurzschreibweise</b> für <code>try</code> / <code>finally</code>. Der <code>finally</code>-Block läuft <b>immer</b> – nach normalem Ende, nach <code>return</code> und nach einer Exception.</p>
-<p>Darum funktioniert <code>using</code> nur mit Typen, die <code>IDisposable</code> umsetzen: Der Compiler muss sich darauf verlassen können, dass es eine Methode <code>Dispose()</code> gibt. Genau das garantiert der <b>Vertrag</b>.</p>
-<p>Die moderne Form <code>using Logdatei log2 = …;</code> (ohne Klammern) gibt am Ende der umschließenden Methode frei.</p>`,
+{ ch: 5, title: 'Variante 1 ❌: ohne Aufräumen – die Konsole bleibt rot', code: cV1, hl: [],
+  text: `<p><code>Dispose()</code> steht am Ende – aber eine Exception springt <b>sofort</b> zum <code>catch</code>. Alles dazwischen wird übersprungen.</p>
+<p><b>Merke:</b> <code>Dispose()</code> einfach ans Ende schreiben reicht <b>nicht</b>.</p>`,
   render(st) {
-    st.appendChild(wrap('col', [wrap('row', [el('div', 'pill', 'using (x) { … }'), el('div', 'ar k', '='), el('div', 'pill', 'try { … } finally { x.Dispose(); }')]), el('div', 'lbl', 'using setzt IDisposable voraus – sonst Compilerfehler CS1674')]));
+    farbSzene(st, false);
+    const code = steps[cur].code;
+    return seq([
+      () => { H(code, 'KonsolenFarbe rot = new'); setFg('Red'); say('Die Konsole wird rot.'); },
+      () => { H(code, 'Console.WriteLine("Nicht genügend:")'); printF('Nicht genügend:'); },
+      () => { H(code, 'Notenliste.Ausgeben("Anna", 5)'); printF('Anna   5'); },
+      () => { H(code, 'Notenliste.Ausgeben("Ben", 7)'); boom('NoteUngueltigException: Note 7 für Ben ist ungültig'); say('Note 7 → Exception!'); },
+      () => { H(code, 'rot.Dispose();'); say('<code>rot.Dispose()</code> wird <b>übersprungen</b> – niemand setzt die Farbe zurück.'); },
+      () => { H(code, 'catch (NoteUngueltigException e)', 'Console.WriteLine("Fehler: "'); hide_('err'); printF('Fehler: Note 7 für Ben ist ungültig'); say('Das <code>catch</code> meldet den Fehler – in <b>Rot</b>.'); },
+      () => { H(code, 'Diese Zeile sollte weiß sein'); printF('Diese Zeile sollte weiß sein ...'); say('Und alles danach bleibt <b>rot</b>. Bei einer Datei sähe man das nicht – sie bliebe einfach gesperrt.'); },
+    ]);
+  } },
+
+{ ch: 5, title: 'Variante 2 ✅: try / catch / finally', code: cV2, hl: [],
+  text: `<p><code>finally</code> läuft <b>immer</b>: nach dem <code>try</code> ohne Fehler <b>und</b> nach dem <code>catch</code> mit Fehler.</p>
+<p>Das Objekt wird <b>vor</b> dem <code>try</code> angelegt – sonst kennt <code>finally</code> die Variable <code>farbe</code> nicht.</p>
+<p>Reihenfolge: <code>try</code> → (bei Fehler) <code>catch</code> → <code>finally</code>.</p>`,
+  render(st) {
+    farbSzene(st, false);
+    const code = steps[cur].code;
+    return seq([
+      () => { H(code, 'KonsolenFarbe farbe = new'); setFg('Red'); say('Vor dem <code>try</code>: Konsole wird rot.'); },
+      () => { H(code, 'Console.WriteLine("Nicht genügend:")', 'Notenliste.Ausgeben("Anna", 5)'); printF('Nicht genügend:'); printF('Anna   5'); },
+      () => { H(code, 'Notenliste.Ausgeben("Ben", 7)'); boom('NoteUngueltigException: Note 7 für Ben ist ungültig'); say('Exception!'); },
+      () => { H(code, 'catch (NoteUngueltigException e)', 'Console.WriteLine("Fehler: "'); hide_('err'); printF('Fehler: Note 7 für Ben ist ungültig'); say('Zuerst das <code>catch</code> – die Farbe ist <b>noch rot</b>.'); },
+      () => { H(code, 'finally', 'farbe.Dispose();'); setFg('White'); say('Dann <code>finally</code>: <code>Dispose()</code> läuft <b>immer</b> → wieder weiß.'); },
+      () => { H(code, 'Diese Zeile ist wieder weiß'); printF('Diese Zeile ist wieder weiß.'); say('✅ Aufgeräumt – trotz Exception.'); },
+    ]);
+  } },
+
+{ ch: 5, title: 'Variante 3 ✅: using – dasselbe, kürzer', code: cV3, hl: [],
+  text: `<p><code>using</code> ist <b>nur eine Kurzschreibweise</b> für <code>try</code> + <code>finally { Dispose(); }</code>. Der Compiler macht daraus Variante 2.</p>
+<p><code>using</code> <b>fängt die Exception nicht</b>! Sie fliegt nach dem Aufräumen weiter – darum steht das <code>catch</code> <b>außen</b>.</p>
+<p>Weil das <code>catch</code> außen ist, kommt <b>zuerst</b> <code>Dispose()</code> und <b>dann</b> das <code>catch</code> → die Fehlermeldung ist schon weiß.</p>`,
+  render(st) {
+    farbSzene(st, false);
+    const code = steps[cur].code;
+    return seq([
+      () => { H(code, 'using (KonsolenFarbe rot = new'); setFg('Red'); say('<code>using</code> legt das Objekt an: rot.'); },
+      () => { H(code, 'Console.WriteLine("Nicht genügend:")', 'Notenliste.Ausgeben("Anna", 5)'); printF('Nicht genügend:'); printF('Anna   5'); },
+      () => { H(code, 'Notenliste.Ausgeben("Ben", 7)'); boom('NoteUngueltigException: Note 7 für Ben ist ungültig'); say('Exception!'); },
+      () => { H(code, '}                                   // hier ruft C# rot.Dispose() auf'); setFg('White'); say('Beim Verlassen des Blocks ruft C# <code>rot.Dispose()</code> auf – <b>auch</b> wegen der Exception.'); },
+      () => { H(code, 'catch (NoteUngueltigException e)', 'Console.WriteLine("Fehler: "'); hide_('err'); printF('Fehler: Note 7 für Ben ist ungültig (Note: 7)'); say('Erst <b>jetzt</b> das äußere <code>catch</code> – schon in Weiß. Über <code>e.Note</code> kommen die Zusatzdaten der eigenen Exception.'); },
+      () => { H(code, 'Diese Zeile ist wieder weiß'); printF('Diese Zeile ist wieder weiß.'); },
+      () => { H(code, '// der Compiler macht daraus:', 'try { ... }', 'finally { rot.Dispose(); }'); say('Das macht der Compiler aus dem <code>using</code>. Keine Magie – nur weniger Tipparbeit, und man kann das <code>Dispose()</code> nicht vergessen.'); },
+    ]);
+  } },
+
+{ ch: 5, title: 'Variante 4: verschachtelt – jedes Objekt merkt sich seine Farbe', code: cV4, hl: [],
+  text: `<p>Jedes <code>KonsolenFarbe</code>-Objekt hat <b>sein eigenes</b> Feld <code>_alteFarbe</code>.</p>
+<p>Darum stellt <code>gelb.Dispose()</code> <b>Grün</b> her – nicht Weiß. Erst <code>gruen.Dispose()</code> stellt Weiß her.</p>`,
+  render(st) {
+    farbSzene(st, false);
+    const code = steps[cur].code;
+    return seq([
+      () => { H(code, 'using (KonsolenFarbe gruen'); setFg('Green'); say('<code>gruen</code> merkt sich <b>White</b> und färbt grün.'); },
+      () => { H(code, 'Console.WriteLine("Positiv:")', 'Notenliste.Ausgeben("Cem", 1)'); printF('Positiv:'); printF('Cem    1'); },
+      () => { H(code, 'using (KonsolenFarbe gelb'); setFg('Yellow'); say('<code>gelb</code> merkt sich <b>Green</b> und färbt gelb.'); },
+      () => { H(code, 'Notenliste.Ausgeben("Dana", 4)'); printF('Dana   4'); },
+      () => { H(code, '    }'); setFg('Green'); say('<code>gelb.Dispose()</code> → zurück auf <b>Green</b>.'); },
+      () => { H(code, 'Notenliste.Ausgeben("Emil", 2)'); printF('Emil   2'); },
+      () => { H(code, 'Ende – wieder weiß'); setFg('White'); printF('Ende – wieder weiß.'); say('<code>gruen.Dispose()</code> → zurück auf <b>White</b>. Ohne Exception braucht es auch kein <code>catch</code>.'); },
+    ]);
+  } },
+
+{ ch: 5, title: 'Variante 5: try / catch und using in der Methode', code: cV5, hl: [],
+  text: `<p>Die Methode <code>RotAusgeben</code> kümmert sich <b>selbst</b> um beides: <code>using</code> <b>räumt auf</b>, <code>catch</code> <b>reagiert</b>. Das <code>Program</code> braucht kein <code>try</code>.</p>
+<p><b>Merke:</b> <code>using</code> = aufräumen – dort, wo die Ressource erzeugt wird. <code>catch</code> = reagieren – dort, wo man weiß, was zu tun ist. Weiß die Methode das <b>nicht</b>, lässt sie das <code>catch</code> weg: <code>using</code> räumt trotzdem auf, und die Exception fliegt zum Aufrufer.</p>`,
+  render(st) {
+    farbSzene(st, false);
+    const code = steps[cur].code;
+    return seq([
+      () => { H(code, 'Dictionary<string, int> noten = new', 'noten.Add("Anna", 5)', 'noten.Add("Ben", 7)', 'noten.Add("Cem", 5)', 'Notenliste.RotAusgeben(noten)'); say('Das <code>Program</code> baut nur das Dictionary und übergibt es – <b>ohne</b> <code>try</code>.'); },
+      () => { H(code, 'using (KonsolenFarbe rot = new'); setFg('Red'); say('In der Methode: <code>using</code> färbt rot.'); },
+      () => { H(code, 'Ausgeben(eintrag.Key, eintrag.Value)'); printF('Anna   5'); say('Anna, Note 5.'); },
+      () => { H(code, 'Ausgeben(eintrag.Key, eintrag.Value)'); boom('NoteUngueltigException: Note 7 für Ben ist ungültig'); say('Ben, Note 7 → Exception aus <code>Ausgeben</code>.'); },
+      () => { H(code, '// hier: rot.Dispose()'); setFg('White'); say('Zuerst verlässt die Exception den <code>using</code>-Block → <code>rot.Dispose()</code> → weiß.'); },
+      () => { H(code, 'catch (NoteUngueltigException e)', 'RotAusgeben meldet: '); hide_('err'); printF('RotAusgeben meldet: Note 7 für Ben ist ungültig'); say('Dann das <code>catch</code> <b>in der Methode</b> – schon weiß. Cem wird nicht mehr ausgegeben: Es geht nach dem <code>try</code> weiter.'); },
+      () => { H(code, 'Notenliste.RotAusgeben(noten)'); say('Zurück im <code>Program</code>: Es läuft normal weiter und hat von der Exception nichts gemerkt.'); },
+    ]);
+  } },
+
+{ ch: 5, title: 'Wann IDisposable? Und geht using nur mit IDisposable?', code: cWann, hl: [],
+  text: `<p><b>IDisposable</b> umsetzen, wenn ein Objekt etwas <b>belegt oder verändert</b>, das nach der Arbeit <b>wieder frei</b> bzw. <b>zurückgesetzt</b> werden muss: Datei, Netzwerk- oder Datenbankverbindung – oder ein Zustand wie die Konsolenfarbe.</p>
+<p><b>Kein</b> IDisposable, wenn es nichts aufzuräumen gibt: Objekte mit nur Werten, Listen und Dictionaries räumt der <b>Garbage Collector</b> selbst weg.</p>
+<p><b>using geht nur mit IDisposable.</b> Eine Methode <code>Dispose()</code> allein reicht nicht – der Typ muss den <b>Vertrag</b> unterschreiben. Sonst: Compilerfehler <b>CS1674</b>.</p>
+<p><b>catch in der Methode</b>, wenn sie weiß, was zu tun ist (Variante 5). <b>using ohne catch</b>, wenn hier niemand sinnvoll reagieren kann (dann fängt der Aufrufer), wenn keine Exception zu erwarten ist (Variante 4) oder bei Programmierfehlern, die man sehen soll.</p>`,
+  render(st) {
+    st.appendChild(el('table', 't pop', `<tr><th></th><th>wer?</th><th>Aufgabe</th></tr>
+<tr><td><code>IDisposable</code></td><td><code>Dispose()</code></td><td><b>wie</b> wird aufgeräumt?</td></tr>
+<tr><td><code>using</code> / <code>finally</code></td><td>der Aufrufer</td><td>dass <b>immer</b> aufgeräumt wird</td></tr>
+<tr><td><code>catch</code></td><td>wer weiß, was zu tun ist</td><td>auf den Fehler <b>reagieren</b></td></tr>
+<tr><td>eigene Exception</td><td><code>throw</code></td><td>sagen, <b>was</b> schiefging (<code>e.Note</code>)</td></tr>`));
+    st.appendChild(el('div', 'lbl', 'using (x) { … }  =  try { … } finally { x.Dispose(); }   ·   x muss IDisposable sein, sonst CS1674'));
   } },
 
 { ch: 6, title: 'Zusammenfassung', code: C(`
 interface ISensor { double Messen(); }               // Vertrag
 interface IHatSensor { ISensor Sensor { get; } }     // hat-Beziehung im Vertrag
 interface IGeraet : IComparable<IGeraet> { }         // gemischt sortieren
-class Geraet : IComparable<Geraet>, IDisposable { }  // Sort() + using
+class KonsolenFarbe : IDisposable { }                // using = try/finally
 class NachName : IComparer<Geraet> { }               // Sort(new NachName())`), hl: [],
   text: `<p><b>Merksätze:</b></p>
 <p>1. Ein Interface ist ein <b>Vertrag</b>: was eine Klasse <b>kann</b>, nicht wie. Eine Klasse kann <b>viele</b> Interfaces umsetzen.<br>
 2. Ein Interface hat <b>keine Felder</b> – eine hat-Beziehung kann es nur über eine <b>Property</b> verlangen.<br>
 3. <b>IComparable</b> = sich selbst vergleichen (eine Ordnung), <b>IComparer</b> = austauschbare Vergleichsregel (viele).<br>
 4. Verschiedene Klassen gemischt sortieren: das <b>Interface</b> erbt <code>IComparable&lt;IGeraet&gt;</code>.<br>
-5. <b>IDisposable</b> + <code>using</code> = Ressourcen freigeben, auch bei Exceptions.</p>
+5. <b>IDisposable</b> + <code>using</code> = aufräumen, <b>auch bei Exceptions</b>. <code>using</code> geht nur mit <code>IDisposable</code>; <code>catch</code> steht dort, wo man reagieren kann.</p>
 <p>Weiter geht es mit <a href="L03.3_DependencyInjection.html" style="color:var(--accent)">Gegen ein Interface, DI und IoC</a>.</p>`,
   render(st) {
     st.appendChild(el('table', 't pop', `<tr><th>Interface</th><th>Methode(n)</th><th>wer ruft auf?</th></tr>

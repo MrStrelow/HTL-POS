@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Zaubertrick: Die Gedankenleser-Karten</title>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; font-variant-ligatures: none; }
+  :root { --bg: #020617; --panel: #0f172a; --panel2: #1e293b; --line: #334155; --text: #f8fafc; --muted: #94a3b8;
+          --accent: #38bdf8; --x: #f59e0b; --y: #a855f7; --ok: #10b981; --bad: #ef4444; --kw: #c084fc; --str: #fbbf24; }
+  html, body { margin: 0; height: 100%; }
+  body { font-family: 'Inter', sans-serif; background: radial-gradient(circle at top, #1e1b4b 0%, var(--bg) 70%); color: var(--text); display: flex; flex-direction: column; }
+  header { padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); background: var(--panel); }
+  header h1 { margin: 0; font-size: 20px; color: var(--accent); }
+  header p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+  main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 20px; overflow: auto; }
+  .big { font-size: 30px; font-weight: 700; text-align: center; max-width: 900px; }
+  .sub { font-size: 18px; color: var(--muted); text-align: center; max-width: 800px; }
+  .cards { display: flex; gap: 22px; flex-wrap: wrap; justify-content: center; }
+  .card { background: var(--panel2); border: 3px solid var(--y); border-radius: 16px; padding: 14px 16px; width: 240px; transition: all .4s; }
+  .card h2 { margin: 0 0 10px; font-size: 18px; color: var(--y); text-align: center; }
+  .card.big1 { width: 420px; transform: scale(1.05); }
+  .card.ja { border-color: var(--ok); box-shadow: 0 0 24px rgba(16,185,129,.5); }
+  .card.nein { opacity: .35; border-color: var(--line); }
+  .nums { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .n { font-family: 'Fira Code', monospace; font-size: 22px; text-align: center; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 0; }
+  .card.big1 .n { font-size: 34px; padding: 12px 0; }
+  .n.first { border-color: var(--x); color: var(--x); font-weight: 700; }
+  .btns { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+  button { background: var(--panel2); color: var(--text); border: 2px solid var(--line); border-radius: 10px; padding: 10px 22px; font-size: 18px; cursor: pointer; font-family: inherit; }
+  button:hover { border-color: var(--accent); }
+  button.ja { border-color: var(--ok); color: #6ee7b7; }
+  button.nein { border-color: var(--bad); color: #fca5a5; }
+  button.go { border-color: var(--accent); color: var(--accent); }
+  .reveal { font-size: 140px; font-weight: 700; color: var(--x); text-shadow: 0 0 40px rgba(245,158,11,.6); animation: pop .6s cubic-bezier(.2,.8,.3,1.3) both; }
+  @keyframes pop { from { opacity: 0; transform: scale(.3) rotate(-10deg); } to { opacity: 1; transform: scale(1); } }
+  table { border-collapse: collapse; font-family: 'Fira Code', monospace; font-size: 18px; }
+  td, th { border: 1px solid var(--line); padding: 4px 12px; text-align: center; }
+  th { color: var(--muted); font-size: 14px; }
+  td.on { background: rgba(16,185,129,.3); color: #fff; }
+  tr.hot td { outline: 2px solid var(--x); }
+  pre { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; font-family: 'Fira Code', monospace; font-size: 17px; line-height: 1.6; margin: 0; }
+  .kw { color: var(--kw); } .ty { color: var(--accent); } .num { color: #34d399; } .com { color: #64748b; font-style: italic; }
+  .row { display: flex; gap: 30px; align-items: flex-start; flex-wrap: wrap; justify-content: center; }
+  footer { padding: 8px; text-align: center; color: var(--muted); font-size: 12px; }
+  .sum { font-family: 'Fira Code', monospace; font-size: 34px; color: var(--x); }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>🎩 Die Gedankenleser-Karten</h1>
+    <p>Warm-up zu L04: Ein Trick ist ein Algorithmus – und einen Algorithmus kann man weitergeben.</p>
+  </div>
+  <div class="btns"><button onclick="start()">↻ neu</button><button id="geheimBtn" onclick="geheimnis(0)">🔍 Geheimnis</button></div>
+</header>
+<main id="main"></main>
+<footer>Ablauf: Zahl denken → bei jeder Karte „ja / nein“ → Auflösung. Danach „🔍 Geheimnis“ für die Erklärung.</footer>
+
+<script>
+// Karte k enthält alle Zahlen 1–15, bei denen das Bit k gesetzt ist.
+const WERTE = [1, 2, 4, 8];
+const FARBE = ['Blau', 'Grün', 'Rot', 'Gelb'];
+const main = document.getElementById('main');
+let antworten = [];
+
+function zahlenAuf(wert) {
+  const z = [];
+  for (let n = 1; n <= 15; n++) { if (n & wert) { z.push(n); } }
+  return z;
+}
+// gemischte Reihenfolge, damit man das Muster nicht sofort sieht – die kleinste Zahl bleibt aber vorne links
+function gemischt(z) {
+  const rest = z.slice(1);
+  for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
+  return [z[0], ...rest];
+}
+function karte(k, cls, markFirst) {
+  const c = document.createElement('div');
+  c.className = 'card ' + (cls || '');
+  c.innerHTML = `<h2>Karte ${FARBE[k]}</h2><div class="nums">${gemischt(zahlenAuf(WERTE[k])).map((n, i) => `<div class="n${markFirst && i === 0 ? ' first' : ''}">${n}</div>`).join('')}</div>`;
+  return c;
+}
+
+function start() {
+  antworten = [];
+  main.innerHTML = `<div class="big">Denk dir eine Zahl zwischen <span style="color:var(--x)">1</span> und <span style="color:var(--x)">15</span>.</div>
+    <div class="sub">Sag sie niemandem. Schreib sie auf einen Zettel und dreh ihn um.</div>
+    <div class="btns"><button class="go" onclick="frage(0)">Ich habe eine Zahl ▶</button></div>`;
+}
+function frage(k) {
+  if (k === WERTE.length) { aufloesen(); return; }
+  main.innerHTML = '';
+  main.appendChild(Object.assign(document.createElement('div'), { className: 'big', textContent: `Steht deine Zahl auf dieser Karte? (${k + 1}/4)` }));
+  main.appendChild(karte(k, 'big1', false));
+  const b = document.createElement('div'); b.className = 'btns';
+  b.innerHTML = `<button class="ja" onclick="antwort(${k}, true)">✔ ja</button><button class="nein" onclick="antwort(${k}, false)">✘ nein</button>`;
+  main.appendChild(b);
+}
+function antwort(k, ja) { antworten[k] = ja; frage(k + 1); }
+function aufloesen() {
+  const zahl = antworten.reduce((s, ja, k) => s + (ja ? WERTE[k] : 0), 0);
+  main.innerHTML = '';
+  if (zahl === 0) {
+    main.innerHTML = `<div class="big">Hmm … auf keiner Karte? Dann war die Zahl nicht zwischen 1 und 15. 😉</div><div class="btns"><button class="go" onclick="start()">nochmal</button></div>`;
+    return;
+  }
+  main.innerHTML = `<div class="sub">Deine Zahl ist …</div><div class="reveal">${zahl}</div>
+    <div class="btns"><button class="go" onclick="start()">nochmal</button><button onclick="geheimnis(0)">🔍 Wie geht das?</button></div>`;
+}
+
+// ---------- Erklärung in Schritten ----------
+const geheim = [
+  () => {
+    const r = document.createElement('div'); r.className = 'cards';
+    [0, 1, 2, 3].forEach(k => r.appendChild(karte(k, antworten[k] === undefined ? '' : (antworten[k] ? 'ja' : 'nein'), true)));
+    return [`<div class="big">Schau auf die <span style="color:var(--x)">erste Zahl</span> jeder Karte.</div>`, r,
+      `<div class="sub">1, 2, 4, 8 – Ich addiere nur die ersten Zahlen der Karten mit „ja“.</div>` + summe()];
+  },
+  () => {
+    let t = '<table><tr><th>Zahl</th><th>8</th><th>4</th><th>2</th><th>1</th><th>binär</th></tr>';
+    for (let n = 1; n <= 15; n++) {
+      const z = zahl();
+      t += `<tr class="${n === z ? 'hot' : ''}"><td>${n}</td>` + [8, 4, 2, 1].map(w => `<td class="${n & w ? 'on' : ''}">${n & w ? 1 : 0}</td>`).join('') + `<td>${n.toString(2).padStart(4, '0')}</td></tr>`;
+    }
+    t += '</table>';
+    return [`<div class="big">Jede Karte ist ein <span style="color:var(--ok)">Bit</span>.</div>`,
+      `<div class="row">${t}<div class="sub" style="max-width:360px;text-align:left">Karte Gelb = 8, Rot = 4, Grün = 2, Blau = 1.<br><br>Beispiel: <b>3 = 0011</b> → steht auf Grün (2) und Blau (1).<br><br>„ja“ = 1, „nein“ = 0. Die Antworten sind der <b>Binärcode</b> der Zahl.</div></div>`];
+  },
+  () => [`<div class="big">Der Trick ist ein <span style="color:var(--accent)">Algorithmus</span>.</div>`,
+    `<div class="sub">Eingabe: vier Antworten (ja/nein). Ausgabe: eine Zahl. Das ist eine <b>Funktion</b>.</div>`,
+    `<pre><span class="com">// in C#: der Trick als Wert in einer Variable</span>
+<span class="ty">Func</span>&lt;<span class="kw">bool</span>, <span class="kw">bool</span>, <span class="kw">bool</span>, <span class="kw">bool</span>, <span class="kw">int</span>&gt; zaubern =
+    (blau, gruen, rot, gelb) =&gt; (blau ? <span class="num">1</span> : <span class="num">0</span>) + (gruen ? <span class="num">2</span> : <span class="num">0</span>)
+                             + (rot ? <span class="num">4</span> : <span class="num">0</span>) + (gelb ? <span class="num">8</span> : <span class="num">0</span>);
+
+<span class="kw">int</span> zahl = zaubern(<span class="kw">true</span>, <span class="kw">true</span>, <span class="kw">false</span>, <span class="kw">true</span>);   <span class="com">// 11</span></pre>`],
+  () => [`<div class="big">Ich kann den Trick <span style="color:var(--x)">weitergeben</span>.</div>`,
+    `<div class="row"><pre><span class="com">// L03: Trick als Objekt – Interface + Klasse</span>
+<span class="kw">public interface</span> <span class="ty">IZaubertrick</span>
+{
+    <span class="kw">int</span> Aufloesen(<span class="kw">bool</span>[] antworten);
+}
+<span class="kw">public class</span> <span class="ty">BinaerTrick</span> : <span class="ty">IZaubertrick</span> { ... }
+
+zauberer.Vorfuehren(<span class="kw">new</span> <span class="ty">BinaerTrick</span>());</pre>
+<pre><span class="com">// L04: Trick als Funktion – ohne Klasse</span>
+<span class="ty">Func</span>&lt;<span class="kw">bool</span>[], <span class="kw">int</span>&gt; trick =
+    antworten =&gt; ...;
+
+zauberer.Vorfuehren(trick);</pre></div>`,
+    `<div class="sub">Ein Interface mit <b>nur einer Methode</b> ist eigentlich nur „eine Funktion“.<br>Heute lernen wir, wie man Funktionen direkt weitergibt: <b>Delegates, Func, Action, Lambdas</b>.</div>`],
+];
+let gi = 0;
+function zahl() { return antworten.reduce((s, ja, k) => s + (ja ? WERTE[k] : 0), 0); }
+function summe() {
+  if (antworten.length < 4) { return ''; }
+  const teile = WERTE.filter((w, k) => antworten[k]);
+  return `<div class="sum">${teile.join(' + ') || '0'} = ${zahl()}</div>`;
+}
+function geheimnis(i) {
+  gi = Math.max(0, Math.min(geheim.length - 1, i));
+  main.innerHTML = '';
+  geheim[gi]().forEach(t => { if (typeof t === 'string') { main.insertAdjacentHTML('beforeend', t); } else { main.appendChild(t); } });
+  const b = document.createElement('div'); b.className = 'btns';
+  b.innerHTML = `<button onclick="geheimnis(${gi - 1})" ${gi === 0 ? 'disabled' : ''}>◀ zurück</button><span class="sub">${gi + 1} / ${geheim.length}</span><button class="go" onclick="geheimnis(${gi + 1})" ${gi === geheim.length - 1 ? 'disabled' : ''}>weiter ▶</button>`;
+  main.appendChild(b);
+}
+start();
+</script>
+</body>
+</html>

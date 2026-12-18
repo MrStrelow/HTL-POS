@@ -193,6 +193,7 @@ Kabelnetz ..> KeinKabelException : wirft
 Lege ``record Position(int X, int Y)``, das Interface ``IDistanz`` und die drei Klassen ``Luftlinie``, ``Kabelkanal`` und ``Hops`` an. ``Name`` liefert jeweils den Klassennamen als Text (z. B. ``"Luftlinie"``).
 1. **``Luftlinie.Berechnen``**: ``dx = b.X - a.X``, ``dy = b.Y - a.Y``, Ergebnis ``Math.Sqrt(dx * dx + dy * dy)``.
 2. **``Kabelkanal.Berechnen``**: ``Math.Abs(dx) + Math.Abs(dy)``.
+   >``Math.Sqrt(x)`` ist die Wurzel, ``Math.Abs(x)`` der Betrag (``Math.Abs(-30)`` → ``30``). Beide liefern ``double``. Die Luftlinie ist der Satz des Pythagoras: Von Server ``(0|0)`` zu Ost ``(30|40)`` ist ``dx = 30``, ``dy = 40`` → √(900 + 1600) = **50**. Der Kabelkanal läuft nur waagrecht und senkrecht → 30 + 40 = **70**.
 3. **``Hops.Berechnen``**: immer ``_wert`` (Standard 1 über den Default-Parameter).
 
 Erwarteter Output:
@@ -244,7 +245,8 @@ Lege das Interface ``IHatPosition``, die **abstrakte Klasse** ``Netzgeraet`` und
 * ``_nachbarn`` ist eine private ``List<Switch>``. Die Property ``Nachbarn`` gibt sie als ``IReadOnlyList<Switch>`` heraus.
 * ``ToString`` liefert ``$"{Name,-10} ({Position.X,3}|{Position.Y,3})  {_nachbarn.Count} Kabel"``.
 1. **``Verbinden``**: Ist ``anderer`` der Switch selbst (``anderer == this``) oder schon in ``_nachbarn`` → ``false``. Sonst **beide** Seiten eintragen: ``_nachbarn.Add(anderer)`` **und** ``anderer._nachbarn.Add(this)`` → ``true``.
-   >Ein Kabel hat zwei Enden. ``_nachbarn`` ist ``private`` – trotzdem darf ``Switch`` auf ``anderer._nachbarn`` zugreifen, weil es dieselbe **Klasse** ist.
+   >Ein Kabel hat zwei Enden. ``_nachbarn`` ist ``private`` – trotzdem darf ``Switch`` auf ``anderer._nachbarn`` zugreifen.
+   >**``private`` gilt pro Klasse, nicht pro Objekt.** Der Code in ``Switch.cs`` darf die privaten Felder von **jedem** Switch lesen und ändern – vom eigenen (``this._nachbarn``) und von einem anderen (``anderer._nachbarn``). Code in ``Kabelnetz.cs`` darf das **nicht**: Dort gibt es nur ``Nachbarn`` (nur lesbar).
 2. **``Trennen``**: aus **beiden** Listen entfernen. ``Remove`` liefert ``false``, wenn nichts entfernt wurde → dann ``false``.
 3. **``CompareTo``**: ``other == null`` → ``1``, sonst ``string.Compare(Name, other.Name)``.
 
@@ -275,9 +277,21 @@ Server     (  0|  0)  0 Kabel   ← s1.ToString()
 
 ### Teil 3 - level: 🤔 - Das Kabelnetz (Dictionary CRUD) - ~25 min
 Das ``Kabelnetz`` speichert jeden Switch in **zwei** Dictionaries: nach ``Name`` und nach ``Position``. Beide zeigen auf **dasselbe** Objekt.
+
+> **Zwei Dictionaries – ein Objekt.** Es gibt **nur einen** Switch „Ost“. Beide Dictionaries speichern nur eine **Referenz** darauf:
+> ```
+> _nachName                         _nachPosition
+> "Ost"  ──────┐               ┌──── (30|40)
+>              ▼               ▼
+>          [ Switch Ost, 3 Kabel ]   ← ein Objekt im Speicher
+> ```
+> * **Warum zwei?** So findest du einen Switch **schnell** über den Namen **und** über die Position. Ein Dictionary allein kann nur über **einen** Key schnell suchen.
+> * **Lesen** ist einfach: egal über welches Dictionary – du bekommst dasselbe Objekt (``netz.Finde("Ost") == netz.An(new Position(30, 40))`` → ``True``).
+> * **Ändern** ist heikel: Jedes ``Add`` und jedes ``Remove`` musst du in **beiden** Dictionaries machen. Vergisst du eines, passen die beiden nicht mehr zusammen (``Finde`` kennt den Switch noch, ``An`` nicht mehr).
 * **Konstruktor** ``Kabelnetz(IDistanz distanz, int kapazitaet = 16)``: ``distanz`` speichern, beide Dictionaries mit ``kapazitaet`` anlegen.
 * ``Switches`` gibt ``_nachName`` als ``IReadOnlyDictionary`` heraus, ``Messart`` liefert ``_distanz.Name``.
 1. **``Hinzufuegen``**: Ist der ``Name`` **oder** die ``Position`` schon vergeben (``ContainsKey``) → ``false``. Sonst in **beide** Dictionaries eintragen → ``true``.
+   >Prüfe **zuerst beide** Keys und trage **erst dann** ein. Trägst du in ``_nachName`` schon ein und merkst danach, dass die Position belegt ist, steht der Switch nur in einem Dictionary.
 2. **``Finde``** und **``An``**: mit ``TryGetValue`` nachschlagen, unbekannt → ``null``.
 3. **``Verbinden``**: beide Switches über ``Finde`` holen. Fehlt einer → ``false``. Sonst ``a.Verbinden(b)``.
 
@@ -297,13 +311,29 @@ True                            ← netz.Finde("Ost") == netz.An(new Position(30
 ### Teil 4 - level: 🤔 - Kabellängen mit austauschbarer Distanz (DI) und Exceptions - ~30 min
 1. **``Kabellaenge``**: ``_distanz.Berechnen(a.Position, b.Position)``. Das ``Kabelnetz`` weiß **nicht**, welche Messart dahintersteckt.
 2. **``GesamtKabel``**: Summe aller Kabel. Jedes Kabel steht in **zwei** Nachbarlisten – zähle es nur, wenn ``a.CompareTo(b) < 0``.
-3. **Eigene Exceptions** (wie in L02): ``SwitchNichtGefundenException`` speichert den ``Name``, ``KeinKabelException`` speichert ``Von`` und ``Nach``. Die Nachricht gibst du mit ``base(...)`` weiter:
-   - ``"Switch Keller gibt es nicht"``
-   - ``"Kein Kabel zwischen West und Ost"``
+3. **Eigene Exceptions mit Zusatzdaten**: In L02 hatte ``AchsbruchException`` nur eine **Nachricht**. Jetzt speichert die Exception zusätzlich, **was** schiefging – wie ein Formular, das man ausfüllt:
+   - ``class SwitchNichtGefundenException : Exception`` mit Property ``Name`` (nur ``get``)
+   - ``class KeinKabelException : Exception`` mit Properties ``Von`` und ``Nach`` (nur ``get``)
+   - Der Konstruktor bekommt die Daten, setzt die Properties und gibt die **Nachricht** an die Basisklasse ``Exception`` weiter:
+     ```csharp
+     public KeinKabelException(string von, string nach) : base($"Kein Kabel zwischen {von} und {nach}")
+     {
+         Von = von;
+         Nach = nach;
+     }
+     ```
+   - ``base(...)`` läuft **vor** dem Konstruktor-Rumpf. ``Message`` ist eine Property von ``Exception`` – du kannst sie nicht selbst setzen, nur über ``base(...)``.
+   - Nachrichten: ``"Switch Keller gibt es nicht"`` und ``"Kein Kabel zwischen West und Ost"``
 4. **``Routenlaenge``**: Gehe die Namen mit ``foreach`` durch und merke dir den **vorherigen** Switch (``Switch? vorher = null``).
    - Unbekannter Name → ``throw new SwitchNichtGefundenException(name)``
    - ``vorher`` und aktueller Switch nicht verbunden (``vorher.Nachbarn.Contains(...)``) → ``throw new KeinKabelException(...)``
    - sonst ``Kabellaenge(vorher, aktuell)`` aufsummieren
+5. **Fangen im ``Program``** (ist vorgegeben – lies es genau): Für jeden Exception-Typ gibt es einen **eigenen** ``catch``-Block. Im Block hat ``ex`` den **genauen** Typ – darum kennt ``ex`` dort ``Name`` bzw. ``Von`` und ``Nach``:
+   ```csharp
+   catch (SwitchNichtGefundenException ex) { ... ex.Message ... ex.Name ... }
+   catch (KeinKabelException ex)           { ... ex.Message ... ex.Von ... ex.Nach ... }
+   ```
+   >Mit ``catch (Exception ex)`` gäbe es nur ``ex.Message`` – ``ex.Name`` kennt der Typ ``Exception`` nicht. Die Zusatzdaten sind nur nützlich, wenn du den **eigenen** Typ fängst.
 
 Erwarteter Output:
 ```
@@ -319,7 +349,12 @@ Fehler: Switch Keller gibt es nicht (fehlt: Keller)      ← netz.Routenlaenge(u
 Lege die Klasse **``Laptop : Netzgeraet``** an: Konstruktor mit ``base(name, position)``, ``Art`` liefert ``"Laptop"``. Mehr braucht sie nicht – ``Name``, ``Position`` und ``Steckbrief()`` erbt sie.
 1. **``Sortiert``**: die Kopie mit ``kopie.Sort(vergleicher)`` sortieren. Ist ``vergleicher`` ``null``, verwendet ``Sort`` automatisch ``CompareTo`` aus Teil 2.
 2. **``NachAnzahlKabel``**: **mehr** Nachbarn zuerst (Achtung: absteigend → ``b`` mit ``a`` vergleichen), bei Gleichstand nach Name.
-3. **``NachDistanzZu``**: Dieser Vergleicher hat **Zustand** – er merkt sich Ziel und Messart. Distanz von ``a`` und ``b`` zum Ziel berechnen und mit ``CompareTo`` vergleichen. Gleich weit → nach Name.
+3. **``NachDistanzZu``**: Dieser Vergleicher hat **Zustand**. ``NachName`` aus den Folien braucht nur ``a`` und ``b``. Hier reicht das **nicht**: Ob ``a`` vor ``b`` kommt, hängt davon ab, **wohin** gemessen wird und **wie**.
+   - ``Compare(a, b)`` hat genau zwei Parameter – das schreibt ``IComparer<Switch>`` vor. Für das Ziel ist dort **kein Platz**.
+   - Darum bekommt der Vergleicher Ziel und Messart über den **Konstruktor** und merkt sie sich in **Feldern**: ``private Position _ziel;`` und ``private IDistanz _distanz;``
+   - ``Compare``: ``da = _distanz.Berechnen(a.Position, _ziel)``, ``db`` genauso. Dann ``da.CompareTo(db)``. Ist das ``0`` (gleich weit) → ``a.CompareTo(b)`` (nach Name).
+   - Ist ``a`` oder ``b`` ``null`` → ``string.Compare(a?.Name, b?.Name)``.
+   >Dasselbe ``netz`` mit ``new NachDistanzZu(laptop.Position, …)`` und ``new NachDistanzZu(labor.Position, …)`` ergibt **zwei verschiedene** Reihenfolgen. Ein Vergleicher ohne Zustand könnte das nicht.
 4. **``Naechster``**: ``Sortiert(new NachDistanzZu(geraet.Position, _distanz))`` und das erste Element liefern. Keine Switches → ``null``.
 
 Erwarteter Output:
@@ -355,7 +390,11 @@ Geräte im Plan:                           ← List<Netzgeraet>: Switches und La
 ```
 
 ### Teil 6 - level: 💀 - Entfernen und Protokoll (IDisposable) - ~25 min
-1. **``Entfernen``**: mit ``_nachName.Remove(name, out Switch? weg)`` entfernen (unbekannt → ``false``), dann ``_nachPosition.Remove(weg.Position)``. Zum Schluss **alle Kabel** von ``weg`` trennen.
+1. **``Entfernen``** – drei Schritte, sonst bleiben „Reste“ übrig:
+   - ``_nachName.Remove(name, out Switch? weg)``: entfernt **und** liefert den entfernten Switch in ``weg``. Unbekannt → ``false`` zurückgeben.
+   - ``_nachPosition.Remove(weg.Position)``: aus dem **zweiten** Dictionary. Die Position kennst du erst jetzt – über ``weg``.
+   - **alle Kabel** von ``weg`` trennen. Sonst steht „Ost“ noch in der Nachbarliste von Server, West und Labor.
+   >Prüfe danach: ``netz.Finde("Ost")`` **und** ``netz.An(new Position(30, 40))`` liefern beide ``null``.
    >``foreach`` über ``weg.Nachbarn`` und darin ``Trennen`` → **InvalidOperationException**: Die Liste ändert sich, während du sie durchgehst. Gehe darum über eine **Kopie**: ``new List<Switch>(weg.Nachbarn)``.
 2. **``Protokoll``** (``IDisposable``): Der Konstruktor öffnet ``new StreamWriter(pfad)`` und gibt ``"Protokoll geöffnet"`` aus. ``Zeilen`` ist von außen nur lesbar.
 3. **``Protokoll.Schreiben``**: ``_writer.WriteLine(zeile)`` und ``Zeilen++``.
@@ -385,6 +424,8 @@ Protokoll geschlossen                     ← Dispose() am Ende von using
 2. **``NaechstesVon<T>(List<T> kandidaten, IHatPosition ziel) where T : class, IHatPosition, IComparable<T>``**:
    - ``T? bester = null;`` und die beste Distanz merken
    - ``ziel`` selbst überspringen: ``if (kandidat.Equals(ziel)) { continue; }``
+     >``Switch`` und ``Laptop`` überschreiben ``Equals`` **nicht**. Dann vergleicht ``Equals`` die **Referenz**: ``true`` nur, wenn es **dasselbe Objekt** ist. Genau das wollen wir: Das Labor soll sich selbst überspringen – ein anderer Switch an derselben Stelle nicht.
+     >Hier ginge auch ``kandidat == ziel`` – wegen ``where T : class`` vergleicht ``==`` ebenfalls die Referenz. Ohne ``class`` im ``where`` wäre ``==`` nicht erlaubt.
    - kleinere Distanz → neuer ``bester``. **Gleiche** Distanz → ``kandidat.CompareTo(bester) < 0`` entscheidet.
    - leere Liste → ``null``
 

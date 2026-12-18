@@ -11,8 +11,21 @@
     <Project Path="L02GenerizitaetWertUndReferenzen/L02GenerizitaetWertUndReferenzen.csproj" />
   </Folder>
   <Folder Name="/L03/" />
+  <Folder Name="/L03/IDisposable/">
+    <Project Path="LC3_IDisposable/Kassabon/L03IDisposable.csproj" />
+    <Project Path="LC3_IDisposable/KonsolenFarbe/L03IDisposableFarbe.csproj" />
+    <Project Path="MitschriftIDisposable/MitschriftIDisposable.csproj" Id="f1e9e064-fd08-458c-ac31-dcc323067f7d" />
+  </Folder>
   <Folder Name="/L03/DependencyInjection/">
     <Project Path="LC3_DependencyInjection/MitDI/AlarmanlageMitDI.csproj" />
     <Project Path="LC3_DependencyInjection/OhneDI/AlarmanlageOhneDI.csproj" />
+  </Folder>
+  <Folder Name="/L03/Wiederholung/">
+    <Project Path="LC3_WiederholungPolymorphie/Kabelnetz/KabelnetzStruktur.csproj" />
+  </Folder>
+  <Folder Name="/L04/" />
+  <Folder Name="/L04/FuncAction/">
+    <Project Path="LC4_FuncAction/MitFunc/WetterMitFunc.csproj" />
+    <Project Path="LC4_FuncAction/OhneFunc/WetterOhneFunc.csproj" />
   </Folder>
 </Solution>
