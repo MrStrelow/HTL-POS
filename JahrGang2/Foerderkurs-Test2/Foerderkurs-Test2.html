@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Förderkurs Test 2 – Stationen L03 und L04</title>
+<style>
+  :root {
+    --bg: #020617; --panel: #0f172a; --panel2: #111827; --line: #1e293b; --muted: #64748b; --text: #f1f5f9;
+    --accent: #38bdf8; --ok: #34d399; --bad: #fb7185; --warn: #fbbf24; --x: #c084fc;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: 'Segoe UI', Inter, sans-serif; display: flex; flex-direction: column; }
+  .mono, code, pre { font-family: 'Cascadia Code', 'Fira Code', Consolas, monospace; }
+  code { background: rgba(56,189,248,.1); color: var(--accent); padding: 1px 5px; border-radius: 4px; font-size: .92em; }
+  header { background: var(--panel); border-bottom: 1px solid var(--line); padding: 8px 16px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+  header h1 { margin: 0; font-size: 18px; color: var(--accent); }
+  header small { color: var(--muted); }
+  nav { display: flex; flex-wrap: wrap; gap: 6px; }
+  nav button, .btn { background: var(--panel2); color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; cursor: pointer; font: inherit; font-size: 13px; }
+  nav button.active { color: var(--accent); border-color: var(--accent); background: rgba(56,189,248,.1); }
+  nav button.oop { border-left: 3px solid var(--x); }
+  nav button.file { border-left: 3px solid var(--warn); }
+  .btn { color: var(--text); background: #1e293b; border-color: #334155; }
+  .btn:hover { border-color: var(--accent); }
+  .btn.gross { font-size: 16px; padding: 10px 18px; }
+  .btn.ok { border-color: var(--ok); color: var(--ok); }
+  .btn.warn { border-color: var(--warn); color: var(--warn); }
+
+  main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .leiste { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 8px 16px; border-bottom: 1px solid var(--line); background: #0b1222; }
+  .leiste h2 { margin: 0; font-size: 18px; }
+  .chip { font-size: 12px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+  .chip.oop { color: var(--x); border-color: var(--x); }
+  .chip.file { color: var(--warn); border-color: var(--warn); }
+  .schritte { display: flex; gap: 5px; margin-left: auto; align-items: center; }
+  .schritte button { min-width: 34px; }
+  .schritte button.active { color: #000; background: var(--accent); border-color: var(--accent); }
+  .schritte button.gesehen { color: var(--ok); border-color: var(--ok); }
+
+  .raster { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 42fr) minmax(0, 34fr) minmax(0, 24fr); gap: 10px; padding: 10px; }
+  .spalte { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+  .spalte > .kopf { padding: 7px 12px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); border-bottom: 1px solid var(--line); display: flex; gap: 8px; align-items: center; }
+  .spalte > .inhalt { flex: 1; min-height: 0; overflow: auto; padding: 12px 14px; }
+
+  /* Code */
+  .tabs { display: flex; gap: 4px; padding: 6px 8px 0; border-bottom: 1px solid var(--line); }
+  .tabs button { background: transparent; color: var(--muted); border: 1px solid transparent; border-bottom: none; border-radius: 8px 8px 0 0; padding: 5px 10px; cursor: pointer; font: inherit; font-size: 13px; }
+  .tabs button.active { color: var(--accent); border-color: var(--line); background: #0b1222; }
+  .tabs button .neu { color: var(--ok); }
+  .codebox { position: relative; flex: 1; min-height: 0; }
+  .code { position: absolute; inset: 0; overflow: auto; padding: 8px 0; font-size: 13.5px; line-height: 1.5; background: #0b1222; }
+  .code .z { white-space: pre; padding: 0 12px 0 0; display: flex; }
+  .code .nr { color: #334155; width: 38px; text-align: right; padding-right: 12px; flex: none; user-select: none; }
+  .code .z.neu { background: rgba(52,211,153,.12); box-shadow: inset 3px 0 0 var(--ok); }
+  .code.gesperrt { filter: blur(7px); user-select: none; pointer-events: none; }
+  .k { color: #c084fc; } .t { color: #38bdf8; } .s { color: #fbbf24; } .c { color: #64748b; font-style: italic; } .n { color: #f472b6; }
+  .sperre { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 20px; background: rgba(2,6,23,.55); }
+  .sperre .uhr { font-size: 46px; font-weight: 700; color: var(--warn); font-variant-numeric: tabular-nums; }
+  .sperre p { margin: 0; max-width: 360px; color: #cbd5e1; }
+
+  /* Aufgabe */
+  .aufgabe h3 { margin: 0 0 8px; font-size: 17px; color: var(--accent); }
+  .aufgabe p, .aufgabe li { line-height: 1.5; }
+  .aufgabe ul, .aufgabe ol { padding-left: 20px; margin: 6px 0; }
+  .ausgabe { background: #0b1222; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; white-space: pre; font-size: 13px; overflow-x: auto; margin: 6px 0 12px; }
+  .grafik { margin-top: 12px; border-top: 1px dashed var(--line); padding-top: 12px; display: flex; flex-direction: column; align-items: center; gap: 10px; position: relative; }
+  .erkl p, .erkl li { line-height: 1.55; }
+  .erkl ul { padding-left: 18px; }
+  .merke { border-left: 3px solid var(--ok); background: rgba(52,211,153,.07); padding: 6px 10px; border-radius: 6px; margin: 8px 0; }
+  .achtung { border-left: 3px solid var(--warn); background: rgba(251,191,36,.07); padding: 6px 10px; border-radius: 6px; margin: 8px 0; }
+
+  /* Grafik-Bausteine */
+  .uml { background: #0b1222; border: 1.5px solid var(--x); border-radius: 8px; min-width: 200px; font-size: 12.5px; animation: pop .4s ease; }
+  .uml .name { text-align: center; font-weight: 700; padding: 5px 8px; border-bottom: 1.5px solid var(--x); color: var(--x); }
+  .uml .teil { padding: 4px 8px; border-bottom: 1px solid var(--line); min-height: 10px; }
+  .uml .teil:last-child { border-bottom: none; }
+  .uml .m { white-space: nowrap; }
+  .uml .m.neu { color: var(--ok); font-weight: 600; animation: glow 1.6s ease; }
+  .obj { background: #0b1222; border: 1.5px solid var(--accent); border-radius: 8px; font-size: 12.5px; min-width: 150px; animation: pop .4s ease; }
+  .obj .name { text-align: center; padding: 4px 8px; border-bottom: 1.5px solid var(--accent); color: var(--accent); text-decoration: underline; }
+  .obj .f { padding: 2px 8px; white-space: nowrap; }
+  .obj .f.neu { color: var(--ok); font-weight: 600; animation: glow 1.6s ease; }
+  .reihe { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; align-items: flex-start; }
+  .spalteG { display: flex; flex-direction: column; gap: 12px; align-items: center; }
+  .pfeil { color: var(--muted); font-size: 20px; }
+  .kasten { background: #0b1222; border: 1px solid #334155; border-radius: 6px; padding: 4px 9px; font-size: 13px; white-space: pre; animation: pop .4s ease; }
+  .kasten.ok { border-color: var(--ok); color: var(--ok); }
+  .kasten.bad { border-color: var(--bad); color: var(--bad); }
+  .kasten.warn { border-color: var(--warn); color: var(--warn); }
+  .lbl { font-size: 12px; color: var(--muted); }
+  table.tab { border-collapse: collapse; font-size: 13px; }
+  table.tab td, table.tab th { border: 1px solid var(--line); padding: 4px 8px; text-align: left; white-space: pre; }
+  table.tab th { color: var(--muted); font-weight: 600; }
+  tr.ok td { color: var(--ok); } tr.bad td { color: var(--bad); } tr.skip td { color: var(--muted); }
+  svg.netz text { font-family: 'Cascadia Code', Consolas, monospace; }
+  @keyframes pop { from { transform: scale(.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  @keyframes glow { 0% { background: rgba(52,211,153,.35); } 100% { background: transparent; } }
+
+  /* Ablauf */
+  .ablauf { overflow: auto; padding: 18px 24px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; }
+  .karte { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; }
+  .karte h3 { margin: 0 0 8px; color: var(--accent); }
+  .karte li { line-height: 1.6; }
+  .plan td.st { font-weight: 600; }
+  input[type=number] { width: 64px; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; font: inherit; }
+</style>
+</head>
+<body>
+<header>
+  <div><h1>🎯 Förderkurs Test 2 – Stationen</h1><small>L03 Files &amp; String-Methoden · L04 Klassen &amp; Objekte</small></div>
+  <nav id="nav"></nav>
+</header>
+<main id="main"></main>
+
+<script>
+// ===================== Code der Musterlösungen (wird von gen.py eingetragen) =====================
+// je Datei: Liste von [schritt, zeile] – eine Zeile ist ab ihrem Schritt sichtbar
+const DATEN = /*DATEN-START*/{"S1": {"dateien": {"Program.cs": [[4, "using System.Text;"], [4, ""], [4, "Console.OutputEncoding = Encoding.UTF8;"], [4, ""], [4, "// Kinokarten-Codes, so wie sie an der Kassa eingetippt wurden"], [4, "string[] codes = { \" r05-p12 \", \"R1-P3\", \"r7p4\", \"rx-p2\", \"  R10-p08\" };"], [4, ""], [4, "int kartenNummer = 0;"], [4, "foreach (string code in codes)"], [4, "{"], [4, "    kartenNummer++;"], [4, "    string sauber = Saeubere(code);"], [4, "    string[] teile = sauber.Split('-');"], [4, ""], [4, "    // Guard ❌: ohne '-' gibt es keine zwei Teile"], [4, "    if (teile.Length != 2)"], [4, "    {"], [4, "        Console.WriteLine($\"⚠️ Karte {kartenNummer}: \\\"{sauber}\\\" hat kein '-'\");"], [4, "        continue;"], [4, "    }"], [4, ""], [4, "    int reihe = LeseZahl(teile[0], 'R');"], [4, "    int platz = LeseZahl(teile[1], 'P');"], [4, ""], [4, "    // Guard ❌: LeseZahl meldet einen Fehler mit -1"], [4, "    if (reihe < 0 || platz < 0)"], [4, "    {"], [4, "        Console.WriteLine($\"⚠️ Karte {kartenNummer}: \\\"{sauber}\\\" ist ungültig\");"], [4, "        continue;"], [4, "    }"], [4, ""], [4, "    // gewünschter Zustand ✅"], [4, "    Console.WriteLine($\"Karte {kartenNummer}: {FormatiereKarte(reihe, platz)}\");"], [4, "}"], [4, ""], [1, "// \" r05-p12 \" -> \"R05-P12\""], [1, "string Saeubere(string code)"], [1, "{"], [1, "    string sauber = code.Trim();"], [1, "    sauber = sauber.ToUpper();"], [1, "    return sauber;"], [1, "}"], [1, ""], [2, "// \"R05\" mit buchstabe 'R' -> 5, bei einem Fehler -1"], [2, "int LeseZahl(string teil, char buchstabe)"], [2, "{"], [2, "    // Guard ❌: falscher Buchstabe am Anfang"], [2, "    if (!teil.StartsWith(buchstabe))"], [2, "    {"], [2, "        return -1;"], [2, "    }"], [2, ""], [2, "    string zahlText = teil.Substring(1);"], [2, ""], [2, "    // Guard ❌: nach dem Buchstaben steht keine Zahl"], [2, "    if (!int.TryParse(zahlText, out int zahl))"], [2, "    {"], [2, "        return -1;"], [2, "    }"], [2, ""], [2, "    // gewünschter Zustand ✅"], [2, "    return zahl;"], [2, "}"], [2, ""], [3, "// 5, 12 -> \"Reihe  5 | Platz 12\""], [3, "string FormatiereKarte(int reihe, int platz, int breite = 2)"], [3, "{"], [3, "    string reiheText = reihe.ToString().PadLeft(breite);"], [3, "    string platzText = platz.ToString().PadLeft(breite);"], [3, "    return $\"Reihe {reiheText} | Platz {platzText}\";"], [3, "}"]]}, "ausgaben": {"1": "", "2": "", "3": "", "4": "Karte 1: Reihe  5 | Platz 12\nKarte 2: Reihe  1 | Platz  3\n⚠️ Karte 3: \"R7P4\" hat kein '-'\n⚠️ Karte 4: \"RX-P2\" ist ungültig\nKarte 5: Reihe 10 | Platz  8"}}, "S2": {"dateien": {"Program.cs": [[4, "using System.Text;"], [4, ""], [4, "Console.OutputEncoding = Encoding.UTF8;"], [4, ""], [4, "string eingabePfad = \"../../../bestellungen.txt\";"], [4, "string ausgabePfad = \"../../../rechnung.txt\";"], [4, ""], [4, "// Guard ❌: ohne Datei können wir nichts tun"], [4, "if (!File.Exists(eingabePfad))"], [4, "{"], [4, "    Console.WriteLine(\"❌ bestellungen.txt nicht gefunden.\");"], [4, "    return;"], [4, "}"], [4, ""], [4, "string[] zeilen = File.ReadAllLines(eingabePfad);"], [4, ""], [4, "// Wir wissen noch nicht, wie viele Zeilen gültig sind -> groß genug anlegen und mitzählen"], [4, "string[] ausgabe = new string[zeilen.Length];"], [4, "int anzahl = 0;"], [4, "int gesamt = 0;"], [4, ""], [4, "int zeilenNummer = 0;"], [4, "foreach (string rohZeile in zeilen)"], [4, "{"], [4, "    zeilenNummer++;"], [4, "    string zeile = rohZeile.Trim();"], [4, ""], [4, "    // Guard ❌: Leerzeilen und Kommentare überspringen"], [4, "    if (zeile.Length == 0 || zeile.StartsWith(\"#\"))"], [4, "    {"], [4, "        continue;"], [4, "    }"], [4, ""], [4, "    string[] teile = zeile.Split(';');"], [4, ""], [4, "    // Guard ❌: es müssen genau 4 Teile sein"], [4, "    if (teile.Length != 4)"], [4, "    {"], [4, "        Console.WriteLine($\"⚠️ Zeile {zeilenNummer}: {teile.Length} statt 4 Teile\");"], [4, "        continue;"], [4, "    }"], [4, ""], [4, "    string name = FormatiereName(teile[0]);"], [4, "    int summe = BerechneSumme(teile[2], teile[3]);"], [4, ""], [4, "    // Guard ❌: Anzahl oder Preis ist keine Zahl"], [4, "    if (summe < 0)"], [4, "    {"], [4, "        Console.WriteLine($\"⚠️ Zeile {zeilenNummer}: ungültige Zahl bei {name}\");"], [4, "        continue;"], [4, "    }"], [4, ""], [4, "    // gewünschter Zustand ✅"], [4, "    ausgabe[anzahl] = FormatiereZeile(name, teile[1], summe);"], [4, "    anzahl++;"], [4, "    gesamt += summe;"], [4, "}"], [4, ""], [5, "// Nur die befüllten Zeilen + Gesamtsumme in ein neues Array (for: zwei Arrays mit demselben Index)"], [5, "string[] rechnung = new string[anzahl + 1];"], [5, "for (int i = 0; i < anzahl; i++)"], [5, "{"], [5, "    rechnung[i] = ausgabe[i];"], [5, "}"], [5, "rechnung[anzahl] = FormatiereZeile(\"Gesamt\", \"\", gesamt);"], [5, ""], [5, "File.WriteAllLines(ausgabePfad, rechnung);"], [5, ""], [5, "Console.WriteLine();"], [5, "foreach (string z in rechnung)"], [5, "{"], [5, "    Console.WriteLine(z);"], [5, "}"], [5, ""], [1, "// \"  anna \" -> \"Anna\""], [1, "string FormatiereName(string name)"], [1, "{"], [1, "    string sauber = name.Trim();"], [1, ""], [1, "    // Guard ❌: leerer Name -> Substring(0, 1) würde abstürzen"], [1, "    if (sauber.Length == 0)"], [1, "    {"], [1, "        return \"\";"], [1, "    }"], [1, ""], [1, "    // gewünschter Zustand ✅"], [1, "    string erster = sauber.Substring(0, 1).ToUpper();"], [1, "    string rest = sauber.Substring(1).ToLower();"], [1, "    return erster + rest;"], [1, "}"], [1, ""], [2, "// \" 2 \", \" 8 \" -> 16, bei einem Fehler -1"], [2, "int BerechneSumme(string anzahlText, string preisText)"], [2, "{"], [2, "    // Guard ❌: Anzahl ist keine Zahl"], [2, "    if (!int.TryParse(anzahlText.Trim(), out int stueck))"], [2, "    {"], [2, "        return -1;"], [2, "    }"], [2, ""], [2, "    // Guard ❌: Preis ist keine Zahl"], [2, "    if (!int.TryParse(preisText.Trim(), out int preis))"], [2, "    {"], [2, "        return -1;"], [2, "    }"], [2, ""], [2, "    // gewünschter Zustand ✅"], [2, "    return stueck * preis;"], [2, "}"], [2, ""], [3, "// \"Anna\", \" Schnitzel \", 16 -> \"Anna      Schnitzel    16 €\""], [3, "string FormatiereZeile(string name, string gericht, int summe, int breite = 10)"], [3, "{"], [3, "    string nameSpalte = name.PadRight(breite);"], [3, "    string gerichtSpalte = gericht.Trim().PadRight(breite);"], [3, "    string summeSpalte = summe.ToString().PadLeft(4);"], [3, "    return nameSpalte + gerichtSpalte + summeSpalte + \" €\";"], [3, "}"]]}, "ausgaben": {"1": "", "2": "", "3": "", "4": "⚠️ Zeile 6: ungültige Zahl bei Carla\n⚠️ Zeile 8: 3 statt 4 Teile", "5": "⚠️ Zeile 6: ungültige Zahl bei Carla\n⚠️ Zeile 8: 3 statt 4 Teile\n\nAnna      Schnitzel   16 €\nBen       Salat        5 €\nEmma      Toast        3 €\nFritz     Kebap       12 €\nGesamt                36 €"}}, "S3": {"dateien": {"Program.cs": [[1, "using System.Text;"], [1, ""], [1, "Console.OutputEncoding = Encoding.UTF8;"], [1, ""], [1, "// Die Drohne fliegt in einem Gitter von start nach ziel. (0|0) ist oben links."], [1, "(int x, int y) start = (1, 2);"], [1, "(int x, int y) ziel = (10, 5);"], [1, ""], [1, "double distanz = Distanz(start, ziel);"], [1, "Console.WriteLine($\"Luftlinie: {distanz:F2} Felder\");"], [1, ""], [2, "Console.WriteLine($\"ohne Cast: {(ziel.y - start.y) / (ziel.x - start.x)}\");"], [2, "double k = Steigung(start, ziel);"], [2, "Console.WriteLine($\"Steigung k: {k}\");"], [2, ""], [3, "Console.Write(\"Wegpunkte:\");"], [3, "for (int x = start.x; x <= ziel.x; x++)"], [3, "{"], [3, "    Console.Write($\" ({x}|{Fx(x, start, k)})\");"], [3, "}"], [3, "Console.WriteLine();"], [3, ""], [4, "(int x, int y) landung = Verschiebe(ziel);"], [4, "Console.WriteLine($\"ziel: {ziel}, landung: {landung}\");"], [4, ""], [4, "(int x, int y) parkplatz = Verschiebe(ziel, dy: 2);"], [4, "var (px, py) = parkplatz;"], [4, "Console.WriteLine($\"Parkplatz: x = {px}, y = {py}\");"], [4, "Console.WriteLine($\"Landung == Parkplatz? {landung == parkplatz}\");"], [4, ""], [1, "// Luftlinie nach Pythagoras"], [1, "double Distanz((int x, int y) a, (int x, int y) b)"], [1, "{"], [1, "    int dx = b.x - a.x;"], [1, "    int dy = b.y - a.y;"], [1, "    return Math.Sqrt(dx * dx + dy * dy);"], [1, "}"], [1, ""], [2, "// k = dy / dx – mit Typecast, sonst Ganzzahldivision"], [2, "double Steigung((int x, int y) start, (int x, int y) ziel)"], [2, "{"], [2, "    int dx = ziel.x - start.x;"], [2, "    int dy = ziel.y - start.y;"], [2, ""], [2, "    // Guard ❌: senkrecht -> Division durch 0"], [2, "    if (dx == 0)"], [2, "    {"], [2, "        return 0;"], [2, "    }"], [2, ""], [2, "    // gewünschter Zustand ✅"], [2, "    return (double)dy / dx;"], [2, "}"], [2, ""], [3, "// f(x) = k · x, verschoben nach rechts um start.x und nach unten um start.y"], [3, "int Fx(int x, (int x, int y) start, double k)"], [3, "{"], [3, "    int xVerschoben = x - start.x;"], [3, "    int fx = start.y + (int)Math.Round(k * xVerschoben);"], [3, "    return fx;"], [3, "}"], [3, ""], [4, "// Tuple ist ein Werttyp: p ist eine Kopie -> wir geben ein neues Tuple zurück"], [4, "(int x, int y) Verschiebe((int x, int y) p, int dx = 1, int dy = 0)"], [4, "{"], [4, "    p.x += dx;"], [4, "    p.y += dy;"], [4, "    return p;"], [4, "}"]]}, "ausgaben": {"1": "Luftlinie: 9,49 Felder", "2": "Luftlinie: 9,49 Felder\nohne Cast: 0\nSteigung k: 0,3333333333333333", "3": "Luftlinie: 9,49 Felder\nohne Cast: 0\nSteigung k: 0,3333333333333333\nWegpunkte: (1|2) (2|2) (3|3) (4|3) (5|3) (6|4) (7|4) (8|4) (9|5) (10|5)", "4": "Luftlinie: 9,49 Felder\nohne Cast: 0\nSteigung k: 0,3333333333333333\nWegpunkte: (1|2) (2|2) (3|3) (4|3) (5|3) (6|4) (7|4) (8|4) (9|5) (10|5)\nziel: (10, 5), landung: (11, 5)\nParkplatz: x = 11, y = 7\nLandung == Parkplatz? False"}}, "S4": {"dateien": {"Program.cs": [[2, "using System.Text;"], [2, ""], [2, "Console.OutputEncoding = Encoding.UTF8;"], [2, ""], [2, "// drei Objekte der Klasse Haustier – jedes hat seine eigenen Felder"], [2, "Haustier[] tiere ="], [2, "{"], [2, "    new Haustier(\"Luna\", \"🐱\"),"], [2, "    new Haustier(\"Rex\", \"🐶\"),"], [2, "    new Haustier(\"Kiwi\", \"🐦\")"], [2, "};"], [2, ""], [2, "foreach (Haustier tier in tiere)"], [2, "{"], [2, "    tier.Zeige();"], [2, "}"], [2, "Console.WriteLine();"], [2, ""], [3, "tiere[0].Fuettern();"], [3, "tiere[0].Fuettern();"], [3, "tiere[0].Fuettern();"], [3, "tiere[1].Spielen();"], [3, "tiere[1].Spielen();"], [3, ""], [4, "// keine neue Katze: lieblingstier zeigt auf dasselbe Objekt wie tiere[0]"], [4, "Haustier lieblingstier = tiere[0];"], [4, "lieblingstier.Spielen();"], [4, "Console.WriteLine();"], [4, ""], [4, "foreach (Haustier tier in tiere)"], [4, "{"], [4, "    tier.Zeige();"], [4, "}"], [4, "lieblingstier.Zeige();"]], "Haustier.cs": [[1, "// Ein Haustier hat Hunger und kann gefüttert werden und spielen."], [1, "class Haustier"], [1, "{"], [1, "    // #################### Zustand ####################"], [1, "    // Zustand -> umgesetzt mit Feldern"], [1, "    private string _name;"], [1, "    private string _emoji;"], [1, "    private int _hunger;"], [1, ""], [1, "    // Zustand -> umgesetzt mit Eigenschaften (von außen wie ein Feld, drinnen get/set)"], [1, "    // (keine)"], [1, ""], [1, "    // hat-Beziehung -> umgesetzt mit Feldern oder Eigenschaften, deren Typ eine eigene Klasse ist (Linie im Klassendiagramm)"], [1, "    // (keine)"], [1, ""], [1, "    // #################### Verhalten ####################"], [1, "    // Startzustand -> umgesetzt mit dem Konstruktor"], [2, "    public Haustier(string name, string emoji)"], [2, "    {"], [2, "        _name = name;"], [2, "        _emoji = emoji;"], [2, "        _hunger = 5;"], [2, "    }"], [2, ""], [1, "    // Verhalten -> umgesetzt mit Methoden"], [2, "    public void Zeige()"], [2, "    {"], [2, "        Console.WriteLine($\"{_emoji} {_name}: Hunger {_hunger}/10 (Hash-ID {GetHashCode()})\");"], [2, "    }"], [2, ""], [3, "    public void Fuettern()"], [3, "    {"], [3, "        _hunger -= 2;"], [3, ""], [3, "        // Guard ❌: weniger als 0 Hunger gibt es nicht"], [3, "        if (_hunger < 0)"], [3, "        {"], [3, "            _hunger = 0;"], [3, "        }"], [3, "    }"], [3, ""], [3, "    public void Spielen()"], [3, "    {"], [3, "        // Guard ❌: zu hungrig zum Spielen"], [3, "        if (_hunger >= 8)"], [3, "        {"], [3, "            Console.WriteLine($\"{_emoji} {_name} ist zu hungrig zum Spielen!\");"], [3, "            return;"], [3, "        }"], [3, ""], [3, "        // gewünschter Zustand ✅"], [3, "        _hunger += 3;"], [3, "        Console.WriteLine($\"{_emoji} {_name} spielt.\");"], [3, "    }"], [3, ""], [1, "    // Verhalten nur für die Klasse selbst -> umgesetzt mit private Methoden"], [1, "    // (keine)"], [1, "}"]]}, "ausgaben": {"2": "🐱 Luna: Hunger 5/10 (Hash-ID 33826822)\n🐶 Rex: Hunger 5/10 (Hash-ID 12479570)\n🐦 Kiwi: Hunger 5/10 (Hash-ID 28016690)", "3": "🐱 Luna: Hunger 5/10 (Hash-ID 33826822)\n🐶 Rex: Hunger 5/10 (Hash-ID 12479570)\n🐦 Kiwi: Hunger 5/10 (Hash-ID 28016690)\n\n🐶 Rex spielt.\n🐶 Rex ist zu hungrig zum Spielen!", "4": "🐱 Luna: Hunger 5/10 (Hash-ID 33826822)\n🐶 Rex: Hunger 5/10 (Hash-ID 12479570)\n🐦 Kiwi: Hunger 5/10 (Hash-ID 28016690)\n\n🐶 Rex spielt.\n🐶 Rex ist zu hungrig zum Spielen!\n🐱 Luna spielt.\n\n🐱 Luna: Hunger 3/10 (Hash-ID 33826822)\n🐶 Rex: Hunger 8/10 (Hash-ID 12479570)\n🐦 Kiwi: Hunger 5/10 (Hash-ID 28016690)\n🐱 Luna: Hunger 3/10 (Hash-ID 33826822)"}}, "S5": {"dateien": {"Program.cs": [[3, "using System.Text;"], [3, ""], [3, "Console.OutputEncoding = Encoding.UTF8;"], [3, ""], [3, "Bus bus = new Bus(\"13A\");"], [3, ""], [3, "Fahrgast[] wartende ="], [3, "{"], [3, "    new Fahrgast(\"Anna\", \"Mariahilf\"),"], [3, "    new Fahrgast(\"Ben\", \"Neubau\"),"], [3, "    new Fahrgast(\"Carla\", \"Josefstadt\"),"], [3, "    new Fahrgast(\"David\", \"Alsergrund\"),"], [3, "    new Fahrgast(\"Emma\", \"Wieden\")"], [3, "};"], [3, ""], [3, "// noch kein Fahrer -> Fahrer ist null"], [3, "bus.Einsteigen(wartende[0]);"], [3, ""], [3, "// hat-Beziehung herstellen: der Bus bekommt einen Fahrer"], [3, "bus.Fahrer = new Fahrer(\"Herr Berger\");"], [3, ""], [3, "foreach (Fahrgast fahrgast in wartende)"], [3, "{"], [3, "    bus.Einsteigen(fahrgast);"], [3, "}"], [3, "Console.WriteLine();"], [3, ""], [4, "bus.Anzeigen();"]], "Bus.cs": [[2, "// Ein Bus hat (vielleicht) einen Fahrer und viele Fahrgäste."], [2, "class Bus"], [2, "{"], [2, "    // #################### Zustand ####################"], [2, "    // Zustand -> umgesetzt mit Feldern"], [2, "    private int _anzahl;"], [2, ""], [2, "    // Zustand -> umgesetzt mit Eigenschaften (von außen wie ein Feld, drinnen get/set)"], [2, "    public string Linie { get; private set; }"], [2, ""], [2, "    // hat-Beziehung -> umgesetzt mit Feldern oder Eigenschaften, deren Typ eine eigene Klasse ist (Linie im Klassendiagramm)"], [2, "    public Fahrer Fahrer { get; set; }      // 0: darf fehlen (null)"], [2, "    private Fahrgast[] _fahrgaeste;         // 0:n: beliebig viele, bis der Bus voll ist"], [2, ""], [2, "    // #################### Verhalten ####################"], [2, "    // Startzustand -> umgesetzt mit dem Konstruktor"], [2, "    public Bus(string linie, int plaetze = 4)"], [2, "    {"], [2, "        Linie = linie;"], [2, "        Fahrer = null;"], [2, "        _fahrgaeste = new Fahrgast[plaetze];"], [2, "        _anzahl = 0;"], [2, "    }"], [2, ""], [2, "    // Verhalten -> umgesetzt mit Methoden"], [3, "    public void Einsteigen(Fahrgast fahrgast)"], [3, "    {"], [3, "        // Guard ❌: ohne Fahrer fährt der Bus nicht"], [3, "        if (Fahrer == null)"], [3, "        {"], [3, "            Console.WriteLine($\"❌ {fahrgast.Name} wartet: Linie {Linie} hat keinen Fahrer.\");"], [3, "            return;"], [3, "        }"], [3, ""], [3, "        // Guard ❌: alle Plätze sind besetzt"], [3, "        if (_anzahl == _fahrgaeste.Length)"], [3, "        {"], [3, "            Console.WriteLine($\"❌ {fahrgast.Name} wartet: Linie {Linie} ist voll.\");"], [3, "            return;"], [3, "        }"], [3, ""], [3, "        // gewünschter Zustand ✅"], [3, "        _fahrgaeste[_anzahl] = fahrgast;"], [3, "        _anzahl++;"], [3, "    }"], [3, ""], [4, "    public void Anzeigen()"], [4, "    {"], [4, "        Console.WriteLine($\"🚌 Linie {Linie}, Fahrer: {Fahrer.Name}\");"], [4, ""], [4, "        // for: nur die ersten _anzahl Plätze sind besetzt"], [4, "        for (int i = 0; i < _anzahl; i++)"], [4, "        {"], [4, "            Fahrgast fahrgast = _fahrgaeste[i];"], [4, "            Console.WriteLine($\"   {i + 1}. {fahrgast.Name} -> {fahrgast.Ziel}\");"], [4, "        }"], [4, "    }"], [4, ""], [2, "    // Verhalten nur für die Klasse selbst -> umgesetzt mit private Methoden"], [2, "    // (keine)"], [2, "}"]], "Fahrer.cs": [[1, "// Ein Fahrer lenkt den Bus."], [1, "class Fahrer"], [1, "{"], [1, "    // #################### Zustand ####################"], [1, "    // Zustand -> umgesetzt mit Feldern"], [1, "    // (keine)"], [1, ""], [1, "    // Zustand -> umgesetzt mit Eigenschaften (von außen wie ein Feld, drinnen get/set)"], [1, "    public string Name { get; private set; }"], [1, ""], [1, "    // hat-Beziehung -> umgesetzt mit Feldern oder Eigenschaften, deren Typ eine eigene Klasse ist (Linie im Klassendiagramm)"], [1, "    // (keine)"], [1, ""], [1, "    // #################### Verhalten ####################"], [1, "    // Startzustand -> umgesetzt mit dem Konstruktor"], [1, "    public Fahrer(string name)"], [1, "    {"], [1, "        Name = name;"], [1, "    }"], [1, ""], [1, "    // Verhalten -> umgesetzt mit Methoden"], [1, "    // (keine)"], [1, ""], [1, "    // Verhalten nur für die Klasse selbst -> umgesetzt mit private Methoden"], [1, "    // (keine)"], [1, "}"]], "Fahrgast.cs": [[1, "// Ein Fahrgast will zu einer Haltestelle."], [1, "class Fahrgast"], [1, "{"], [1, "    // #################### Zustand ####################"], [1, "    // Zustand -> umgesetzt mit Feldern"], [1, "    // (keine)"], [1, ""], [1, "    // Zustand -> umgesetzt mit Eigenschaften (von außen wie ein Feld, drinnen get/set)"], [1, "    public string Name { get; private set; }"], [1, "    public string Ziel { get; private set; }"], [1, ""], [1, "    // hat-Beziehung -> umgesetzt mit Feldern oder Eigenschaften, deren Typ eine eigene Klasse ist (Linie im Klassendiagramm)"], [1, "    // (keine)"], [1, ""], [1, "    // #################### Verhalten ####################"], [1, "    // Startzustand -> umgesetzt mit dem Konstruktor"], [1, "    public Fahrgast(string name, string ziel)"], [1, "    {"], [1, "        Name = name;"], [1, "        Ziel = ziel;"], [1, "    }"], [1, ""], [1, "    // Verhalten -> umgesetzt mit Methoden"], [1, "    // (keine)"], [1, ""], [1, "    // Verhalten nur für die Klasse selbst -> umgesetzt mit private Methoden"], [1, "    // (keine)"], [1, "}"]]}, "ausgaben": {"3": "❌ Anna wartet: Linie 13A hat keinen Fahrer.\n❌ Emma wartet: Linie 13A ist voll.", "4": "❌ Anna wartet: Linie 13A hat keinen Fahrer.\n❌ Emma wartet: Linie 13A ist voll.\n\n🚌 Linie 13A, Fahrer: Herr Berger\n   1. Anna -> Mariahilf\n   2. Ben -> Neubau\n   3. Carla -> Josefstadt\n   4. David -> Alsergrund"}}, "S6": {"dateien": {"Program.cs": [[2, "using System.Text;"], [2, ""], [2, "Console.OutputEncoding = Encoding.UTF8;"], [2, ""], [2, "Thermostat thermostat = new Thermostat(20);"], [2, "Console.WriteLine($\"Start: {thermostat.Temperatur} °C\");"], [2, ""], [2, "thermostat.Temperatur = 50;     // Guard ❌ -> bleibt 20"], [2, "Console.WriteLine($\"nach = 50: {thermostat.Temperatur} °C\");"], [2, ""], [3, "thermostat.Raum = \"Küche\";      // Variante 2: von außen erlaubt"], [3, "Console.WriteLine($\"Raum: {thermostat.Raum}\");"], [3, ""], [4, "thermostat.Anzeigen();"], [4, "thermostat.Waermer(3);"], [4, "thermostat.Anzeigen();"], [4, "thermostat.Waermer(10);         // 33 °C -> Guard ❌ -> bleibt 23"], [4, "thermostat.Anzeigen();"], [4, ""], [5, "// Der Compiler verbietet (probier es aus!):"], [5, "// thermostat._min = 0;              // CS0122: _min ist private"], [5, "// thermostat.Modus = \"🔥 Komfort\";  // CS0272: set ist private"], [5, "// thermostat.AktualisiereModus();   // CS0122: private Methode"]], "Thermostat.cs": [[1, "// Ein Thermostat passt auf, dass die Temperatur gültig bleibt."], [1, "class Thermostat"], [1, "{"], [1, "    // #################### Zustand ####################"], [1, "    // Zustand -> umgesetzt mit Feldern"], [1, "    private int _min;"], [1, "    private int _max;"], [1, ""], [1, "    // Zustand -> umgesetzt mit Eigenschaften (von außen wie ein Feld, drinnen get/set)"], [3, "    public string Raum { get; set; }                  // Variante 2: alle dürfen ändern"], [3, "    public string Modus { get; private set; }         // Variante 3: ändern nur die Klasse"], [3, ""], [2, "    public int Temperatur                             // Variante 1: field, value und Guard"], [2, "    {"], [2, "        get"], [2, "        {"], [2, "            return field;"], [2, "        }"], [2, "        set"], [2, "        {"], [2, "            // Guard ❌: außerhalb von _min bis _max"], [2, "            if (value < _min || value > _max)"], [2, "            {"], [2, "                return;"], [2, "            }"], [2, ""], [2, "            // gewünschter Zustand ✅"], [2, "            field = value;"], [4, "            AktualisiereModus();"], [2, "        }"], [2, "    }"], [2, ""], [1, "    // hat-Beziehung -> umgesetzt mit Feldern oder Eigenschaften, deren Typ eine eigene Klasse ist (Linie im Klassendiagramm)"], [1, "    // (keine)"], [1, ""], [1, "    // #################### Verhalten ####################"], [1, "    // Startzustand -> umgesetzt mit dem Konstruktor"], [1, "    public Thermostat(int temperatur, int min = 5, int max = 30)"], [1, "    {"], [1, "        _min = min;               // zuerst: das set von Temperatur braucht _min und _max"], [1, "        _max = max;"], [3, "        Raum = \"Wohnzimmer\";"], [2, "        Temperatur = temperatur;  // auch hier passt das set auf"], [1, "    }"], [1, ""], [1, "    // Verhalten -> umgesetzt mit Methoden"], [4, "    public void Waermer(int schritt = 1)"], [4, "    {"], [4, "        Temperatur += schritt;    // geht über das set -> der Guard passt auf"], [4, "    }"], [4, ""], [4, "    public void Anzeigen()"], [4, "    {"], [4, "        Console.WriteLine($\"🌡️ {Raum}: {Temperatur} °C, {Modus}\");"], [4, "    }"], [4, ""], [1, "    // Verhalten nur für die Klasse selbst -> umgesetzt mit private Methoden"], [4, "    private void AktualisiereModus()"], [4, "    {"], [4, "        if (Temperatur >= 22)"], [4, "        {"], [4, "            Modus = \"🔥 Komfort\";"], [4, "        }"], [4, "        else"], [4, "        {"], [4, "            Modus = \"🌙 Sparen\";"], [4, "        }"], [4, "    }"], [1, "}"]]}, "ausgaben": {"2": "Start: 20 °C\nnach = 50: 20 °C", "3": "Start: 20 °C\nnach = 50: 20 °C\nRaum: Küche", "4": "Start: 20 °C\nnach = 50: 20 °C\nRaum: Küche\n🌡️ Küche: 20 °C, 🌙 Sparen\n🌡️ Küche: 23 °C, 🔥 Komfort\n🌡️ Küche: 23 °C, 🔥 Komfort", "5": "Start: 20 °C\nnach = 50: 20 °C\nRaum: Küche\n🌡️ Küche: 20 °C, 🌙 Sparen\n🌡️ Küche: 23 °C, 🔥 Komfort\n🌡️ Küche: 23 °C, 🔥 Komfort"}}}/*DATEN-ENDE*/;
+
+const SPERRE_SEKUNDEN = 120;
+// Hash (cyrb53) des Passworts, mit dem die Lehrkraft die Sperre vor Ablauf der 2 Minuten aufhebt
+const PASSWORT_HASH = 8712194699070403;
+function hash(text, seed = 2026) {
+  let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;
+  for (let i = 0; i < text.length; i++) { const ch = text.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507); h1 ^= Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507); h2 ^= Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return 4294967296 * (2097151 & h2) + (h1 >>> 0);
+}
+
+// ===================== kleine Helfer =====================
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const uml = (name, teile, alt) => `<div class="uml"><div class="name">${name}</div>${teile.map(t => `<div class="teil">${t.map(m => `<div class="m ${alt && !alt.includes(m) ? 'neu' : ''}">${esc(m)}</div>`).join('') || '&nbsp;'}</div>`).join('')}</div>`;
+const obj = (name, felder, neu) => `<div class="obj"><div class="name">${name}</div>${felder.map(f => `<div class="f ${neu && neu.includes(f) ? 'neu' : ''}">${esc(f)}</div>`).join('')}</div>`;
+const kasten = (t, art) => `<div class="kasten ${art || ''}">${esc(t)}</div>`;
+const pfeil = (t) => `<div class="reihe" style="align-items:center;gap:6px"><span class="pfeil">→</span>${t ? `<span class="lbl">${t}</span>` : ''}</div>`;
+const kette = (...teile) => `<div class="reihe" style="align-items:center">${teile.join('<span class="pfeil">→</span>')}</div>`;
+
+// Linie zwischen zwei Elementen in einem .grafik-Bereich (mit Beschriftung am Ziel)
+function verbinde(rahmen, vonId, nachId, text, farbe) {
+  const r = rahmen.getBoundingClientRect(), a = $(vonId).getBoundingClientRect(), b = $(nachId).getBoundingClientRect();
+  let svg = rahmen.querySelector('svg.linien');
+  if (!svg) { svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.classList.add('linien'); svg.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible'; rahmen.appendChild(svg); }
+  // von der Unterkante der Quelle zur Oberkante des Ziels
+  const x2 = b.left + b.width / 2 - r.left, y2 = b.top - r.top;
+  const bMitte = b.left + b.width / 2;
+  const x1 = Math.min(Math.max(bMitte, a.left + 30), a.right - 30) - r.left, y1 = a.bottom - r.top;
+  const f = farbe || '#94a3b8';
+  svg.insertAdjacentHTML('beforeend', `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2 - 4}" stroke="${f}" stroke-width="1.6"/><polygon points="${x2},${y2} ${x2 - 5},${y2 - 10} ${x2 + 5},${y2 - 10}" fill="${f}"/><text x="${x2 + 8}" y="${y2 - 8}" fill="${f}" font-size="13" font-weight="600">${text}</text>`);
+}
+
+// sehr einfacher C#-Highlighter
+const KEYS = new Set('using class public private return if else foreach for in new void int string double char bool var get set field value continue null true false out static'.split(' '));
+function hl(zeile) {
+  let out = '', i = 0;
+  while (i < zeile.length) {
+    const rest = zeile.slice(i);
+    let m;
+    if (rest.startsWith('//')) { out += `<span class="c">${esc(rest)}</span>`; break; }
+    if ((m = rest.match(/^\$?"(\\.|[^"\\])*"/))) { out += `<span class="s">${esc(m[0])}</span>`; i += m[0].length; continue; }
+    if ((m = rest.match(/^'(\\.|[^'\\])'/))) { out += `<span class="s">${esc(m[0])}</span>`; i += m[0].length; continue; }
+    if ((m = rest.match(/^\d+(\.\d+)?/))) { out += `<span class="n">${m[0]}</span>`; i += m[0].length; continue; }
+    if ((m = rest.match(/^[A-Za-z_][A-Za-z0-9_]*/))) {
+      const w = m[0];
+      out += KEYS.has(w) ? `<span class="k">${w}</span>` : /^[A-Z]/.test(w) && /^(Console|File|Math|Encoding|Haustier|Bus|Fahrer|Fahrgast|Thermostat)$/.test(w) ? `<span class="t">${w}</span>` : w;
+      i += w.length; continue;
+    }
+    out += esc(zeile[i]); i++;
+  }
+  return out;
+}
+
+// ===================== Inhalte der Stationen =====================
+// je Schritt: titel, aufgabe (HTML), test (eigene Testaufrufe, wenn es noch kein Hauptprogramm gibt),
+// erkl (Erklärung), grafik(el, daten) – baut die Grafik unter der Aufgabe
+const STATIONEN = [
+// ---------------------------------------------------------------- Station 1
+{ id: 'S1', titel: 'Kinokarten', emoji: '🎬', art: 'file', thema: 'String-Methoden', dauer: 'ca. 15 min', ordner: 'Station1-Kinokarten',
+  intro: 'An der Kinokassa werden Karten-Codes eingetippt – mit Leerzeichen und wild gemischter Groß-/Kleinschreibung. Aus <code>" r05-p12 "</code> soll <b>Reihe 5, Platz 12</b> werden. In <code>Program.cs</code> steht schon das Array <code>codes</code>.',
+  schritte: [
+  { titel: 'Code säubern',
+    aufgabe: '<p><b>Schreibe</b> die Funktion <code>string Saeubere(string code)</code>.</p><ul><li>Sie entfernt die Leerzeichen am Rand.</li><li>Sie macht alle Buchstaben groß.</li><li>Sie gibt den sauberen Code zurück.</li></ul>',
+    test: 'Saeubere(" r05-p12 ")  →  "R05-P12"\nSaeubere("  R10-p08")  →  "R10-P08"',
+    erkl: '<p><code>Trim()</code> entfernt Leerzeichen am Rand. <code>ToUpper()</code> macht alles groß.</p><div class="merke">String-Methoden ändern den String <b>nie</b>. Sie liefern einen <b>neuen</b> String zurück. Darum schreiben wir <code>sauber = sauber.ToUpper();</code></div><div class="achtung">Nur <code>code.Trim();</code> allein bringt nichts – das Ergebnis geht verloren.</div>',
+    grafik: () => kette(kasten('" r05-p12 "'), kasten('"r05-p12"') + '<span class="lbl">Trim()</span>', kasten('"R05-P12"', 'ok') + '<span class="lbl">ToUpper()</span>') },
+  { titel: 'Zahl herauslesen',
+    aufgabe: '<p><b>Schreibe</b> die Funktion <code>int LeseZahl(string teil, char buchstabe)</code>. Aus <code>"R05"</code> und <code>\'R\'</code> wird <code>5</code>.</p><p>Guards ❌ – gib jeweils <code>-1</code> zurück:</p><ol><li><code>teil</code> beginnt nicht mit <code>buchstabe</code>.</li><li>Der Rest nach dem Buchstaben ist keine Zahl.</li></ol><p>Sonst ✅: gib die Zahl zurück.</p>',
+    test: 'LeseZahl("R05", \'R\')  →  5\nLeseZahl("P12", \'P\')  →  12\nLeseZahl("P12", \'R\')  →  -1\nLeseZahl("RX", \'R\')   →  -1',
+    erkl: '<ul><li><code>StartsWith(\'R\')</code> prüft den Anfang.</li><li><code>Substring(1)</code> holt alles <b>ab Index 1</b> bis zum Ende: <code>"R05"</code> → <code>"05"</code>.</li><li><code>int.TryParse(text, out int zahl)</code> liefert <code>true</code> oder <code>false</code>. Die Zahl kommt über den Ausgangsparameter.</li></ul><div class="merke">Guard-Clause: zuerst alle ❌ mit <code>return -1;</code> – ganz unten der gewünschte Zustand ✅.</div>',
+    grafik: () => kette(kasten('"R05"'), kasten('StartsWith(\'R\') ✅'), kasten('Substring(1) → "05"'), kasten('TryParse → 5', 'ok')) + kette(kasten('"RX"'), kasten('StartsWith(\'R\') ✅'), kasten('Substring(1) → "X"'), kasten('TryParse ❌ → -1', 'bad')) },
+  { titel: 'Schön formatieren',
+    aufgabe: '<p><b>Schreibe</b> die Funktion <code>string FormatiereKarte(int reihe, int platz, int breite = 2)</code>.</p><ul><li>Reihe und Platz werden mit <code>PadLeft</code> auf <code>breite</code> Zeichen aufgefüllt.</li><li>Format: <code>Reihe  5 | Platz 12</code></li></ul>',
+    test: 'FormatiereKarte(5, 12)    →  "Reihe  5 | Platz 12"\nFormatiereKarte(10, 8)    →  "Reihe 10 | Platz  8"\nFormatiereKarte(5, 12, 3) →  "Reihe   5 | Platz  12"',
+    erkl: '<p><code>PadLeft(2)</code> füllt <b>links</b> mit Leerzeichen auf, bis der Text 2 Zeichen lang ist. So stehen alle Zahlen schön untereinander.</p><p>Eine Zahl wird mit <code>ToString()</code> zum String.</p><div class="merke"><code>int breite = 2</code> ist ein <b>Default-Parameter</b>: Er steht am Ende der Parameterliste und darf beim Aufruf fehlen. So gibt es keine „magische Zahl“ im Code.</div>',
+    grafik: () => `<table class="tab"><tr><th>Zahl</th><th>ToString()</th><th>PadLeft(2)</th></tr><tr><td>5</td><td>"5"</td><td>" 5"</td></tr><tr><td>12</td><td>"12"</td><td>"12"</td></tr><tr><td>8</td><td>"8"</td><td>" 8"</td></tr></table>` },
+  { titel: 'Hauptprogramm',
+    aufgabe: '<p><b>Schreibe</b> das Hauptprogramm mit einer <code>foreach</code>-Schleife über <code>codes</code>.</p><ol><li>Zähle die Kartennummer selbst mit: <code>int kartenNummer = 0;</code> vor der Schleife, <code>kartenNummer++;</code> als erste Anweisung.</li><li>Säubere den Code und zerlege ihn mit <code>Split(\'-\')</code>.</li><li>Guard ❌: nicht genau 2 Teile → Meldung, <code>continue</code>.</li><li>Lies Reihe (<code>\'R\'</code>) und Platz (<code>\'P\'</code>) mit <code>LeseZahl</code>.</li><li>Guard ❌: eine der beiden Zahlen ist <code>-1</code> → Meldung, <code>continue</code>.</li><li>✅ Gib die Karte mit <code>FormatiereKarte</code> aus.</li></ol>',
+    erkl: '<p><code>Split(\'-\')</code> zerlegt <code>"R05-P12"</code> in ein Array: <code>["R05", "P12"]</code>. Ohne <code>-</code> bekommen wir nur <b>ein</b> Element.</p><p><code>continue</code> springt sofort zum nächsten Code – die Zeilen darunter werden übersprungen.</p><div class="achtung">Die Kartennummer zählen wir <b>vor</b> jedem <code>continue</code> hoch – sonst stimmt sie nicht mehr.</div>',
+    grafik: () => `<table class="tab"><tr><th>#</th><th>Code</th><th>Split('-')</th><th>Ergebnis</th></tr>
+      <tr class="ok"><td>1</td><td>" r05-p12 "</td><td>[R05, P12]</td><td>5 | 12</td></tr>
+      <tr class="ok"><td>2</td><td>"R1-P3"</td><td>[R1, P3]</td><td>1 | 3</td></tr>
+      <tr class="bad"><td>3</td><td>"r7p4"</td><td>[R7P4]</td><td>kein '-'</td></tr>
+      <tr class="bad"><td>4</td><td>"rx-p2"</td><td>[RX, P2]</td><td>RX → -1</td></tr>
+      <tr class="ok"><td>5</td><td>"  R10-p08"</td><td>[R10, P08]</td><td>10 | 8</td></tr></table>` }
+  ] },
+// ---------------------------------------------------------------- Station 2
+{ id: 'S2', titel: 'Kantine', emoji: '🍽️', art: 'file', thema: 'File einlesen & schreiben', dauer: 'ca. 20 min', ordner: 'Station2-Kantine',
+  intro: 'Die Kantine speichert die Bestellungen in <code>bestellungen.txt</code>. Die Namen sind chaotisch geschrieben, manche Zeilen sind fehlerhaft. Dein Programm schreibt eine saubere <code>rechnung.txt</code>.',
+  schritte: [
+  { titel: 'Namen formatieren',
+    aufgabe: '<p><b>Schreibe</b> die Funktion <code>string FormatiereName(string name)</code>.</p><ul><li>Leerzeichen am Rand weg.</li><li>Guard ❌: leerer Name → <code>""</code> zurückgeben.</li><li>✅ Erster Buchstabe groß, der Rest klein.</li></ul>',
+    test: 'FormatiereName("  anna ")  →  "Anna"\nFormatiereName("BEN")      →  "Ben"\nFormatiereName("eMMA ")    →  "Emma"\nFormatiereName("   ")      →  ""',
+    erkl: '<ul><li><code>Substring(0, 1)</code> holt <b>1 Zeichen ab Index 0</b> – den ersten Buchstaben.</li><li><code>Substring(1)</code> holt den Rest.</li><li>Dann: <code>erster.ToUpper() + rest.ToLower()</code></li></ul><div class="achtung">Bei einem leeren String stürzt <code>Substring(0, 1)</code> ab. Darum kommt der Guard <b>davor</b>.</div>',
+    grafik: () => kette(kasten('"  anna "'), kasten('"anna"') + '<span class="lbl">Trim()</span>', kasten('"a" | "nna"') + '<span class="lbl">Substring</span>', kasten('"A" + "nna"', 'ok')) },
+  { titel: 'Summe berechnen',
+    aufgabe: '<p><b>Schreibe</b> die Funktion <code>int BerechneSumme(string anzahlText, string preisText)</code>.</p><ul><li>Guard ❌: Anzahl ist keine Zahl → <code>-1</code>.</li><li>Guard ❌: Preis ist keine Zahl → <code>-1</code>.</li><li>✅ Gib Anzahl · Preis zurück.</li></ul><p>Die Texte können Leerzeichen haben: <code>" 2 "</code>.</p>',
+    test: 'BerechneSumme(" 2 ", " 8")  →  16\nBerechneSumme(" x ", " 3")  →  -1',
+    erkl: '<p><code>int.TryParse(anzahlText.Trim(), out int stueck)</code> versucht, den Text in eine Zahl umzuwandeln.</p><ul><li>klappt → <code>true</code>, die Zahl steht in <code>stueck</code></li><li>klappt nicht → <code>false</code></li></ul><div class="merke">Mit <code>!</code> davor prüfen wir den Fehlerfall: <code>if (!int.TryParse(…)) { return -1; }</code></div>',
+    grafik: () => kette(kasten('" 2 "'), kasten('TryParse → 2', 'ok')) + kette(kasten('" x "'), kasten('TryParse → false → -1', 'bad')) },
+  { titel: 'Zeile formatieren',
+    aufgabe: '<p><b>Schreibe</b> die Funktion <code>string FormatiereZeile(string name, string gericht, int summe, int breite = 10)</code>.</p><ul><li><code>name</code> und das getrimmte <code>gericht</code> werden mit <code>PadRight(breite)</code> aufgefüllt.</li><li>Die Summe wird mit <code>PadLeft(4)</code> aufgefüllt, dahinter <code>" €"</code>.</li></ul>',
+    test: 'FormatiereZeile("Anna", " Schnitzel ", 16)\n→ "Anna      Schnitzel   16 €"',
+    erkl: '<p><code>PadRight</code> füllt <b>rechts</b> auf – gut für Text, der links bündig steht. <code>PadLeft</code> füllt <b>links</b> auf – gut für Zahlen, die rechts bündig stehen.</p><div class="merke">So werden alle Spalten gleich breit.</div>',
+    grafik: () => `<div class="kasten mono">Anna······Schnitzel···16 €\nBen·······Salat········5 €</div><div class="lbl">· = Leerzeichen von PadRight / PadLeft</div>` },
+  { titel: 'File einlesen',
+    aufgabe: '<p><b>Schreibe</b> das Hauptprogramm:</p><ol><li>Guard ❌: <code>File.Exists</code> ist <code>false</code> → Meldung, <code>return</code>.</li><li>Lies alle Zeilen mit <code>File.ReadAllLines</code>.</li><li>Lege <code>string[] ausgabe</code> (so groß wie <code>zeilen</code>), <code>int anzahl = 0</code> und <code>int gesamt = 0</code> an.</li><li><code>foreach</code> über alle Zeilen, Zeilennummer selbst mitzählen. Jede Zeile trimmen.</li><li>Guard ❌: Leerzeile oder Kommentar (<code>#</code>) → <code>continue</code>.</li><li><code>Split(\';\')</code>. Guard ❌: nicht genau 4 Teile → Meldung mit Zeilennummer.</li><li>Guard ❌: <code>BerechneSumme</code> liefert <code>-1</code> → Meldung.</li><li>✅ Formatierte Zeile in <code>ausgabe[anzahl]</code>, dann <code>anzahl++;</code> und <code>gesamt</code> erhöhen.</li></ol>',
+    erkl: '<p>Der Pfad <code>"../../../bestellungen.txt"</code> geht vom Ordner der <code>.exe</code> (<code>bin/Debug/net10.0</code>) drei Ordner nach oben – dorthin, wo <code>Program.cs</code> liegt.</p><p>Wir wissen vorher nicht, wie viele Zeilen gültig sind. Darum ist <code>ausgabe</code> groß genug und wir zählen mit <code>anzahl</code> mit.</p><div class="achtung">Nicht <code>ausgabe[anzahl++] = …</code> – zwei Zeilen: zuerst zuweisen, dann <code>anzahl++;</code></div>',
+    grafik: () => `<table class="tab"><tr><th>Nr</th><th>Zeile</th><th>was passiert</th></tr>
+      <tr class="skip"><td>1</td><td># Bestellungen der Kantine</td><td>Kommentar</td></tr>
+      <tr class="skip"><td>2</td><td># Format: …</td><td>Kommentar</td></tr>
+      <tr class="skip"><td>3</td><td></td><td>Leerzeile</td></tr>
+      <tr class="ok"><td>4</td><td>  anna ; Schnitzel ; 2 ; 8</td><td>✅ 16</td></tr>
+      <tr class="ok"><td>5</td><td>BEN;Salat;1;5</td><td>✅ 5</td></tr>
+      <tr class="bad"><td>6</td><td>  carla;  Suppe ; x ; 3</td><td>⚠️ x ist keine Zahl</td></tr>
+      <tr class="skip"><td>7</td><td></td><td>Leerzeile</td></tr>
+      <tr class="bad"><td>8</td><td>david;Pizza;3</td><td>⚠️ 3 statt 4 Teile</td></tr>
+      <tr class="ok"><td>9</td><td>eMMA ; Toast ; 1 ; 3</td><td>✅ 3</td></tr>
+      <tr class="ok"><td>10</td><td>  fritz;Kebap;2;6</td><td>✅ 12</td></tr></table>` },
+  { titel: 'File schreiben',
+    aufgabe: '<p><b>Ergänze</b> das Hauptprogramm:</p><ol><li>Lege <code>string[] rechnung</code> mit <code>anzahl + 1</code> Plätzen an.</li><li>Kopiere mit einer <code>for</code>-Schleife die befüllten Zeilen aus <code>ausgabe</code>.</li><li>Der letzte Platz bekommt die Gesamtsumme: <code>FormatiereZeile("Gesamt", "", gesamt)</code>.</li><li>Schreibe <code>rechnung</code> mit <code>File.WriteAllLines</code> in <code>rechnung.txt</code> und gib sie auch aus.</li></ol>',
+    erkl: '<p><code>ausgabe</code> hat am Ende leere Plätze (<code>null</code>). Die wollen wir nicht in der Datei. Darum kopieren wir nur die ersten <code>anzahl</code> Zeilen in ein neues Array.</p><p>Hier brauchen wir <code>for</code>: zwei Arrays mit <b>demselben Index</b>.</p><div class="merke"><code>File.WriteAllLines(pfad, array)</code> schreibt jedes Element als eigene Zeile.</div>',
+    grafik: () => `<div class="reihe"><div class="spalteG"><div class="lbl">ausgabe (10 Plätze)</div>${['Anna …16 €', 'Ben …5 €', 'Emma …3 €', 'Fritz …12 €', 'null', 'null', '…'].map((t, i) => kasten(t, i < 4 ? 'ok' : '')).join('')}</div><span class="pfeil" style="align-self:center">→</span><div class="spalteG"><div class="lbl">rechnung (anzahl + 1 = 5)</div>${['Anna …16 €', 'Ben …5 €', 'Emma …3 €', 'Fritz …12 €', 'Gesamt …36 €'].map((t, i) => kasten(t, i < 4 ? 'ok' : 'warn')).join('')}</div></div>` }
+  ] },
+// ---------------------------------------------------------------- Station 3
+{ id: 'S3', titel: 'Drohnenflug', emoji: '🚁', art: 'file', thema: 'Tuples, Distanz & lineare Funktion', dauer: 'ca. 20 min', ordner: 'Station3-Drohne',
+  intro: 'Eine Drohne fliegt in einem Gitter von <code>start = (1, 2)</code> nach <code>ziel = (10, 5)</code>. <code>(0|0)</code> ist oben links, <code>y</code> wächst nach unten. Wir <b>zeichnen keine Linie</b> – wir berechnen nur die Bausteine dafür.',
+  schritte: [
+  { titel: 'Luftlinie',
+    aufgabe: '<p><b>Schreibe</b> die Funktion <code>double Distanz((int x, int y) a, (int x, int y) b)</code>.</p><ul><li>Berechne <code>dx</code> und <code>dy</code>.</li><li>Gib die Luftlinie nach Pythagoras zurück.</li></ul><p>Gib im Hauptprogramm die Distanz von <code>start</code> nach <code>ziel</code> aus: <code>{distanz:F2}</code> zeigt 2 Nachkommastellen.</p>',
+    erkl: '<p>Die Luftlinie ist die längste Seite im rechtwinkeligen Dreieck: <code>Math.Sqrt(dx * dx + dy * dy)</code>.</p><p>Bei einem <b>Named Tuple</b> greifen wir mit dem Namen zu: <code>b.x</code>, <code>a.y</code>.</p><div class="merke"><code>dx = 10 − 1 = 9</code>, <code>dy = 5 − 2 = 3</code>, √(81 + 9) = √90 ≈ 9,49</div>',
+    grafik: (el, d) => gitter(el, 1, d) },
+  { titel: 'Steigung',
+    aufgabe: '<p><b>Schreibe</b> die Funktion <code>double Steigung((int x, int y) start, (int x, int y) ziel)</code>.</p><ul><li>Guard ❌: <code>dx</code> ist 0 (senkrecht) → <code>0</code> zurückgeben.</li><li>✅ Gib <code>dy / dx</code> als <code>double</code> zurück.</li></ul><p><b>Gib</b> im Hauptprogramm zuerst <code>dy / dx</code> <b>ohne</b> Cast aus, dann <code>k</code>. <b>Erkläre</b> den Unterschied.</p>',
+    erkl: '<p><code>3 / 9</code> mit zwei <code>int</code> ist eine <b>Ganzzahldivision</b>: Das Ergebnis ist <code>0</code>, der Rest fällt weg.</p><div class="merke">Typecast <b>vor</b> der Division: <code>(double)dy / dx</code> = <code>0,333…</code></div><div class="achtung"><code>(double)(dy / dx)</code> hilft nicht – da wurde schon ganzzahlig gerechnet.</div>',
+    grafik: (el, d) => gitter(el, 2, d) },
+  { titel: 'Wegpunkte berechnen',
+    aufgabe: '<p><b>Schreibe</b> die Funktion <code>int Fx(int x, (int x, int y) start, double k)</code>.</p><ul><li><code>xVerschoben = x - start.x</code></li><li><code>fx = start.y + (int)Math.Round(k * xVerschoben)</code></li></ul><p><b>Gib</b> im Hauptprogramm mit einer <code>for</code>-Schleife von <code>start.x</code> bis <code>ziel.x</code> alle Wegpunkte <code>(x|fx)</code> aus.</p>',
+    erkl: '<p><code>f(x) = k · x</code> startet in <code>(0|0)</code>. Unsere Drohne startet aber in <code>(1|2)</code>:</p><ul><li><code>x − start.x</code> schiebt nach <b>rechts</b>.</li><li><code>+ start.y</code> schiebt nach <b>unten</b>.</li></ul><p><code>Math.Round</code> rundet, <code>(int)</code> macht daraus eine ganze Zahl – ein Gitterfeld.</p><div class="merke">Hier ist <code>for</code> richtig: Wir starten bei <code>start.x</code>, nicht bei 0.</div>',
+    grafik: (el, d) => gitter(el, 3, d) },
+  { titel: 'Verschieben',
+    aufgabe: '<p><b>Schreibe</b> die Funktion <code>(int x, int y) Verschiebe((int x, int y) p, int dx = 1, int dy = 0)</code>. Sie gibt das verschobene Tuple zurück.</p><p>Im Hauptprogramm:</p><ol><li><code>landung = Verschiebe(ziel)</code> – nur mit Default-Werten.</li><li><code>parkplatz = Verschiebe(ziel, dy: 2)</code> – mit Named Parameter.</li><li>Zerlege <code>parkplatz</code> mit <code>var (px, py) = parkplatz;</code></li><li>Vergleiche <code>landung == parkplatz</code>.</li></ol>',
+    erkl: '<p>Ein Tuple ist ein <b>Werttyp</b>: <code>p</code> ist eine <b>Kopie</b>. Die Funktion kann <code>ziel</code> nicht ändern – sie muss das neue Tuple <b>zurückgeben</b>.</p><p><code>dy: 2</code> ist ein <b>Named Parameter</b>: Damit überspringen wir <code>dx</code> – es bleibt beim Default <code>1</code>.</p><div class="merke"><code>==</code> vergleicht bei Tuples <b>alle</b> Teile.</div>',
+    grafik: (el, d) => gitter(el, 4, d) }
+  ] },
+// ---------------------------------------------------------------- Station 4
+{ id: 'S4', titel: 'Haustiere', emoji: '🐾', art: 'oop', thema: 'Klasse, Objekte, Referenzen', dauer: 'ca. 20 min', ordner: 'Station4-Haustiere',
+  intro: 'Wir bauen eine Klasse <code>Haustier</code>. Jedes Haustier hat Hunger, kann gefüttert werden und spielen. Das Hauptprogramm steht in <code>Program.cs</code> in Blöcken <code>/* … */</code> – nimm den Block des Schritts heraus, sobald deine Klasse so weit ist.',
+  schritte: [
+  { titel: 'Klasse und Felder',
+    aufgabe: '<p><b>Lege</b> die Datei <code>Haustier.cs</code> mit der Klasse <code>Haustier</code> an.</p><ul><li>Schreibe das Kommentar-Gerüst (Zustand / Verhalten).</li><li><b>Deklariere</b> drei <code>private</code> Felder: <code>_name</code> (<code>string</code>), <code>_emoji</code> (<code>string</code>), <code>_hunger</code> (<code>int</code>).</li></ul>',
+    erkl: '<p>Die Klasse ist der <b>Bauplan</b>. Die Felder sind ihr <b>Zustand</b> – was ein Haustier <b>hat</b>.</p><div class="merke"><code>private</code> = nur die Klasse selbst darf das Feld lesen und ändern (Data Hiding). Private Felder schreiben wir mit <code>_</code>.</div><div class="achtung">Startwerte <b>nicht</b> bei der Deklaration (<code>= 5</code>) – die kommen in den Konstruktor.</div>',
+    grafik: () => uml('Haustier', [['- _name : string', '- _emoji : string', '- _hunger : int'], []], []) },
+  { titel: 'Konstruktor und Objekte',
+    aufgabe: '<p><b>Schreibe</b> den Konstruktor <code>Haustier(string name, string emoji)</code>. Er setzt Name und Emoji, <code>_hunger</code> startet bei <code>5</code>.</p><p><b>Schreibe</b> die Methode <code>Zeige()</code>. Format:<br><code>🐱 Luna: Hunger 5/10 (Hash-ID 33826822)</code> – die Hash-ID kommt von <code>GetHashCode()</code>.</p><p>Hauptprogramm: Block 2 herausnehmen.</p>',
+    erkl: '<p>Der Konstruktor heißt wie die Klasse und hat <b>keinen</b> Rückgabetyp. Er setzt den <b>Startzustand</b>.</p><p><code>new Haustier("Luna", "🐱")</code> erzeugt ein <b>Objekt</b> – eine Instanz der Klasse.</p><div class="merke">Jedes Objekt hat seine <b>eigenen</b> Felder. Die Hash-ID ist eine Nummer für jedes Objekt – Objekte haben keinen Namen.</div>',
+    grafik: (el, d) => uml('Haustier', [['- _name : string', '- _emoji : string', '- _hunger : int'], ['+ Haustier(name : string, emoji : string)', '+ Zeige()']], ['- _name : string', '- _emoji : string', '- _hunger : int']) + '<div class="lbl">Objektdiagramm nach Schritt 2</div>' + tiereDiagramm(d, [5, 5, 5]) },
+  { titel: 'Verhalten mit Guards',
+    aufgabe: '<p><b>Schreibe</b> zwei Methoden:</p><ul><li><code>Fuettern()</code>: <code>_hunger</code> sinkt um 2. Guard ❌: unter 0 → auf 0 setzen.</li><li><code>Spielen()</code>: Guard ❌: <code>_hunger</code> ist 8 oder mehr → <code>🐶 Rex ist zu hungrig zum Spielen!</code>, <code>return</code>. ✅ Sonst steigt <code>_hunger</code> um 3, Ausgabe <code>🐶 Rex spielt.</code></li></ul><p>Hauptprogramm: Block 3 herausnehmen.</p>',
+    erkl: '<p>Methoden sind das <b>Verhalten</b> – was ein Haustier <b>kann</b>. Sie ändern den Zustand <b>ihres</b> Objekts.</p><p><code>tiere[1].Spielen()</code> ändert nur Rex – Luna und Kiwi bleiben gleich.</p><div class="merke">Weil die Felder <code>private</code> sind, kann niemand von außen <code>_hunger = -50</code> schreiben. Die Methoden passen auf.</div>',
+    grafik: (el, d) => uml('Haustier', [['- _name : string', '- _emoji : string', '- _hunger : int'], ['+ Haustier(name : string, emoji : string)', '+ Zeige()', '+ Fuettern()', '+ Spielen()']], ['- _name : string', '- _emoji : string', '- _hunger : int', '+ Haustier(name : string, emoji : string)', '+ Zeige()']) + '<div class="lbl">Objektdiagramm nach Schritt 3</div>' + tiereDiagramm(d, [0, 8, 5]) },
+  { titel: 'Zwei Variablen – ein Objekt',
+    aufgabe: '<p>Hauptprogramm: Block 4 herausnehmen.</p><p><b>Erkläre</b>: Warum hat Luna danach Hunger <code>3</code>, obwohl wir <code>lieblingstier.Spielen()</code> aufgerufen haben? <b>Vergleiche</b> die Hash-IDs.</p>',
+    erkl: '<p>Eine Klasse ist ein <b>Referenztyp</b>. <code>Haustier lieblingstier = tiere[0];</code> kopiert nur die <b>Adresse</b> – kein neues Objekt.</p><p>Beide Variablen zeigen auf <b>dasselbe</b> Objekt. Darum ist die Hash-ID gleich.</p><div class="merke">Ein neues Objekt gibt es nur mit <code>new</code>.</div>',
+    grafik: (el, d) => '<div class="lbl">Objektdiagramm nach Schritt 4</div>' + tiereDiagramm(d, [3, 8, 5], true) }
+  ] },
+// ---------------------------------------------------------------- Station 5
+{ id: 'S5', titel: 'Bus', emoji: '🚌', art: 'oop', thema: 'hat-Beziehung 0 und 0:n', dauer: 'ca. 20 min', ordner: 'Station5-Bus',
+  intro: 'Ein Bus hat vielleicht einen Fahrer und viele Fahrgäste. Ohne Fahrer darf niemand einsteigen, und der Bus hat nur 4 Plätze. Das Hauptprogramm steht in <code>Program.cs</code> in Blöcken <code>/* … */</code>.',
+  schritte: [
+  { titel: 'Fahrer und Fahrgast',
+    aufgabe: '<p><b>Lege</b> die Klassen <code>Fahrer</code> und <code>Fahrgast</code> in eigenen Dateien an (mit Kommentar-Gerüst).</p><ul><li><code>Fahrer</code>: Eigenschaft <code>Name { get; private set; }</code>, Konstruktor <code>Fahrer(string name)</code>.</li><li><code>Fahrgast</code>: Eigenschaften <code>Name</code> und <code>Ziel</code>, beide <code>{ get; private set; }</code>, Konstruktor <code>Fahrgast(string name, string ziel)</code>.</li></ul>',
+    erkl: '<p><code>{ get; private set; }</code>: <b>alle</b> dürfen lesen, ändern darf <b>nur die Klasse selbst</b> – hier nur der Konstruktor.</p><p>So kann der Bus später <code>fahrgast.Name</code> lesen, aber nicht ändern.</p>',
+    grafik: () => `<div class="reihe">${uml('Fahrer', [['+ Name : string { get; private set; }'], ['+ Fahrer(name : string)']], [])}${uml('Fahrgast', [['+ Name : string { get; private set; }', '+ Ziel : string { get; private set; }'], ['+ Fahrgast(name : string, ziel : string)']], [])}</div>` },
+  { titel: 'Der Bus und seine hat-Beziehungen',
+    aufgabe: '<p><b>Lege</b> die Klasse <code>Bus</code> an:</p><ul><li><code>Linie { get; private set; }</code> (<code>string</code>)</li><li>hat-Beziehung <b>0</b>: <code>Fahrer Fahrer { get; set; }</code> – darf fehlen.</li><li>hat-Beziehung <b>0:n</b>: <code>private Fahrgast[] _fahrgaeste</code> und <code>private int _anzahl</code></li><li>Konstruktor <code>Bus(string linie, int plaetze = 4)</code>: <code>Fahrer</code> ist <code>null</code>, das Array bekommt <code>plaetze</code> Plätze, <code>_anzahl</code> ist 0.</li></ul>',
+    erkl: '<p>Eine <b>hat-Beziehung</b> ist ein Feld oder eine Eigenschaft, deren Typ eine eigene Klasse ist – im Klassendiagramm eine <b>Linie</b>.</p><ul><li><b>0</b> = keines oder eines: Solange niemand einen Fahrer setzt, ist <code>Fahrer</code> <code>null</code>.</li><li><b>0:n</b> = beliebig viele, auch keiner: ein Array von <code>Fahrgast</code>.</li></ul><div class="merke"><code>_anzahl</code> zählt, wie viele Plätze schon besetzt sind.</div>',
+    grafik: (el) => { setTimeout(() => { verbinde(el, 'u-bus', 'u-fahrer', '0'); verbinde(el, 'u-bus', 'u-gast', '0:n'); }, 450); return busDiagramm(['- _anzahl : int', '+ Linie : string { get; private set; }', '+ Fahrer : Fahrer { get; set; }', '- _fahrgaeste : Fahrgast[]'], ['+ Bus(linie : string, plaetze : int = 4)'], []); } },
+  { titel: 'Einsteigen',
+    aufgabe: '<p><b>Schreibe</b> die Methode <code>Einsteigen(Fahrgast fahrgast)</code>:</p><ol><li>Guard ❌: kein Fahrer (<code>null</code>) → <code>❌ Anna wartet: Linie 13A hat keinen Fahrer.</code></li><li>Guard ❌: alle Plätze besetzt → <code>❌ Emma wartet: Linie 13A ist voll.</code></li><li>✅ Fahrgast auf den nächsten freien Platz, dann <code>_anzahl++;</code></li></ol><p>Hauptprogramm: Block 3 herausnehmen.</p>',
+    erkl: '<p>Der freie Platz ist genau <code>_fahrgaeste[_anzahl]</code>: Bei 0 Fahrgästen ist Platz 0 frei, bei 1 Fahrgast Platz 1 …</p><p>Voll ist der Bus, wenn <code>_anzahl == _fahrgaeste.Length</code>.</p><div class="merke">Im Hauptprogramm entsteht die hat-Beziehung mit <code>bus.Fahrer = new Fahrer("Herr Berger");</code> – ab jetzt ist <code>Fahrer</code> nicht mehr <code>null</code>.</div>',
+    grafik: () => `<div class="lbl">Objektdiagramm nach Schritt 3</div><div class="reihe" style="align-items:center">${obj(': Bus', ['Linie = "13A"', '_anzahl = 4', 'Fahrer = ●', '_fahrgaeste = ●'], ['_anzahl = 4'])}<div class="spalteG">${obj(': Fahrer', ['Name = "Herr Berger"'])}<div class="reihe" style="gap:6px">${['Anna', 'Ben', 'Carla', 'David'].map(n => obj(': Fahrgast', [`Name = "${n}"`])).join('')}</div>${kasten('Emma: Bus voll ❌', 'bad')}</div></div>` },
+  { titel: 'Anzeigen',
+    aufgabe: '<p><b>Schreibe</b> die Methode <code>Anzeigen()</code>:</p><ul><li>Zeile 1: <code>🚌 Linie 13A, Fahrer: Herr Berger</code></li><li>Dann jeder Fahrgast: <code>   1. Anna -> Mariahilf</code></li></ul><p>Hauptprogramm: Block 4 herausnehmen.</p>',
+    erkl: '<p>Über die hat-Beziehung verwendet der Bus die Mitglieder der anderen Objekte: <code>Fahrer.Name</code>, <code>fahrgast.Ziel</code>.</p><div class="merke">Hier brauchen wir <code>for</code>: Nur die ersten <code>_anzahl</code> Plätze sind besetzt. Ein <code>foreach</code> würde auch die leeren Plätze (<code>null</code>) erwischen.</div>',
+    grafik: (el) => { setTimeout(() => { verbinde(el, 'u-bus', 'u-fahrer', '0'); verbinde(el, 'u-bus', 'u-gast', '0:n'); }, 450); return busDiagramm(['- _anzahl : int', '+ Linie : string { get; private set; }', '+ Fahrer : Fahrer { get; set; }', '- _fahrgaeste : Fahrgast[]'], ['+ Bus(linie : string, plaetze : int = 4)', '+ Einsteigen(fahrgast : Fahrgast)', '+ Anzeigen()'], ['- _anzahl : int', '+ Linie : string { get; private set; }', '+ Fahrer : Fahrer { get; set; }', '- _fahrgaeste : Fahrgast[]', '+ Bus(linie : string, plaetze : int = 4)', '+ Einsteigen(fahrgast : Fahrgast)']); } }
+  ] },
+// ---------------------------------------------------------------- Station 6
+{ id: 'S6', titel: 'Thermostat', emoji: '🌡️', art: 'oop', thema: 'Data Hiding & Eigenschaften', dauer: 'ca. 20 min', ordner: 'Station6-Thermostat',
+  intro: 'Ein Thermostat darf nur Temperaturen von 5 bis 30 °C annehmen. Wir schützen den Zustand mit <code>private</code> und Eigenschaften – in den drei Varianten aus L04.3. Das Hauptprogramm steht in <code>Program.cs</code> in Blöcken <code>/* … */</code>.',
+  schritte: [
+  { titel: 'Private Felder',
+    aufgabe: '<p><b>Lege</b> die Klasse <code>Thermostat</code> mit Kommentar-Gerüst an.</p><ul><li>Zwei <code>private</code> Felder <code>_min</code> und <code>_max</code> (<code>int</code>).</li><li>Konstruktor <code>Thermostat(int temperatur, int min = 5, int max = 30)</code> – er setzt vorerst nur <code>_min</code> und <code>_max</code>.</li></ul>',
+    erkl: '<p><code>_min</code> und <code>_max</code> braucht nur die Klasse selbst. Darum sind sie <code>private</code>.</p><div class="merke">Feste Zahlen wie 5 und 30 werden <b>Default-Parameter</b> des Konstruktors – keine magischen Zahlen im Code.</div>',
+    grafik: () => uml('Thermostat', [['- _min : int', '- _max : int'], ['+ Thermostat(temperatur : int, min : int = 5, max : int = 30)']], []) },
+  { titel: 'Variante 1: field, value und Guard',
+    aufgabe: '<p><b>Schreibe</b> die Eigenschaft <code>Temperatur</code> (<code>int</code>) mit ausprogrammiertem <code>get</code> und <code>set</code>:</p><ul><li><code>get</code> gibt <code>field</code> zurück.</li><li><code>set</code> Guard ❌: <code>value</code> kleiner als <code>_min</code> oder größer als <code>_max</code> → <code>return</code>.</li><li>✅ sonst <code>field = value;</code></li></ul><p>Der Konstruktor setzt <code>Temperatur = temperatur;</code> – <b>nach</b> <code>_min</code> und <code>_max</code>. Hauptprogramm: Block 2.</p>',
+    erkl: '<p>Eine Eigenschaft sieht von außen aus wie ein Feld: <code>thermostat.Temperatur = 50;</code></p><p>Drinnen läuft das <code>set</code>. Der neue Wert heißt <code>value</code>. <code>field</code> ist das Feld, das der Compiler <b>selbst</b> anlegt.</p><div class="achtung">Die Reihenfolge im Konstruktor zählt: Das <code>set</code> braucht <code>_min</code> und <code>_max</code> schon.</div>',
+    grafik: () => uml('Thermostat', [['- _min : int', '- _max : int', '+ Temperatur : int { get; set; }'], ['+ Thermostat(temperatur : int, min : int = 5, max : int = 30)']], ['- _min : int', '- _max : int', '+ Thermostat(temperatur : int, min : int = 5, max : int = 30)']) + skala() },
+  { titel: 'Variante 2 und 3: Auto-Eigenschaften',
+    aufgabe: '<p><b>Ergänze</b> zwei Auto-Eigenschaften (<code>string</code>):</p><ul><li><code>Raum { get; set; }</code> – Variante 2: alle dürfen ändern.</li><li><code>Modus { get; private set; }</code> – Variante 3: ändern nur die Klasse.</li></ul><p>Der Konstruktor setzt <code>Raum = "Wohnzimmer";</code>. Hauptprogramm: Block 3.</p>',
+    erkl: '<p>Bei einer <b>Auto-Eigenschaft</b> schreiben wir <code>get</code> und <code>set</code> nicht aus. Das Feld legt der Compiler an.</p><ul><li>Variante 2 <code>{ get; set; }</code>: keine Prüfung – der Raumname darf beliebig sein.</li><li>Variante 3 <code>{ get; private set; }</code>: Den Modus berechnet nur der Thermostat selbst.</li></ul>',
+    grafik: () => uml('Thermostat', [['- _min : int', '- _max : int', '+ Raum : string { get; set; }', '+ Modus : string { get; private set; }', '+ Temperatur : int { get; set; }'], ['+ Thermostat(temperatur : int, min : int = 5, max : int = 30)']], ['- _min : int', '- _max : int', '+ Temperatur : int { get; set; }', '+ Thermostat(temperatur : int, min : int = 5, max : int = 30)']) },
+  { titel: 'Private Methode und Verhalten',
+    aufgabe: '<p><b>Schreibe</b>:</p><ul><li><code>private void AktualisiereModus()</code>: ab 22 °C <code>"🔥 Komfort"</code>, sonst <code>"🌙 Sparen"</code>. Rufe sie im <code>set</code> von <code>Temperatur</code> nach <code>field = value;</code> auf.</li><li><code>Waermer(int schritt = 1)</code>: erhöht <code>Temperatur</code> um <code>schritt</code>.</li><li><code>Anzeigen()</code>: <code>🌡️ Küche: 23 °C, 🔥 Komfort</code></li></ul><p>Hauptprogramm: Block 4.</p>',
+    erkl: '<p><code>Temperatur += schritt;</code> geht über das <code>set</code> – der Guard passt also auch hier auf. 33 °C wird ignoriert.</p><div class="merke">Eine <code>private</code> Methode ist Verhalten <b>nur für die Klasse selbst</b>. Von außen kann sie niemand aufrufen.</div>',
+    grafik: () => uml('Thermostat', [['- _min : int', '- _max : int', '+ Raum : string { get; set; }', '+ Modus : string { get; private set; }', '+ Temperatur : int { get; set; }'], ['+ Thermostat(temperatur : int, min : int = 5, max : int = 30)', '+ Waermer(schritt : int = 1)', '+ Anzeigen()', '- AktualisiereModus()']], ['- _min : int', '- _max : int', '+ Raum : string { get; set; }', '+ Modus : string { get; private set; }', '+ Temperatur : int { get; set; }', '+ Thermostat(temperatur : int, min : int = 5, max : int = 30)']) },
+  { titel: 'Was verbietet der Compiler?',
+    aufgabe: '<p><b>Untersuche</b> diese drei Zeilen. Schreib sie probeweise ins Hauptprogramm.</p><div class="ausgabe">thermostat._min = 0;\nthermostat.Modus = "🔥 Komfort";\nthermostat.AktualisiereModus();</div><p><b>Begründe</b> für jede Zeile, warum der Compiler sie verbietet. <b>Nenne</b> die Fehlernummer.</p>',
+    erkl: '<p><b>Tipp:</b> Schau im Klassendiagramm, was vor dem Mitglied steht:</p><ul><li><b>-</b> = <code>private</code>: nur die Klasse selbst</li><li><b>+</b> = <code>public</code>: alle</li></ul><p>Bei einer Eigenschaft: Steht vor dem <code>set</code> noch etwas?</p><div class="merke">Der Compiler zeigt die Fehlernummer (CS…) in der Fehlerliste. Lies die Meldung genau – sie sagt, <b>was</b> nicht zugänglich ist.</div>',
+    grafik: () => uml('Thermostat', [['- _min : int', '- _max : int', '+ Raum : string { get; set; }', '+ Modus : string { get; private set; }', '+ Temperatur : int { get; set; }'], ['+ Thermostat(temperatur : int, min : int = 5, max : int = 30)', '+ Waermer(schritt : int = 1)', '+ Anzeigen()', '- AktualisiereModus()']], ['- _min : int', '- _max : int', '+ Raum : string { get; set; }', '+ Modus : string { get; private set; }', '+ Temperatur : int { get; set; }', '+ Thermostat(temperatur : int, min : int = 5, max : int = 30)', '+ Waermer(schritt : int = 1)', '+ Anzeigen()', '- AktualisiereModus()']) + `<div class="spalteG">${kasten('thermostat._min = 0;            → ?', 'warn')}${kasten('thermostat.Modus = "🔥 Komfort"; → ?', 'warn')}${kasten('thermostat.AktualisiereModus(); → ?', 'warn')}${kasten('thermostat.Raum = "Küche";       → ✅ erlaubt', 'ok')}</div>` }
+  ] }
+];
+
+// ---------- Grafik-Helfer für einzelne Stationen ----------
+function gitter(el, stufe, d) {
+  const W = 12, H = 10, s = 30, ox = 26, oy = 18;
+  const start = [1, 2], ziel = [10, 5];
+  const px = x => ox + x * s, py = y => oy + y * s;
+  let g = `<svg class="netz" width="${ox + W * s + 70}" height="${oy + H * s + 10}">`;
+  for (let x = 0; x <= W; x++) g += `<line x1="${px(x)}" y1="${py(0)}" x2="${px(x)}" y2="${py(H)}" stroke="#1e293b"/>` + (x < W ? `<text x="${px(x)}" y="12" fill="#64748b" font-size="10" text-anchor="middle">${x}</text>` : '');
+  for (let y = 0; y <= H; y++) g += `<line x1="${px(0)}" y1="${py(y)}" x2="${px(W)}" y2="${py(y)}" stroke="#1e293b"/>` + (y < H ? `<text x="10" y="${py(y) + 4}" fill="#64748b" font-size="10" text-anchor="middle">${y}</text>` : '');
+  const punkt = (p, farbe, text) => `<circle cx="${px(p[0])}" cy="${py(p[1])}" r="6" fill="${farbe}"/><text x="${px(p[0]) + 9}" y="${py(p[1]) - 8}" fill="${farbe}" font-size="11">${text}</text>`;
+  if (stufe === 1) {
+    g += `<line x1="${px(1)}" y1="${py(2)}" x2="${px(10)}" y2="${py(5)}" stroke="#38bdf8" stroke-width="2" stroke-dasharray="6 4"/>`;
+    g += `<line x1="${px(1)}" y1="${py(5)}" x2="${px(10)}" y2="${py(5)}" stroke="#fbbf24" stroke-width="2"/><text x="${px(5.5)}" y="${py(5) + 16}" fill="#fbbf24" font-size="12" text-anchor="middle">dx = 9</text>`;
+    g += `<line x1="${px(1)}" y1="${py(2)}" x2="${px(1)}" y2="${py(5)}" stroke="#f472b6" stroke-width="2"/><text x="${px(1) - 6}" y="${py(3.5)}" fill="#f472b6" font-size="12" text-anchor="end">dy = 3</text>`;
+    g += `<text x="${px(5)}" y="${py(3.5) - 8}" fill="#38bdf8" font-size="12">≈ 9,49</text>`;
+  }
+  if (stufe === 2) {
+    g += `<line x1="${px(1)}" y1="${py(2)}" x2="${px(4)}" y2="${py(2)}" stroke="#fbbf24" stroke-width="2"/><line x1="${px(4)}" y1="${py(2)}" x2="${px(4)}" y2="${py(3)}" stroke="#f472b6" stroke-width="2"/>`;
+    g += `<text x="${px(4.3)}" y="${py(2) + 18}" fill="#cbd5e1" font-size="12">3 nach rechts → 1 nach unten: k = 1/3 ≈ 0,333</text>`;
+  }
+  if (stufe === 3) {
+    // Punkte aus der echten Ausgabe der Musterlösung
+    const zeile = ((d && d.ausgaben['3']) || '').split('\n').find(z => z.startsWith('Wegpunkte')) || '';
+    [...zeile.matchAll(/\((\d+)\|(\d+)\)/g)].forEach(m => { g += `<rect x="${px(+m[1]) - 9}" y="${py(+m[2]) - 9}" width="18" height="18" rx="4" fill="rgba(52,211,153,.35)" stroke="#34d399"/>`; });
+  }
+  if (stufe === 4) {
+    g += punkt([11, 5], '#34d399', 'landung') + punkt([11, 7], '#c084fc', 'parkplatz');
+    g += `<line x1="${px(10) + 6}" y1="${py(5)}" x2="${px(11) - 7}" y2="${py(5)}" stroke="#34d399" stroke-width="2"/><line x1="${px(10) + 4}" y1="${py(5) + 4}" x2="${px(11) - 4}" y2="${py(7) - 6}" stroke="#c084fc" stroke-width="2"/>`;
+  }
+  g += punkt(start, '#38bdf8', 'start (1|2)') + punkt(ziel, '#fbbf24', 'ziel (10|5)') + '</svg>';
+  return g;
+}
+function hashIds(d) {
+  const t = (d.ausgaben['2'] || '').split('\n');
+  return t.map(z => (z.match(/Hash-ID (\d+)/) || [])[1]).filter(Boolean);
+}
+function tiereDiagramm(d, hunger, zweiPfeile) {
+  const ids = hashIds(d), namen = [['Luna', '🐱'], ['Rex', '🐶'], ['Kiwi', '🐦']];
+  return `<div class="reihe">${namen.map((n, i) => `<div class="spalteG"><div class="lbl">tiere[${i}]${zweiPfeile && i === 0 ? ' und lieblingstier' : ''} ↓</div>${obj(`#${ids[i] || '…'} : Haustier`, [`_name = "${n[0]}"`, `_emoji = "${n[1]}"`, `_hunger = ${hunger[i]}`], hunger[i] !== 5 ? [`_hunger = ${hunger[i]}`] : [])}</div>`).join('')}</div>`;
+}
+function busDiagramm(felder, methoden, alt) {
+  return `<div class="spalteG" style="gap:48px"><div id="u-bus">${uml('Bus', [felder, methoden], alt)}</div><div class="reihe" style="gap:24px"><div id="u-fahrer">${uml('Fahrer', [['+ Name : string { get; private set; }'], ['+ Fahrer(name : string)']])}</div><div id="u-gast">${uml('Fahrgast', [['+ Name : string { get; private set; }', '+ Ziel : string { get; private set; }'], ['+ Fahrgast(name : string, ziel : string)']])}</div></div></div>`;
+}
+function skala() {
+  const zellen = [];
+  for (let t = 0; t <= 50; t += 5) zellen.push(`<div style="text-align:center;font-size:12px;width:36px;padding:4px 0;border-radius:4px;background:${t >= 5 && t <= 30 ? 'rgba(52,211,153,.25)' : 'rgba(251,113,133,.2)'};${t === 20 ? 'outline:2px solid #38bdf8' : ''}">${t}</div>`);
+  return `<div class="lbl">set: nur 5 bis 30 °C erlaubt</div><div class="reihe" style="gap:3px">${zellen.join('')}</div><div class="reihe">${kasten('Temperatur = 50 → Guard ❌ → bleibt 20', 'bad')}</div>`;
+}
+
+// ===================== Zustand =====================
+const Z = { tab: 'ablauf', schritt: {}, datei: {}, start: {}, frei: {} };
+STATIONEN.forEach(s => { Z.schritt[s.id] = 0; });
+let ticker = null;
+
+function zeigeNav() {
+  const nav = $('nav');
+  nav.innerHTML = '';
+  const knopf = (id, text, art) => { const b = document.createElement('button'); b.textContent = text; if (art) { b.classList.add(art); } if (Z.tab === id) { b.classList.add('active'); } b.onclick = () => { Z.tab = id; zeige(); }; nav.appendChild(b); };
+  knopf('ablauf', '📋 Ablauf');
+  STATIONEN.forEach((s, i) => knopf(s.id, `${i + 1} ${s.emoji} ${s.titel}`, s.art));
+}
+
+function zeige() {
+  zeigeNav();
+  clearInterval(ticker);
+  if (Z.tab === 'ablauf') { zeigeAblauf(); return; }
+  zeigeStation(STATIONEN.find(s => s.id === Z.tab));
+}
+
+// ===================== Ablauf + Rotationsplan =====================
+function zeigeAblauf() {
+  const m = $('main');
+  m.innerHTML = `<div class="ablauf">
+    <div class="karte"><h3>So läuft der Förderkurs</h3><ol>
+      <li><b>Einführung</b> für alle: Was kommt beim Test 2?</li>
+      <li>Ihr arbeitet in <b>Kleingruppen</b> (3–4 Personen) an <b>einer Station</b>. Ihr programmiert gemeinsam – eine Person tippt, alle denken mit. Wechselt euch beim Tippen ab.</li>
+      <li>Jede Station hat <b>Schritte</b>. Rechts stehen die Aufgabe, eine Grafik und eine Erklärung.</li>
+      <li>Links ist die <b>Lösung</b>. Sie ist bei jedem Schritt <b>2 Minuten gesperrt</b>. Erst selbst probieren! Seid ihr früher fertig, klickt <b>„Wir sind fertig – vergleichen“</b> und holt mich: Ich gebe die Lösung mit meinem Passwort frei.</li>
+      <li>Am Ende der Station <b>besprecht</b> ihr eure Lösung mit mir.</li>
+      <li>Dann <b>rotieren</b> wir: Jede Gruppe macht <b>alle Stationen</b>.</li></ol></div>
+    <div class="karte"><h3>Was kommt beim Test 2?</h3>
+      <p>Zwei <b>getrennte</b> Beispiele:</p>
+      <ul><li><span class="chip file">Files &amp; Strings</span> Ein File einlesen, Zeilen mit String-Methoden zerlegen, prüfen (Guards) und schön formatiert ausgeben oder schreiben. → Stationen 1, 2, 3</li>
+      <li><span class="chip oop">OOP</span> Klassen nach Klassendiagramm, Konstruktor, Methoden, hat-Beziehungen, Data Hiding und Eigenschaften. → Stationen 4, 5, 6</li></ul>
+      <div class="achtung"><b>Linien zeichnen</b> kommt <b>nicht</b> direkt. Die Bausteine davon schon: Tuples, Distanz, Typecast, lineare Funktion berechnen (Station 3).</div></div>
+    <div class="karte" style="grid-column: 1 / -1"><h3>Rotationsplan</h3>
+      <p>Gruppen: <input type="number" id="gruppen" min="2" max="12" value="6"> &nbsp; Minuten pro Station (Arbeiten + Besprechen): <input type="number" id="minuten" min="10" max="60" value="20"> &nbsp; <span id="summe" class="lbl"></span></p>
+      <div id="plan"></div></div>
+  </div>`;
+  $('gruppen').oninput = zeichnePlan; $('minuten').oninput = zeichnePlan;
+  zeichnePlan();
+}
+function zeichnePlan() {
+  const g = Math.max(2, Math.min(12, +$('gruppen').value || 6)), min = +$('minuten').value || 20, n = STATIONEN.length;
+  let h = '<table class="tab plan"><tr><th>Runde</th><th>Zeit</th>';
+  for (let i = 0; i < g; i++) h += `<th>Gruppe ${String.fromCharCode(65 + i)}</th>`;
+  h += '</tr>';
+  for (let r = 0; r < n; r++) {
+    h += `<tr><td>${r + 1}</td><td>${r * min}–${(r + 1) * min} min</td>`;
+    for (let i = 0; i < g; i++) { const s = STATIONEN[(i + r) % n]; h += `<td class="st" style="color:${s.art === 'oop' ? 'var(--x)' : 'var(--warn)'}">${(i + r) % n + 1} ${s.emoji} ${s.titel}</td>`; }
+    h += '</tr>';
+  }
+  $('plan').innerHTML = h + '</table>' + (g > n ? `<p class="lbl">Mehr Gruppen als Stationen: Gruppe ${String.fromCharCode(65 + n)} und folgende arbeiten parallel an derselben Station wie Gruppe A …</p>` : '') + (g < n ? `<p class="lbl">Weniger Gruppen als Stationen: Einige Stationen sind in einer Runde frei.</p>` : '');
+  $('summe').textContent = `→ ${n} Runden, ${n * min} min (ohne Einführung)`;
+}
+
+// ===================== Station =====================
+function zeigeStation(st) {
+  const n = Z.schritt[st.id], sch = st.schritte[n], d = DATEN[st.id] || { dateien: {}, ausgaben: {} };
+  const schrittNr = n + 1, schluessel = `${st.id}-${schrittNr}`;
+  if (!Z.start[schluessel]) { Z.start[schluessel] = Date.now(); }
+  const m = $('main');
+  m.innerHTML = `
+    <div class="leiste">
+      <h2>${st.emoji} Station ${STATIONEN.indexOf(st) + 1}: ${st.titel}</h2>
+      <span class="chip ${st.art}">${st.art === 'oop' ? 'OOP' : 'Files & Strings'} · ${st.thema}</span>
+      <span class="chip">${st.dauer}</span>
+      <span class="chip">Projekt: ${st.ordner}</span>
+      <div class="schritte">
+        <button class="btn" id="zurueck">◀</button>
+        ${st.schritte.map((s, i) => `<button class="btn ${i === n ? 'active' : Z.start[`${st.id}-${i + 1}`] ? 'gesehen' : ''}" data-i="${i}" title="${esc(s.titel)}">${i + 1}</button>`).join('')}
+        <button class="btn" id="weiter">▶</button>
+      </div>
+    </div>
+    <div class="raster">
+      <div class="spalte"><div class="kopf">💻 Lösung – Schritt ${schrittNr}</div><div class="tabs" id="tabs"></div><div class="codebox"><div class="code" id="code"></div><div class="sperre" id="sperre"></div></div></div>
+      <div class="spalte"><div class="kopf">📝 Aufgabe – Schritt ${schrittNr} von ${st.schritte.length}</div><div class="inhalt aufgabe" id="aufgabe"></div></div>
+      <div class="spalte"><div class="kopf">💡 Erklärung</div><div class="inhalt erkl" id="erkl"></div></div>
+    </div>`;
+  m.querySelectorAll('.schritte button[data-i]').forEach(b => b.onclick = () => { Z.schritt[st.id] = +b.dataset.i; zeige(); });
+  $('zurueck').onclick = () => { if (n > 0) { Z.schritt[st.id] = n - 1; zeige(); } };
+  $('weiter').onclick = () => { if (n < st.schritte.length - 1) { Z.schritt[st.id] = n + 1; zeige(); } };
+
+  // Aufgabe + Grafik
+  const ausgabe = d.ausgaben[String(schrittNr)];
+  let a = (n === 0 ? `<p style="color:#cbd5e1">${st.intro}</p>` : '') + `<h3>${schrittNr}. ${sch.titel}</h3>${sch.aufgabe}`;
+  if (sch.test) { a += `<p class="lbl">So kannst du testen (Aufruf → Ergebnis):</p><div class="ausgabe">${esc(sch.test)}</div>`; }
+  if (ausgabe) { a += `<p class="lbl">Erwartete Ausgabe nach diesem Schritt${st.art === 'oop' && /Hash-ID/.test(ausgabe) ? ' (Hash-IDs sind bei dir andere Zahlen)' : ''}:</p><div class="ausgabe">${esc(ausgabe)}</div>`; }
+  a += `<div class="grafik" id="grafik"></div>`;
+  $('aufgabe').innerHTML = a;
+  $('grafik').innerHTML = sch.grafik ? sch.grafik($('grafik'), d) : '';
+  $('erkl').innerHTML = sch.erkl;
+
+  // Code-Tabs: Program.cs zuerst, sonst alphabetisch; aktiv = die Datei mit den meisten neuen Zeilen
+  const namen = Object.keys(d.dateien).filter(f => d.dateien[f].some(([s]) => s <= schrittNr));
+  const neuIn = f => d.dateien[f].filter(([s]) => s === schrittNr).length;
+  const key = schluessel;
+  if (!Z.datei[key] || !namen.includes(Z.datei[key])) { Z.datei[key] = namen.slice().sort((x, y) => neuIn(y) - neuIn(x))[0]; }
+  $('tabs').innerHTML = namen.map(f => `<button class="${f === Z.datei[key] ? 'active' : ''}" data-f="${f}">${f}${neuIn(f) ? ' <span class="neu">●</span>' : ''}</button>`).join('');
+  $('tabs').querySelectorAll('button').forEach(b => b.onclick = () => { Z.datei[key] = b.dataset.f; zeigeCode(st, schrittNr); $('tabs').querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b)); });
+  zeigeCode(st, schrittNr);
+  sperre(st, schrittNr);
+}
+
+function zeigeCode(st, schrittNr) {
+  const d = DATEN[st.id], f = Z.datei[`${st.id}-${schrittNr}`];
+  const box = $('code');
+  if (!f) { box.innerHTML = ''; return; }
+  let nr = 0;
+  box.innerHTML = d.dateien[f].filter(([s]) => s <= schrittNr).map(([s, z]) => { nr++; return `<div class="z ${s === schrittNr ? 'neu' : ''}"><span class="nr">${nr}</span><span>${hl(z) || ' '}</span></div>`; }).join('');
+  const erste = box.querySelector('.z.neu');
+  if (erste) { setTimeout(() => erste.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 60); }
+}
+
+function sperre(st, schrittNr) {
+  const key = `${st.id}-${schrittNr}`, el = $('sperre'), code = $('code');
+  const offen = () => { el.style.display = 'none'; code.classList.remove('gesperrt'); clearInterval(ticker); };
+  if (Z.frei[key]) { offen(); return; }
+  code.classList.add('gesperrt');
+  const male = () => {
+    const rest = Math.max(0, SPERRE_SEKUNDEN - Math.floor((Date.now() - Z.start[key]) / 1000));
+    if (rest > 0) {
+      el.innerHTML = `<div style="font-size:34px">🔒</div><div class="uhr">${Math.floor(rest / 60)}:${String(rest % 60).padStart(2, '0')}</div><p>Erst selbst probieren! Die Lösung gibt es nach 2 Minuten.</p><button class="btn gross ok" id="fertig">✅ Wir sind fertig – vergleichen</button>`;
+      $('fertig').onclick = () => {
+        // Passwort der Lehrkraft statt Bestätigung – im Code steht nur der Hash
+        if ($('pw')) { $('pw').focus(); return; }
+        $('fertig').insertAdjacentHTML('afterend', `<div class="reihe" style="gap:6px"><input type="password" id="pw" placeholder="Passwort der Lehrkraft" style="background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:inherit"><button class="btn" id="pwOk">🔓 Öffnen</button></div><div class="lbl" id="pwInfo">Zeigt mir eure Lösung – dann gebe ich sie frei.</div>`);
+        const pruefe = () => {
+          if (hash($('pw').value) === PASSWORT_HASH) { Z.frei[key] = true; offen(); return; }
+          $('pwInfo').textContent = '❌ Falsches Passwort'; $('pwInfo').style.color = 'var(--bad)'; $('pw').value = ''; $('pw').focus();
+        };
+        $('pwOk').onclick = pruefe;
+        $('pw').onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') { pruefe(); } };
+        $('pw').focus();
+      };
+    } else {
+      clearInterval(ticker);
+      el.innerHTML = `<div style="font-size:34px">🔓</div><p>Die 2 Minuten sind vorbei. Schaut nur nach, wenn ihr nicht weiterkommt – oder um zu vergleichen.</p><button class="btn gross warn" id="zeigen">👀 Lösung anzeigen</button>`;
+      $('zeigen').onclick = () => { Z.frei[key] = true; offen(); };
+    }
+  };
+  male();
+  ticker = setInterval(() => { if (!$('sperre') || Z.frei[key]) { clearInterval(ticker); return; } if (!document.getElementById('fertig') && !document.getElementById('zeigen')) { return; } const vorher = !!document.getElementById('fertig'); const rest = SPERRE_SEKUNDEN - Math.floor((Date.now() - Z.start[key]) / 1000); if (vorher && rest > 0) { el.querySelector('.uhr').textContent = `${Math.floor(rest / 60)}:${String(rest % 60).padStart(2, '0')}`; } else if (vorher) { male(); } }, 500);
+}
+
+// Tastatur: Pfeile wechseln den Schritt
+document.addEventListener('keydown', e => {
+  if (Z.tab === 'ablauf' || e.target.tagName === 'INPUT') { return; }
+  if (e.key === 'ArrowRight') { const b = $('weiter'); if (b) { b.click(); } }
+  if (e.key === 'ArrowLeft') { const b = $('zurueck'); if (b) { b.click(); } }
+});
+
+zeige();
+</script>
+</body>
+</html>

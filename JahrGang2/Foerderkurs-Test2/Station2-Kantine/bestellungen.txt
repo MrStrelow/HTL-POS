@@ -1,0 +1,10 @@
+# Bestellungen der Kantine
+# Format: name;gericht;anzahl;preis in Euro
+
+  anna ; Schnitzel ; 2 ; 8
+BEN;Salat;1;5
+  carla;  Suppe ; x ; 3
+
+david;Pizza;3
+eMMA ; Toast ; 1 ; 3
+  fritz;Kebap;2;6

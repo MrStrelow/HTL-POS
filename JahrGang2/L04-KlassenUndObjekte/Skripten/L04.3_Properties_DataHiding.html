@@ -940,7 +940,7 @@ const codeAuto = [
   '{',
   '    // Zustand -> umgesetzt mit Eigenschaften (von außen wie ein Feld, drinnen get/set)',
   '    public (int x, int y) Position { get; private set; }',
-  '    public string Representation { get; }',
+  '    public string Representation { get; private set; }',
   '',
   '    // Startzustand -> umgesetzt mit dem Konstruktor',
   '    public Hamster((int x, int y) position)',
@@ -1189,7 +1189,7 @@ const NEU = {
       const c1 = el('div', 'col'); c1.appendChild(el('div', 'label', 'mit Get-/Set-Methoden'));
       c1.appendChild(umlBox('u1', 'Hamster', ['- _position : (int x, int y)', '- _planeSize : int'], ['+ GetPosition() : (int x, int y)', '+ SetPosition(position)'], { pop: true }));
       const c2 = el('div', 'col'); c2.appendChild(el('div', 'label', 'mit Auto-Eigenschaften'));
-      c2.appendChild(umlBox('u2', 'Hamster', ['+ Position : (int x, int y) { get; private set; }', '+ Representation : string { get; }'], ['+ Move()'], { pop: true }));
+      c2.appendChild(umlBox('u2', 'Hamster', ['+ Position : (int x, int y) { get; private set; }', '+ Representation : string { get; private set; }'], ['+ Move()'], { pop: true }));
       r.appendChild(c1); r.appendChild(c2); st.appendChild(r);
     } },
 

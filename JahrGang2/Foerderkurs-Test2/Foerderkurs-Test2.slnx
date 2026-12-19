@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/Material/">
+    <File Path="Foerderkurs-Test2.html" />
+  </Folder>
+  <Folder Name="/Files-Strings/">
+    <Project Path="Station1-Kinokarten/Station1-Kinokarten.csproj" />
+    <Project Path="Station2-Kantine/Station2-Kantine.csproj" />
+    <Project Path="Station3-Drohne/Station3-Drohne.csproj" />
+  </Folder>
+  <Folder Name="/OOP/">
+    <Project Path="Station4-Haustiere/Station4-Haustiere.csproj" />
+    <Project Path="Station5-Bus/Station5-Bus.csproj" />
+    <Project Path="Station6-Thermostat/Station6-Thermostat.csproj" />
+  </Folder>
+</Solution>
